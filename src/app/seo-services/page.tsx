@@ -115,6 +115,20 @@ export default async function ServicesPage() {
       {g.visible || (ind.visible && industries) ? (
         <div className="bg-white py-20 lg:py-[100px]">
           <div className="container-page">
+            {g.visible && (
+              <section aria-labelledby="seo-services-intro" className="mb-10 max-w-3xl">
+                <h2
+                  id="seo-services-intro"
+                  className="font-display text-on-surface text-[22px] leading-tight font-extrabold"
+                >
+                  How We Help You Rank Your Site Higher on Google
+                </h2>
+                <p className="text-on-surface mt-3 text-base leading-7">
+                  Our SEO specialists help you rank your site higher through keyword research,
+                  technical SEO, on-page optimization and local SEO strategies.
+                </p>
+              </section>
+            )}
             {g.visible
               ? categories.map(({ id, title, icon, services: list }) => (
                   <section key={id} aria-labelledby={`hub-${id}`} className="mb-16">

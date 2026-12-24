@@ -125,6 +125,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         '@type': 'WebSite',
         '@id': `${SITE_URL}/#website`,
         name: brand,
+        ...(brand === 'RankYouSite' ? { alternateName: 'Rank You Site' } : {}),
         url: SITE_URL,
         inLanguage: 'en',
         publisher: { '@id': `${SITE_URL}/#organization` },
