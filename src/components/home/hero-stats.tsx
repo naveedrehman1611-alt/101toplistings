@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/icon';
-import type { ReviewSummary } from '@/lib/queries';
 import type { DirectoryStats } from '@/lib/directory-stats';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
@@ -37,57 +36,8 @@ function Figure({
   );
 }
 
-const FIVE = [1, 2, 3, 4, 5];
-
-function StarRow({ className, width }: { className: string; width?: string }) {
-  return (
-    <span className={`flex ${className}`} style={width ? { width } : undefined}>
-      {FIVE.map((i) => (
-        <Icon key={i} name="star_filled" size={22} />
-      ))}
-    </span>
-  );
-}
-
-/** Grey stars with gold ones clipped on top to the real average, so 4.3 fills 86%. */
-function Rating({ reviews, label }: { reviews: ReviewSummary; label: string }) {
-  const average = Math.min(Math.max(reviews.average, 0), 5);
-  const score = average.toFixed(1);
-  const fill = `${(average / 5) * 100}%`;
-  const count = reviews.count.toLocaleString('en-US');
-  return (
-    // Below sm the cell is half of a 320px screen: stars, score and label stack.
-    <div className="grid justify-items-center gap-y-1.5 sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-3">
-      <span aria-hidden className={`relative ${FLOAT}`}>
-        <StarRow className="text-[#d9dee7]" />
-        <StarRow
-          className="text-hero-star absolute inset-y-0 left-0 overflow-hidden"
-          width={fill}
-        />
-      </span>
-      <span aria-hidden className="font-display text-on-surface text-base leading-tight font-bold">
-        <CountUp to={average} format="score" />
-        /5
-      </span>
-      <span aria-hidden className="text-secondary text-sm sm:col-start-1">
-        {label}
-      </span>
-      <span className="sr-only">
-        Average rating {score} out of 5 from {count} {reviews.count === 1 ? 'review' : 'reviews'}
-      </span>
-    </div>
-  );
-}
-
-// Literal class names so Tailwind generates them: one column per visible cell on
-// lg, two below it (a lone third cell spans both, see below).
-const COLUMNS = [
-  '',
-  'grid-cols-1',
-  'grid-cols-2',
-  'grid-cols-2 lg:grid-cols-3',
-  'grid-cols-2 lg:grid-cols-4',
-];
+// Literal class names so Tailwind generates them: one column per visible cell.
+const COLUMNS = ['', 'grid-cols-1', 'grid-cols-2'];
 
 // Stacked below sm, where a cell is half of a 320px screen; icon beside the text from sm up.
 const CELL =
@@ -96,17 +46,14 @@ const CELL =
 /**
  * The band under the dark hero. Every figure is live: a cell whose number
  * failed to load or is zero is left out, and the strip renders nothing when
- * all of them are. "100%" is a fact, not a figure: owners submit listings as
- * 'pending' and only staff can approve one, so every public listing was reviewed.
+ * both are.
  */
 export function HeroStats({
   content: c,
   stats,
-  reviews,
 }: {
   content: HeroStatsContent;
   stats: DirectoryStats;
-  reviews: ReviewSummary | null;
 }) {
   const listings = stats.businessesListed ?? 0;
   const cities = stats.citiesWithListings ?? 0;
@@ -137,22 +84,6 @@ export function HeroStats({
       ),
     });
   }
-  if (listings > 0) {
-    cells.push({
-      key: 'reviewed',
-      content: (
-        <Figure
-          icon={c.reviewed_icon}
-          tone="text-brand-600"
-          value={<CountUp to={100} format="percent" />}
-          label={c.reviewed_label}
-        />
-      ),
-    });
-  }
-  if (reviews && reviews.count > 0) {
-    cells.push({ key: 'rating', content: <Rating reviews={reviews} label={c.rating_label} /> });
-  }
   if (cells.length === 0) return null;
 
   return (
@@ -173,15 +104,7 @@ export function HeroStats({
                 '--float-delay': `${i * -0.8}s`,
               } as CSSProperties
             }
-            // A third cell alone on the second mobile row spans both columns, centred.
-            className={[
-              CELL,
-              'motion-safe:animate-rise',
-              // lg: as in the design, figures sit left in their column, just after the
-              // divider; the rating stays centred.
-              cell.key === 'rating' ? '' : 'lg:justify-start lg:pl-8 lg:first:pl-0',
-              cells.length === 3 && i === 2 ? 'col-span-2 lg:col-span-1' : '',
-            ].join(' ')}
+            className={`${CELL} motion-safe:animate-rise`}
           >
             {cell.content}
           </li>

@@ -4,7 +4,6 @@ import {
   getCities,
   getCityListingCounts,
   getListingHighlights,
-  getReviewSummary,
   getSettings,
   searchListings,
   settingText,
@@ -47,13 +46,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * city count comes from Supabase and is hidden when it is missing.
  */
 export default async function HomePage() {
-  const [content, categories, cities, topRated, stats, reviews] = await Promise.all([
+  const [content, categories, cities, topRated, stats] = await Promise.all([
     getPageContent('home'),
     getCategories(),
     getCities(),
     searchListings({ sort: 'rating', limit: 3 }),
     getDirectoryStats(),
-    getReviewSummary(),
   ]);
 
   const cityMarkets = pickHomeCities(cities);
@@ -69,9 +67,7 @@ export default async function HomePage() {
   return (
     <>
       <Hero content={content.hero} categories={categories} cities={cities} />
-      {content.stats.visible ? (
-        <HeroStats content={content.stats} stats={stats} reviews={reviews} />
-      ) : null}
+      {content.stats.visible ? <HeroStats content={content.stats} stats={stats} /> : null}
       {content.top_rated.visible ? (
         <TopRated
           content={content.top_rated}

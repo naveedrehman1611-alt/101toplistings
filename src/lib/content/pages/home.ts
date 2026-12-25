@@ -66,12 +66,6 @@ const stats = defineSection({
       'Cities with listings',
       { max: 40 },
     ),
-    reviewed_icon: icon('Icon beside "100%"', 'schedule'),
-    reviewed_label: text('Label under "100%"', 'Reviewed Listings', {
-      max: 40,
-      hint: 'Every public listing is approved by staff first, so this figure is always 100%.',
-    }),
-    rating_label: text('Label under the star rating', 'User Reviews', { max: 40 }),
   },
 });
 
