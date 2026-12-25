@@ -103,6 +103,10 @@ const footer = defineSection({
     privacy: link('Privacy link', { label: 'Privacy Policy', href: '/privacy' }),
     terms: link('Terms link', { label: 'Terms of Service', href: '/terms' }),
     back_to_top: text('"Back to Top" button', 'Back to Top', { max: 30 }),
+    newsletter: text('Newsletter email box', 'Your email: monthly tips for local businesses', {
+      max: 80,
+      hint: 'The words inside the box at the top of the footer. Empty it to hide the newsletter form.',
+    }),
   },
 });
 

@@ -14,6 +14,12 @@ function subscribe(onChange: () => void) {
 const currentMinute = () => Math.floor(Date.now() / MINUTE);
 const noMinuteOnServer = () => null;
 
+/** The current minute, kept up to date in the browser; null on the server. */
+export function useNow(): Date | null {
+  const minute = useSyncExternalStore(subscribe, currentMinute, noMinuteOnServer);
+  return minute === null ? null : new Date(minute * MINUTE);
+}
+
 /**
  * Live "Open now" / "Closed now" badge.
  *
@@ -25,16 +31,19 @@ const noMinuteOnServer = () => null;
  */
 export function OpenStatusBadge({
   hours,
+  timeZone,
   showDetail = false,
   labels = { open: 'Open now', closed: 'Closed now' },
 }: {
   hours: OpeningHour[];
+  /** The business's own zone (lib/time-zones.ts). */
+  timeZone: string;
   showDetail?: boolean;
   labels?: { open: string; closed: string };
 }) {
-  const minute = useSyncExternalStore(subscribe, currentMinute, noMinuteOnServer);
-  if (minute === null) return null;
-  const status = openStatus(hours, new Date(minute * MINUTE));
+  const now = useNow();
+  if (!now) return null;
+  const status = openStatus(hours, now, timeZone);
   if (!status) return null;
 
   return (
@@ -43,7 +52,7 @@ export function OpenStatusBadge({
         className={`font-label-sm text-label-sm inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ${
           status.open
             ? 'bg-brand-50 text-primary-container'
-            : 'bg-error-container/40 text-on-error-container'
+            : 'text-on-error-container bg-[#fdeceb]'
         }`}
       >
         <span

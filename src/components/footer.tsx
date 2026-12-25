@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/icon';
+import { NewsletterForm } from '@/components/newsletter-form';
 import { SiteLogo } from '@/components/site-logo';
 import { BackToTopLink } from '@/components/back-to-top';
 import { whatsappHref } from '@/lib/whatsapp';
@@ -179,7 +180,12 @@ export function Footer({
   const c = content.footer;
   return (
     <footer className="bg-navy-950 w-full text-slate-300">
-      <div className="mx-auto max-w-7xl px-6 pt-16 pb-10 lg:px-12 lg:pt-20">
+      {c.newsletter ? (
+        <div className="mx-auto max-w-7xl px-6 pt-10 lg:px-12">
+          <NewsletterForm placeholder={c.newsletter} />
+        </div>
+      ) : null}
+      <div className="mx-auto max-w-7xl px-6 pt-12 pb-10 lg:px-12">
         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-10">
           <div className="sm:col-span-2 lg:col-span-1 lg:pr-6">
             <Link href="/" aria-label={`${brand} home`} className={`inline-block ${textLink}`}>

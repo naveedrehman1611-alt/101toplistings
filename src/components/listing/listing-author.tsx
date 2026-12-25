@@ -74,11 +74,6 @@ export function ListingAuthor({
       >
         {labels.contact}
       </a>
-      <p className="font-body-sm text-body-sm mt-3 text-center">
-        <Link href={`/listing/${listing.slug}/report`} className="text-secondary hover:underline">
-          {labels.report}
-        </Link>
-      </p>
     </section>
   );
 }

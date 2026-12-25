@@ -271,6 +271,20 @@
   }
 }
 
+/* A page with a bar fixed to the bottom of a phone (the listing page): the
+   floating buttons sit above it, the footer ends above it, and it steps aside
+   while a form field has the on-screen keyboard. */
+@media (width < 64rem) {
+  body:has([data-bottom-bar]) {
+    --bottom-bar: 4.25rem;
+    padding-bottom: calc(var(--bottom-bar) + env(safe-area-inset-bottom));
+  }
+
+  body:has(:is(input, textarea):focus) [data-bottom-bar] {
+    display: none;
+  }
+}
+
 /* Same frame as the design's `max-w-7xl mx-auto px-6 lg:px-12`, so every page
    lines up with the header and footer. */
 @utility container-page {

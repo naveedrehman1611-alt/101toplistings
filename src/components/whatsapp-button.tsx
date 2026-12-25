@@ -22,7 +22,7 @@ export function WhatsAppButton({ content }: { content: SiteContent['whatsapp'] }
       rel="noopener noreferrer"
       aria-label={content.tooltip}
       title={content.tooltip}
-      className="fixed right-5 bottom-5 z-40 rounded-full bg-[#25D366] p-3.5 shadow-[0_0_11px_rgba(0,0,0,0.5)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
+      className="fixed right-5 bottom-[calc(1.25rem+var(--bottom-bar,0px))] z-40 rounded-full bg-[#25D366] p-3.5 shadow-[0_0_11px_rgba(0,0,0,0.5)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
     >
       <svg
         aria-hidden="true"

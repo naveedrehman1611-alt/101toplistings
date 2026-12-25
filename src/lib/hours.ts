@@ -1,9 +1,9 @@
 import type { OpeningHour } from './queries';
 
 /**
- * Every listing on the site is in Pakistan (migration 0017), and opening hours
- * are stored as local wall-clock times there. Open/closed is always worked out
- * in this zone, never the server's (UTC) or the visitor's.
+ * Opening hours are stored as local wall-clock times where the business is, so
+ * open/closed is worked out in its own zone (lib/time-zones.ts), never the
+ * server's (UTC) or the visitor's. This is the default for the home market.
  */
 export const BUSINESS_TIME_ZONE = 'Asia/Karachi';
 

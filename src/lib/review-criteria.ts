@@ -10,6 +10,15 @@ export const REVIEW_CRITERIA = [
 
 export type ReviewCriterionKey = (typeof REVIEW_CRITERIA)[number]['key'];
 
+/** A stored aspect rating, or null when the review skipped it (or predates 0018). */
+export function aspectValue(
+  review: Partial<Record<ReviewCriterionKey, number | null>>,
+  key: ReviewCriterionKey,
+): number | null {
+  const v = review[key];
+  return typeof v === 'number' && v >= 1 && v <= 5 ? v : null;
+}
+
 /**
  * True when PostgREST rejected a request because a column does not exist yet:
  * 42703 on a select, PGRST204 on an insert. Reads and writes of the 0018

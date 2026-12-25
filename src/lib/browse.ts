@@ -9,17 +9,19 @@
  * changing it would need a migration applied to the database before this code
  * could deploy. Every read here is a GET, so it goes through the Data Cache.
  */
-import { coverUrls, reportError, type Category, type City } from './queries';
+import { coverUrls, getCardLogos, reportError, type Category, type City } from './queries';
 import { openStatus, type HoursRow } from './open-status';
 import { supabase } from './supabase';
 import { maskPhone } from './phone';
+import { toExcerpt } from './excerpt';
+import { getCityTimeZones } from './locations';
 
 export const BROWSE_PER_PAGE = 15;
 
 /**
- * Listings carry no timezone of their own, and the directory is Pakistani, so
- * "open now" and every published date are read in Pakistan time. Fixing the
- * zone keeps the output the same on every server, whatever its locale.
+ * Published dates are read in Pakistan time, where the site is run. Fixing the
+ * zone keeps the output the same on every server, whatever its locale. "Open
+ * now" uses the business's own zone instead (see lib/time-zones.ts).
  */
 export const SITE_TIME_ZONE = 'Asia/Karachi';
 
@@ -51,7 +53,13 @@ export type BrowseRow = {
   excerpt: string | null;
   category: TaxonomyRef | null;
   city: TaxonomyRef | null;
-  /** Trimmed; null when blank. Shown as entered, dialled only when it looks like a number. */
+  /** Start of the description, for the grid card. */
+  description: string | null;
+  website: string | null;
+  verified: boolean;
+  logoUrl: string | null;
+  cityId: string | null;
+  /** Masked; null when blank. */
   phone: string | null;
   isFeatured: boolean;
   /** ISO timestamp. */
@@ -82,6 +90,10 @@ export type BrowseArgs = {
   query?: string;
   categoryId?: string;
   cityId?: string;
+  countryId?: string;
+  /** Lowest average rating; listings without a review never match. */
+  minRating?: number;
+  verifiedOnly?: boolean;
   sort: BrowseSort;
   /** 1-based, already bounded by parsePage. */
   page: number;
@@ -93,7 +105,7 @@ export type BrowseArgs = {
 };
 
 const LISTING_COLUMNS =
-  'id, slug, name, tagline, description, category_id, city_id, phone_primary, is_featured, published_at, rating_average, review_count';
+  'id, slug, name, tagline, description, category_id, city_id, phone_primary, is_featured, published_at, rating_average, review_count, website, verification';
 
 type ListingRow = {
   id: string;
@@ -108,6 +120,8 @@ type ListingRow = {
   published_at: string | null;
   rating_average: number | null;
   review_count: number;
+  website: string | null;
+  verification: string | null;
 };
 
 type Order = { column: string; ascending: boolean; nullsFirst?: boolean };
@@ -129,12 +143,20 @@ const SORT_ORDER: Record<BrowseSort, Order[]> = {
 
 export async function browseListings(args: BrowseArgs): Promise<BrowseResult> {
   let q = supabase.from('public_listings').select(LISTING_COLUMNS, { count: 'exact' });
-  // Either column, as search_listings does. The id comes from our own category
-  // list, never from the URL as typed, so it is safe inside the filter string.
+  // Either column, and a parent category covers its subcategories, as
+  // search_listings does. The ids come from our own category list, never from
+  // the URL as typed, so they are safe inside the filter string.
   if (args.categoryId) {
-    q = q.or(`category_id.eq.${args.categoryId},subcategory_id.eq.${args.categoryId}`);
+    const ids = args.categories
+      .filter((c) => c.id === args.categoryId || c.parent_id === args.categoryId)
+      .map((c) => c.id)
+      .join(',');
+    q = q.or(`category_id.in.(${ids}),subcategory_id.in.(${ids})`);
   }
   if (args.cityId) q = q.eq('city_id', args.cityId);
+  if (args.countryId) q = q.eq('country_id', args.countryId);
+  if (args.minRating) q = q.gte('rating_average', args.minRating).gt('review_count', 0);
+  if (args.verifiedOnly) q = q.eq('verification', 'verified');
   const query = args.query?.trim();
   if (query) {
     const pattern = containsPattern(query);
@@ -163,7 +185,12 @@ export async function browseListings(args: BrowseArgs): Promise<BrowseResult> {
   const ids = listings.map((l) => l.id);
   // Covers and hours only decorate the rows: a failure in either costs the
   // images or the badges, never the results.
-  const [covers, hours] = await Promise.all([coverUrls(ids), hoursByListing(ids)]);
+  const [covers, logos, hours, zones] = await Promise.all([
+    coverUrls(ids),
+    getCardLogos(ids),
+    hoursByListing(ids),
+    getCityTimeZones(),
+  ]);
   const categories = refsById(args.categories);
   const cities = refsById(args.cities);
   return {
@@ -173,6 +200,11 @@ export async function browseListings(args: BrowseArgs): Promise<BrowseResult> {
       slug: l.slug,
       name: l.name,
       excerpt: toExcerpt(l.tagline, l.description),
+      description: toExcerpt(null, l.description, 240),
+      website: l.website?.trim() || null,
+      verified: l.verification === 'verified',
+      logoUrl: logos.get(l.id) ?? null,
+      cityId: l.city_id,
       category: (l.category_id && categories.get(l.category_id)) || null,
       city: (l.city_id && cities.get(l.city_id)) || null,
       phone: maskPhone(l.phone_primary),
@@ -181,7 +213,7 @@ export async function browseListings(args: BrowseArgs): Promise<BrowseResult> {
       rating: l.rating_average === null ? null : Number(l.rating_average),
       reviewCount: l.review_count,
       coverUrl: covers.get(l.id) ?? null,
-      open: openStatus(hours.get(l.id) ?? [], args.now, SITE_TIME_ZONE),
+      open: openIn(zones.get(l.city_id ?? ''), hours.get(l.id), args.now),
     })),
   };
 }
@@ -196,6 +228,11 @@ export async function browseListings(args: BrowseArgs): Promise<BrowseResult> {
 function containsPattern(value: string): string {
   const literal = value.replace(/[\\%_]/g, '\\$&');
   return `"*${literal.replace(/[\\"]/g, '\\$&')}*"`;
+}
+
+/** No badge without hours, or where the business's local time is not known. */
+function openIn(zone: string | undefined, hours: HoursRow[] | undefined, now: Date): OpenState {
+  return zone && hours ? openStatus(hours, now, zone) : null;
 }
 
 /** Empty on failure, which only drops the open/closed badges. */
@@ -218,38 +255,6 @@ function refsById(items: { id: string; slug: string; name: string }[]): Map<stri
   return new Map(items.map((i) => [i.id, { slug: i.slug, name: i.name }]));
 }
 
-/**
- * Tagline, else the start of the description as plain text. Descriptions can
- * hold markdown or pasted HTML, and a stray "**" or "<br>" in a list of results
- * reads as a bug. No locale APIs, so every runtime cuts the same text.
- */
-export function toExcerpt(
-  tagline: string | null,
-  description: string | null,
-  max = 320,
-): string | null {
-  const source = tagline?.trim() ? tagline : plainText(description ?? '');
-  const text = source.replace(/\s+/g, ' ').trim();
-  if (!text) return null;
-  if (text.length <= max) return text;
-  // Cut on a word boundary; a single unbroken run (a long URL) is cut where it is.
-  const space = text.lastIndexOf(' ', max);
-  return `${text.slice(0, space > 0 ? space : max).replace(/[\s,;:.–—-]+$/, '')}…`;
-}
-
-function plainText(markdown: string): string {
-  return (
-    markdown
-      .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, ' ')
-      .replace(/\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
-      // A tag must start with a letter, so "under < 500" survives as text.
-      .replace(/<\/?[a-z][^<>]*>/gi, ' ')
-      .replace(/^[ \t]*(?:(?:#{1,6}|[-*+]|\d+[.)])[ \t]+|>[ \t]*)+/gm, '')
-      // Underscores inside a word (snake_case, info_desk@…) are text, not emphasis.
-      .replace(/[*`~]+|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])/g, '')
-  );
-}
-
 type FacetRow = {
   category_id: string | null;
   city_id: string | null;
@@ -270,6 +275,10 @@ export async function getDirectoryFacets(
 ): Promise<DirectoryFacets> {
   const categoryRefs = refsById(categories);
   const cityRefs = refsById(cities);
+  const parentOf = new Map(categories.map((c) => [c.id, c.parent_id]));
+  // Categories with a listing of their own; the parents that only gather their
+  // subcategories' listings are counted in the chips, not in this figure.
+  const withListings = new Set<string>();
   const byCategory = new Map<string, FacetCount>();
   const byCity = new Map<string, FacetCount>();
   let total = 0;
@@ -295,6 +304,9 @@ export async function getDirectoryFacets(
       if (row.is_featured) featured++;
       if (row.phone_primary?.trim()) withPhone++;
       tally(byCategory, categoryRefs, row.category_id);
+      if (row.category_id && categoryRefs.has(row.category_id)) withListings.add(row.category_id);
+      // Counted for the parent too, so its chip matches what its filter shows.
+      tally(byCategory, categoryRefs, (row.category_id && parentOf.get(row.category_id)) || null);
       tally(byCity, cityRefs, row.city_id);
     }
     if (rows.length < FACET_PAGE_SIZE) break;
@@ -304,7 +316,7 @@ export async function getDirectoryFacets(
     total,
     featured,
     withPhone,
-    categoryCount: byCategory.size,
+    categoryCount: withListings.size,
     cityCount: byCity.size,
     topCategories: top(byCategory),
     topCities: top(byCity),

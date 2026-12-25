@@ -6,6 +6,7 @@ import type { ListingImage } from '@/lib/queries';
 import { Icon } from '@/components/icon';
 import { fill } from '@/components/browse/fill';
 import type { ListingContent } from '@/lib/content/pages/directory';
+import { BOX, BOX_HEADING } from './styles';
 
 /** Viewport height left for the lightbox photo once the close bar and caption are placed. */
 const PHOTO_MAX_HEIGHT = '100dvh - 10rem';
@@ -55,6 +56,13 @@ function LightboxPhoto({ img, alt }: { img: ListingImage; alt: string }) {
   );
 }
 
+/** Big first photo over two rows; with only two, they share one row. */
+function tileShape(i: number, n: number): string {
+  if (n === 1) return 'aspect-video';
+  if (i > 0) return n === 2 ? 'min-h-24' : 'aspect-[4/3]';
+  return n === 2 ? 'col-span-2 aspect-[4/3]' : 'col-span-2 row-span-2 aspect-[4/3] h-full w-full';
+}
+
 /**
  * Thumbnail grid plus a lightbox on the native <dialog>: showModal() gives the
  * focus trap, inert page, Escape to close and focus return for free.
@@ -96,14 +104,15 @@ export function ListingGallery({
   };
 
   return (
-    <section className="mt-10">
-      <h2 className="font-headline-sm text-headline-sm text-on-surface">
-        {labels.heading}{' '}
-        <span className="font-body-md text-body-md text-secondary">
+    <section id="gallery" className={BOX}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className={BOX_HEADING}>{labels.heading}</h2>
+        <span className="font-body-sm text-body-sm text-secondary">
           {fill(n === 1 ? labels.count_one : labels.count_many, { count: n })}
         </span>
-      </h2>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      </div>
+      {/* The first photo is the large one; the rest fill in beside and below it. */}
+      <div className={`mt-4 grid gap-3 ${n === 1 ? '' : 'grid-cols-3'}`}>
         {images.map((img, i) => (
           <button
             key={img.id}
@@ -111,13 +120,17 @@ export function ListingGallery({
             aria-haspopup="dialog"
             aria-label={`Open photo ${i + 1} of ${n}`}
             onClick={() => open(i)}
-            className="group focus-visible:outline-primary-container bg-surface-container-low relative aspect-[4/3] cursor-zoom-in overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+            className={`group focus-visible:outline-primary-container bg-surface-container-low relative cursor-zoom-in overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 ${tileShape(i, n)}`}
           >
             <Image
               src={img.url}
               alt={altFor(img, i, name)}
               fill
-              sizes="(min-width: 1024px) 16rem, (min-width: 640px) 33vw, 50vw"
+              sizes={
+                i === 0
+                  ? '(min-width: 1024px) 34rem, 100vw'
+                  : '(min-width: 1024px) 17rem, (min-width: 640px) 33vw, 50vw'
+              }
               className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           </button>

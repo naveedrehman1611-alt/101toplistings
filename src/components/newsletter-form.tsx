@@ -17,8 +17,8 @@ async function subscribe(prev: NewsletterState, fd: FormData): Promise<Newslette
   }
 }
 
-/** Footer newsletter sign-up. Stays on the page and reports the result inline. */
-export function NewsletterForm() {
+/** Newsletter sign-up on the dark footer. Stays on the page and reports the result inline. */
+export function NewsletterForm({ placeholder = 'Enter your email' }: { placeholder?: string }) {
   const id = useId();
   const [state, formAction, pending] = useActionState(subscribe, initialState);
   // React resets the form whenever the action returns, errors included. Using
@@ -45,9 +45,9 @@ export function NewsletterForm() {
           type="email"
           required
           autoComplete="email"
-          placeholder="Enter your email"
+          placeholder={placeholder}
           defaultValue={ok ? '' : lastEmail}
-          className="bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:ring-primary-container min-w-0 flex-1 rounded-lg px-4 py-2.5 focus:ring-2 focus:outline-hidden"
+          className="focus:ring-brand-400 min-w-0 flex-1 rounded-lg border border-white/20 bg-white/5 px-4 py-2.5 text-[15px] text-white placeholder:text-slate-400 focus:ring-2 focus:outline-hidden"
         />
         {/* Honeypot: people never see it, bots fill it in. */}
         <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -65,13 +65,10 @@ export function NewsletterForm() {
         </button>
       </form>
       {/* Both regions are always in the page so screen readers announce changes. */}
-      <p
-        role="status"
-        className="font-label-sm text-label-sm text-primary-container not-empty:mt-2"
-      >
+      <p role="status" className="text-brand-400 text-[14px] not-empty:mt-2">
         {ok ? state.message : null}
       </p>
-      <p role="alert" className="font-label-sm text-label-sm text-error not-empty:mt-2">
+      <p role="alert" className="text-[14px] text-red-300 not-empty:mt-2">
         {failed ? state.message : null}
       </p>
     </div>

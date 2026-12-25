@@ -3,11 +3,13 @@ import {
   getCategories,
   getCities,
   getCityListingCounts,
+  getCardLogos,
   getListingHighlights,
   getSettings,
   searchListings,
   settingText,
 } from '@/lib/queries';
+import { getCountryNames } from '@/lib/locations';
 import { getDirectoryStats } from '@/lib/directory-stats';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
@@ -55,8 +57,10 @@ export default async function HomePage() {
   ]);
 
   const cityMarkets = pickHomeCities(cities);
-  const [highlights, cityCounts] = await Promise.all([
+  const [highlights, logos, countryNames, cityCounts] = await Promise.all([
     getListingHighlights(topRated.map((l) => l.id)),
+    getCardLogos(topRated.map((l) => l.id)),
+    getCountryNames(),
     getCityListingCounts(cityMarkets.flatMap((m) => m.cities.map((c) => c.id))),
   ]);
 
@@ -75,6 +79,8 @@ export default async function HomePage() {
           highlights={highlights}
           categoryNames={categoryNames}
           cityNames={cityNames}
+          countryNames={countryNames}
+          logos={logos}
         />
       ) : null}
       {content.story.visible ? <Story content={content.story} stats={stats} /> : null}

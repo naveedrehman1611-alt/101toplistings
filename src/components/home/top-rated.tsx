@@ -14,12 +14,16 @@ export function TopRated({
   highlights,
   categoryNames,
   cityNames,
+  countryNames,
+  logos,
 }: {
   content: TopRatedContent;
   listings: Card[];
   highlights: Map<string, ListingHighlight>;
   categoryNames: Map<string, string>;
   cityNames: Map<string, string>;
+  countryNames: Map<string, string>;
+  logos: Map<string, string>;
 }) {
   // The "Live Verified Registry" chip is a verification claim, so it only shows
   // when a card below is actually verified.
@@ -60,6 +64,9 @@ export function TopRated({
               highlight={highlights.get(l.id)}
               categoryName={l.category_id ? categoryNames.get(l.category_id) : undefined}
               cityName={l.city_id ? cityNames.get(l.city_id) : undefined}
+              countryName={l.city_id ? countryNames.get(l.city_id) : undefined}
+              logoUrl={logos.get(l.id)}
+              website={highlights.get(l.id)?.website}
             />
           ))}
         </div>
