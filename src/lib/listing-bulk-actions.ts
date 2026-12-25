@@ -30,7 +30,7 @@ const OPS = {
 type Op = keyof typeof OPS;
 
 const BEFORE_COLUMNS =
-  'id, name, slug, status, verification, is_featured, rejection_note, published_at';
+  'id, name, slug, status, verification, is_featured, rejection_note, published_at, city_id';
 
 type Before = {
   id: string;
@@ -41,6 +41,7 @@ type Before = {
   is_featured: boolean;
   rejection_note: string | null;
   published_at: string | null;
+  city_id: string | null;
 };
 
 /** Only a path back into the listings admin, so the redirect cannot be pointed elsewhere. */
@@ -87,6 +88,18 @@ export async function bulkListingAction(fd: FormData) {
       if (before.length === 0) throw new FormError('Those listings no longer exist.');
       const found = before.map((b) => b.id);
       const count = found.length === 1 ? before[0].name : `${found.length} listings`;
+
+      // A place typed under "Other" is not on the site yet: without a real city
+      // the listing would be missing from every city page and filter.
+      const homeless = op === 'approve' ? before.filter((b) => !b.city_id) : [];
+      if (homeless.length) {
+        const names = homeless.slice(0, 5).map((b) => b.name);
+        const more =
+          homeless.length > names.length ? ` and ${homeless.length - names.length} more` : '';
+        throw new FormError(
+          `Nothing was approved. Open ${names.join(', ')}${more} and choose a city first.`,
+        );
+      }
 
       if (op === 'delete') {
         check(await supabase.from('listings').delete().in('id', found));

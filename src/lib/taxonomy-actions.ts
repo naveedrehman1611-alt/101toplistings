@@ -48,6 +48,72 @@ export async function saveCategory(fd: FormData) {
   });
 }
 
+/** Adds an amenity, or renames one. Its slug is set once, from the first name. */
+export async function saveAmenity(fd: FormData) {
+  const user = await requireRole('editor');
+  await runAndReturn('/admin/amenities', async () => {
+    const supabase = await createClient();
+    const id = uuid(fd, 'id');
+    const name = required(fd, 'name', 'Name', 80);
+    const same = check(
+      await supabase
+        .from('amenities')
+        .select('id')
+        .ilike('name', name.replace(/[%_\\]/g, '\\$&')),
+    );
+    if (same?.some((a) => a.id !== id)) throw new FormError(`${name} is already in the list.`);
+
+    if (id) {
+      const before = check(await supabase.from('amenities').select('*').eq('id', id).maybeSingle());
+      if (!before) throw new FormError('Amenity not found.');
+      const after = check(
+        await supabase.from('amenities').update({ name }).eq('id', id).select('*').maybeSingle(),
+      );
+      await writeAudit(user.id, 'update', 'amenity', id, before, after);
+      return `Saved ${name}.`;
+    }
+    const last = check(
+      await supabase
+        .from('amenities')
+        .select('sort_order')
+        .order('sort_order', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    );
+    const after = check(
+      await supabase
+        .from('amenities')
+        .insert({
+          name,
+          slug: slugFrom(fd),
+          icon: 'check_circle',
+          sort_order: (last?.sort_order ?? 0) + 10,
+        })
+        .select('*')
+        .single(),
+    );
+    await writeAudit(user.id, 'create', 'amenity', after.id, null, after);
+    return `Added ${name}.`;
+  });
+}
+
+/** Deletes amenities; the page has warned how many listings lose each one. */
+export async function deleteAmenity(fd: FormData) {
+  const user = await requireRole('editor');
+  await runAndReturn('/admin/amenities', async () => {
+    const supabase = await createClient();
+    const ids = [...new Set(fd.getAll('id').map(String))].filter((v) => /^[0-9a-f-]{36}$/i.test(v));
+    if (!ids.length) throw new FormError('Nothing selected.');
+    const before = check(await supabase.from('amenities').select('*').in('id', ids)) ?? [];
+    if (!before.length) throw new FormError('Amenity not found.');
+    check(await supabase.from('amenities').delete().in('id', ids));
+    for (const a of before) await writeAudit(user.id, 'delete', 'amenity', a.id, a, null);
+    return before.length === 1
+      ? `Deleted ${before[0].name}.`
+      : `Deleted ${before.length} amenities.`;
+  });
+}
+
 export async function deleteCategory(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn('/admin/categories', async () => {

@@ -1,4 +1,4 @@
--- full_setup.sql — every migration in supabase/migrations/, 0001 through 0025, in order.
+-- full_setup.sql — every migration in supabase/migrations/, 0001 through 0033, in order.
 --
 -- For rebuilding an EMPTY database in one step (paste into the Supabase SQL Editor
 -- and Run). It is not a migration and must not be run on a database that already
@@ -3234,7 +3234,6 @@ select s.id, i.sort_order, i.ref_type,
   join pages p on p.id = s.page_id and p.slug = 'home'
  where not exists (select 1 from section_items x where x.section_id = s.id);
 
-commit;
 
 -- =====================================================================
 -- 0022_seo_strategy_urls.sql
@@ -3254,7 +3253,6 @@ commit;
 --
 -- Safe to re-run.
 
-begin;
 
 update seo_meta set route = '/business-directory'
  where route = '/listings'
@@ -3306,7 +3304,6 @@ update page_sections s set heading = null, subheading = null
    and s.heading = 'SEO services for local businesses'
    and s.subheading like '% helps businesses across Pakistan get found on Google%';
 
-commit;
 
 -- =====================================================================
 -- 0023_seed_europe.sql
@@ -3330,7 +3327,6 @@ commit;
 -- raises before an ON CONFLICT arbiter would be consulted.
 -- Coordinates are city centres, good enough for distance and "near me".
 
-begin;
 
 insert into countries (slug, name, iso2, iso3, phone_code, latitude, longitude)
 select c.slug, c.name, c.iso2, c.iso3, c.phone_code, c.lat, c.lng
@@ -3376,7 +3372,6 @@ select g.id, x.slug, x.name, x.lat, x.lng, x.featured
     on c.slug = x.country_slug and g.slug = x.region_slug
  where not exists (select 1 from location_slugs l where l.slug = x.slug);
 
-commit;
 
 -- =====================================================================
 -- 0024_header_menu_order.sql
@@ -3392,7 +3387,6 @@ commit;
 -- Safe to re-run, and it never overwrites an admin edit: a menu is changed only
 -- while it still holds exactly the links 0021 seeded (with 0022's URLs).
 
-begin;
 
 with pristine as (
   select m.id, d.location
@@ -3429,7 +3423,6 @@ select p.id, n.label, n.url, n.sort_order
     ('Free SEO Tools', '/free-tools',   40)
   ) as n(label, url, sort_order);
 
-commit;
 
 
 -- =====================================================================
@@ -3447,3 +3440,1082 @@ commit;
 insert into settings (key, value, "group") values
   ('footer.trust_line', to_jsonb(''::text), 'footer')
 on conflict (key) do nothing;
+
+-- =====================================================================
+-- 0026_brand_name_again.sql
+-- =====================================================================
+
+-- 0026 — one brand name, again
+--
+-- 0018 normalised every stored spelling to "RankYouSite", the name that matches
+-- the domain (rankyousite.com). Text edited in admin since then brought the old
+-- spellings back: the live Organization schema says "RankYourSite" and the home
+-- description says "Rank You Site". Search engines read those as different
+-- names, so this repeats 0018's renames with a pattern that also catches the
+-- half-spaced forms ("RankYou Site", "Rank YouSite"), and adds blog posts.
+--
+-- Safe to re-run: each update only touches text that still has an old spelling.
+
+update settings
+   set value = to_jsonb(regexp_replace(value #>> '{}', 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')),
+       updated_at = now()
+ where jsonb_typeof(value) = 'string'
+   and value #>> '{}' ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update page_sections
+   set heading    = regexp_replace(heading,    'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       subheading = regexp_replace(subheading, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       body       = regexp_replace(body,       'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       cta_label  = regexp_replace(cta_label,  'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       updated_at = now()
+ where concat_ws(' ', heading, subheading, body, cta_label) ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update seo_meta
+   set title       = regexp_replace(title,       'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       description = regexp_replace(description, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where concat_ws(' ', title, description) ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update menu_items
+   set label = regexp_replace(label, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where label ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update pages
+   set title = regexp_replace(title, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where title ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update blog_posts
+   set title      = regexp_replace(title,      'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       standfirst = regexp_replace(standfirst, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       body       = regexp_replace(body,       'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where concat_ws(' ', title, standfirst, body) ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+
+-- =====================================================================
+-- 0027_site_content.sql
+-- =====================================================================
+
+-- 0027 — site content overrides
+--
+-- Every piece of copy, every link and every image on the public pages has a
+-- default in code (src/lib/content/pages/*.ts). A row here overrides one
+-- section of one page: `key` is "<page>.<section>", such as "home.hero", and
+-- `data` holds the edited field values. Deleting a row restores the defaults,
+-- so the site renders the same with this table empty as it did before it
+-- existed. The field schema lives in code, not here, so the app validates
+-- every write and drops anything it does not recognise on read.
+--
+-- Safe to re-run.
+
+create table if not exists site_content (
+  key        text primary key check (key ~ '^[a-z0-9_-]+\.[a-z0-9_-]+$'),
+  data       jsonb not null default '{}'::jsonb,
+  is_enabled boolean not null default true,
+  updated_by uuid references profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table site_content enable row level security;
+
+-- World-readable: the public pages render it. Editors and above may change it,
+-- the same as the SEO manager.
+drop policy if exists site_content_public_read on site_content;
+create policy site_content_public_read on site_content for select using (true);
+
+drop policy if exists site_content_editor_write on site_content;
+create policy site_content_editor_write on site_content
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+
+-- =====================================================================
+-- 0028_final_link_urls_and_lowercase_slugs.sql
+-- =====================================================================
+
+-- 0028 — stored links point at final URLs; public slugs are lowercase
+--
+-- 1. Menu items, page section buttons, section items and the header CTA
+--    setting can hold URLs that answer with a redirect: the paths moved by
+--    next.config.ts (/listings, /categories, /services, /about-us, the
+--    WordPress /listing-category/... paths, the merged service pages), a
+--    trailing slash (Next.js 308s "/a/" to "/a"), and the sign-in-only listing
+--    form /dashboard/listings/new, seeded as "Add your business" in 0013 and
+--    as header.cta_url in 0021, which is a 307 to /login for every signed-out
+--    visitor and crawler. Each is rewritten to the page that answers 200; the
+--    listing form becomes /add-business, the public page that leads to it.
+--    The site also rewrites these at read time (src/lib/legacy-redirects.ts),
+--    so this only makes the stored data say what is rendered.
+--
+-- 2. Listing, category, city and blog post slugs are saved lowercase by the
+--    app (slugify), but rows imported or edited by hand may carry capitals,
+--    and audits flag those URLs. Each such slug is lowercased and a 301 from
+--    the old path is stored in `redirects`, so old links keep working. A row is
+--    left alone when its lowercase slug is already taken (another row in the
+--    same table, or, for cities, any location level: see the
+--    assert_location_slug_unique trigger in 0007), and when the slug has
+--    characters a URL would percent-encode, since the stored redirect source
+--    must match the encoded request path exactly.
+--
+-- Safe to re-run: every statement only touches rows that still need it.
+--
+-- Each step is one self-contained statement (no temp tables, no session-only
+-- functions), so it gives the same result whether the script runs as one
+-- transaction or the Supabase SQL Editor commits statement by statement.
+
+
+-- ---------------------------------------------------------------------------
+-- 1. Final URLs for stored links
+-- ---------------------------------------------------------------------------
+
+-- Mirrors LEGACY_REDIRECTS in src/lib/legacy-redirects.ts (and next.config.ts).
+create or replace function public.m0028_final_url(u text) returns text
+language plpgsql immutable as $$
+declare
+  path text;
+  rest text;
+begin
+  if u is null or u !~ '^/' or u ~ '^//' then
+    return u;
+  end if;
+  path := substring(u from '^[^?#]*');
+  rest := substr(u, length(path) + 1);
+  if length(path) > 1 then
+    path := regexp_replace(path, '/+$', '');
+    if path = '' then path := '/'; end if;
+  end if;
+  path := case
+    when path ~* '^/listing-category/[^/]+$' then regexp_replace(path, '^/listing-category/', '/category/', 'i')
+    when path ~* '^/listing-location/[^/]+$' then regexp_replace(path, '^/listing-location/', '/city/', 'i')
+    when lower(path) = '/listing-top-filter' then '/business-directory'
+    when lower(path) = '/listings' then '/business-directory'
+    when lower(path) = '/categories' then '/business-categories'
+    when lower(path) = '/services' then '/seo-services'
+    when lower(path) in ('/submission', '/dashboard/listings/new') then '/add-business'
+    when lower(path) = '/about-us' then '/about'
+    when lower(path) = '/contact-us' then '/contact'
+    when lower(path) in ('/seo-services/global-seo', '/seo-services/multilingual-seo')
+      then '/seo-services/international-seo'
+    when lower(path) = '/seo-services/seo-reseller' then '/seo-services/white-label-seo'
+    when lower(path) = '/seo-services/bespoke-seo' then '/seo-services/custom-seo'
+    when lower(path) = '/seo-services/seo-for-online-stores' then '/seo-services/ecommerce-seo'
+    when lower(path) = '/seo-services/nationwide-seo' then '/seo-services/multi-location-seo'
+    else path
+  end;
+  return path || rest;
+end;
+$$;
+
+update menu_items
+   set url = public.m0028_final_url(url)
+ where not is_external
+   and url is distinct from public.m0028_final_url(url);
+
+update page_sections
+   set cta_url = public.m0028_final_url(cta_url), updated_at = now()
+ where cta_url is distinct from public.m0028_final_url(cta_url);
+
+update section_items
+   set url = public.m0028_final_url(url)
+ where url is distinct from public.m0028_final_url(url);
+
+update settings
+   set value = to_jsonb(public.m0028_final_url(value #>> '{}'))
+ where key in ('header.cta_url', 'header.login_url', 'header.register_url')
+   and jsonb_typeof(value) = 'string'
+   and value #>> '{}' is distinct from public.m0028_final_url(value #>> '{}');
+
+drop function public.m0028_final_url(text);
+
+-- ---------------------------------------------------------------------------
+-- 2. Lowercase public slugs, with a 301 from each old path
+-- ---------------------------------------------------------------------------
+-- One statement per table. Every part of a statement reads the same snapshot,
+-- so `r` (the rows to rename, taken before any change) drives the rename, the
+-- repointing of stored redirects and menu links at the old path, and the new
+-- 301 from the old path. For cities the clash check covers every location
+-- level (location_slugs), matching the assert_location_slug_unique trigger.
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/listing/' || t.slug as old_path, '/listing/' || lower(t.slug) as new_path
+    from listings t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from listings o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update listings t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/category/' || t.slug as old_path, '/category/' || lower(t.slug) as new_path
+    from categories t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from categories o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update categories t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/city/' || t.slug as old_path, '/city/' || lower(t.slug) as new_path
+    from cities t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from location_slugs o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update cities t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/blog/' || t.slug as old_path, '/blog/' || lower(t.slug) as new_path
+    from blog_posts t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from blog_posts o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update blog_posts t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+
+-- =====================================================================
+-- 0029_listing_notifications_and_live_status.sql
+-- =====================================================================
+
+-- 0029 — listing notifications, live status and resubmission
+--
+-- 1. listing_owner_contacts(ids): the sign-in email of each listing's owner,
+--    for the "approved" and "not approved" emails. Emails live in auth.users,
+--    which the app cannot read, so this SECURITY DEFINER function reads them
+--    and returns rows only to moderators and above: anyone else gets nothing.
+--
+-- 2. Realtime on listings, so an owner's dashboard updates the moment a
+--    moderator approves or rejects their listing. Realtime applies the same
+--    RLS as a normal read: an owner receives changes to their own rows, the
+--    public only to approved rows, which they can already read.
+--
+-- 3. An owner may resubmit a rejected listing: the owner update policy now
+--    allows status rejected -> pending, and nothing else. Owners still can
+--    never approve, verify or feature their own listing.
+--
+-- Safe to re-run: every statement replaces or checks before it adds.
+-- Runs as-is in the Supabase SQL Editor.
+
+-- 1 -------------------------------------------------------------------------
+
+create or replace function public.listing_owner_contacts(p_ids uuid[])
+returns table (listing_id uuid, email text, display_name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.id, u.email::text, p.display_name
+    from public.listings l
+    join auth.users u on u.id = l.owner_user_id
+    left join public.profiles p on p.id = l.owner_user_id
+   where l.id = any(p_ids)
+     and public.has_min_role('moderator'::public.user_role);
+$$;
+
+revoke execute on function public.listing_owner_contacts(uuid[]) from public, anon;
+grant execute on function public.listing_owner_contacts(uuid[]) to authenticated;
+
+-- 2 -------------------------------------------------------------------------
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'listings'
+     ) then
+    alter publication supabase_realtime add table public.listings;
+  end if;
+end $$;
+
+-- 3 -------------------------------------------------------------------------
+
+drop policy if exists listings_owner_update on listings;
+
+create policy listings_owner_update on listings
+  for update
+  using (owner_user_id = auth.uid())
+  with check (
+    owner_user_id = auth.uid()
+    and (
+      status = (select l.status from listings l where l.id = listings.id)
+      or (
+        status = 'pending'
+        and (select l.status from listings l where l.id = listings.id) = 'rejected'
+      )
+    )
+    and verification = (select l.verification from listings l where l.id = listings.id)
+    and is_featured  = (select l.is_featured  from listings l where l.id = listings.id)
+  );
+
+
+-- =====================================================================
+-- 0030_listing_form_fields.sql
+-- =====================================================================
+
+-- 0030 — fields and drafts for the new listing form
+--
+-- 1. listings gets the form's new fields. All may stay empty, so every listing
+--    already on the site keeps working; what is required is checked by the form
+--    and the server, not here. requested_* hold the place a client typed under
+--    "Other": only staff use them, to pick or add the right city.
+--
+-- 2. public_listings, which every public page reads, gets services, the Google
+--    Maps link and the WhatsApp number with its digits masked. The full number
+--    and requested_* are left out on purpose.
+--
+-- 3. A client may save a draft and submit it later. Owners still can never
+--    approve, verify or feature their own listing.
+--
+-- Safe to re-run: every statement replaces or checks before it adds.
+-- Runs as-is in the Supabase SQL Editor.
+
+
+-- 1 -------------------------------------------------------------------------
+
+alter table listings
+  add column if not exists whatsapp          text,
+  add column if not exists services          text[] not null default '{}',
+  add column if not exists google_maps_url   text,
+  add column if not exists requested_country text,
+  add column if not exists requested_region  text,
+  add column if not exists requested_city    text;
+
+alter table listings drop constraint if exists listings_services_max;
+alter table listings add constraint listings_services_max check (cardinality(services) <= 15);
+
+-- 2 -------------------------------------------------------------------------
+
+-- The same rule as maskPhone() in src/lib/phone.ts: the first four digits stay,
+-- never more than half of them, and every later digit becomes a dot.
+create or replace function public.mask_phone(p_phone text)
+returns text
+language plpgsql
+immutable
+strict
+set search_path = ''
+as $$
+declare
+  visible integer := least(4, length(regexp_replace(p_phone, '\D', '', 'g')) / 2);
+  seen    integer := 0;
+  result  text := '';
+  ch      text;
+begin
+  foreach ch in array coalesce(string_to_array(p_phone, null), '{}') loop
+    if ch ~ '[0-9]' then
+      seen := seen + 1;
+      result := result || case when seen <= visible then ch else '•' end;
+    else
+      result := result || ch;
+    end if;
+  end loop;
+  return nullif(trim(result), '');
+end;
+$$;
+
+-- "create or replace" may only add columns at the end, which is all this does.
+create or replace view public_listings
+with (security_invoker = true)
+as
+  select
+    l.id, l.slug, l.name, l.tagline, l.description,
+    l.category_id, l.subcategory_id,
+    l.phone_primary, l.phone_secondary, l.email, l.website,
+    l.address, l.postal_code,
+    l.country_id, l.region_id, l.city_id, l.area_id,
+    l.latitude, l.longitude, l.geo,
+    l.social_links, l.is_featured,
+    l.rating_average, l.review_count,
+    l.seo_title, l.seo_description,
+    l.verification,
+    l.published_at, l.created_at, l.updated_at,
+    l.services, l.google_maps_url,
+    public.mask_phone(l.whatsapp) as whatsapp_masked
+  from listings l
+  where l.status = 'approved';
+
+-- 3 -------------------------------------------------------------------------
+
+drop policy if exists listings_owner_insert on listings;
+
+create policy listings_owner_insert on listings
+  for insert with check (
+    owner_user_id = auth.uid()
+    and status in ('draft', 'pending')
+    and verification = 'unverified'
+    and not is_featured
+  );
+
+drop policy if exists listings_owner_update on listings;
+
+create policy listings_owner_update on listings
+  for update
+  using (owner_user_id = auth.uid())
+  with check (
+    owner_user_id = auth.uid()
+    and (
+      status = (select l.status from listings l where l.id = listings.id)
+      or (
+        status = 'pending'
+        and (select l.status from listings l where l.id = listings.id) in ('draft', 'rejected')
+      )
+    )
+    and verification = (select l.verification from listings l where l.id = listings.id)
+    and is_featured  = (select l.is_featured  from listings l where l.id = listings.id)
+  );
+
+-- Amenities of a listing that is not live yet: its owner and staff must see
+-- what they ticked when they open the form again.
+drop policy if exists listing_amenities_read on listing_amenities;
+
+create policy listing_amenities_read on listing_amenities
+  for select using (exists (
+    select 1 from listings l where l.id = listing_id
+      and (l.status = 'approved' or l.owner_user_id = auth.uid() or has_min_role('moderator'))));
+
+
+-- PostgREST learns about the new columns at once.
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0031_more_locations.sql
+-- =====================================================================
+
+-- 0031 — more countries, states and cities
+--
+-- The listing form asks for a country, then a state, then a city. This adds the
+-- places it offers and the site did not have: 32 countries, 140 states and
+-- 225 cities. Nothing that exists is renamed, moved or removed.
+--
+-- Location slugs are unique across countries, states and cities (0007
+-- trigger), so a second place with the same name carries its state, as in
+-- portland-maine, and a state named like its city carries "-region" or
+-- "-state". Existing places are matched by name inside their country or state, whatever
+-- their slug.
+--
+-- Safe to re-run. "where not exists" rather than "on conflict", because the
+-- slug trigger raises before an ON CONFLICT arbiter would be consulted.
+
+
+insert into countries (slug, name, iso2, iso3, phone_code)
+select c.slug, c.name, c.iso2, c.iso3, '+' || c.dial
+  from (values
+    ('argentina', 'Argentina', 'AR', 'ARG', '54'),
+    ('austria', 'Austria', 'AT', 'AUT', '43'),
+    ('brazil', 'Brazil', 'BR', 'BRA', '55'),
+    ('china', 'China', 'CN', 'CHN', '86'),
+    ('colombia', 'Colombia', 'CO', 'COL', '57'),
+    ('czech-republic', 'Czech Republic', 'CZ', 'CZE', '420'),
+    ('egypt', 'Egypt', 'EG', 'EGY', '20'),
+    ('greece', 'Greece', 'GR', 'GRC', '30'),
+    ('hong-kong', 'Hong Kong', 'HK', 'HKG', '852'),
+    ('ireland', 'Ireland', 'IE', 'IRL', '353'),
+    ('israel', 'Israel', 'IL', 'ISR', '972'),
+    ('japan', 'Japan', 'JP', 'JPN', '81'),
+    ('kenya', 'Kenya', 'KE', 'KEN', '254'),
+    ('kuwait', 'Kuwait', 'KW', 'KWT', '965'),
+    ('lithuania', 'Lithuania', 'LT', 'LTU', '370'),
+    ('malaysia', 'Malaysia', 'MY', 'MYS', '60'),
+    ('mexico', 'Mexico', 'MX', 'MEX', '52'),
+    ('new-zealand', 'New Zealand', 'NZ', 'NZL', '64'),
+    ('nigeria', 'Nigeria', 'NG', 'NGA', '234'),
+    ('norway', 'Norway', 'NO', 'NOR', '47'),
+    ('oman', 'Oman', 'OM', 'OMN', '968'),
+    ('philippines', 'Philippines', 'PH', 'PHL', '63'),
+    ('portugal', 'Portugal', 'PT', 'PRT', '351'),
+    ('qatar', 'Qatar', 'QA', 'QAT', '974'),
+    ('saudi-arabia', 'Saudi Arabia', 'SA', 'SAU', '966'),
+    ('serbia', 'Serbia', 'RS', 'SRB', '381'),
+    ('south-africa', 'South Africa', 'ZA', 'ZAF', '27'),
+    ('south-korea', 'South Korea', 'KR', 'KOR', '82'),
+    ('sweden', 'Sweden', 'SE', 'SWE', '46'),
+    ('switzerland', 'Switzerland', 'CH', 'CHE', '41'),
+    ('thailand', 'Thailand', 'TH', 'THA', '66'),
+    ('turkey', 'Turkey', 'TR', 'TUR', '90')
+  ) as c(slug, name, iso2, iso3, dial)
+ where not exists (select 1 from location_slugs l where l.slug = c.slug)
+   and not exists (select 1 from countries x where x.iso2 = c.iso2 or lower(x.name) = lower(c.name));
+
+insert into regions (country_id, slug, name)
+select c.id, r.slug, r.name
+  from (values
+    ('argentina', 'buenos-aires-region', 'Buenos Aires'),
+    ('argentina', 'cordoba-region', 'Cordoba'),
+    ('argentina', 'santa-fe', 'Santa Fe'),
+    ('australia', 'victoria', 'Victoria'),
+    ('australia', 'western-australia', 'Western Australia'),
+    ('austria', 'salzburg-region', 'Salzburg'),
+    ('austria', 'styria', 'Styria'),
+    ('austria', 'vienna-region', 'Vienna'),
+    ('bangladesh', 'chattogram', 'Chattogram'),
+    ('bangladesh', 'khulna-region', 'Khulna'),
+    ('belgium', 'brussels-region', 'Brussels'),
+    ('brazil', 'amazonas', 'Amazonas'),
+    ('brazil', 'bahia', 'Bahia'),
+    ('brazil', 'ceara', 'Ceara'),
+    ('brazil', 'federal-district', 'Federal District'),
+    ('brazil', 'goias', 'Goias'),
+    ('brazil', 'parana', 'Parana'),
+    ('brazil', 'pernambuco', 'Pernambuco'),
+    ('brazil', 'rio-de-janeiro-state', 'Rio de Janeiro'),
+    ('brazil', 'rio-grande-do-norte', 'Rio Grande do Norte'),
+    ('brazil', 'rio-grande-do-sul', 'Rio Grande do Sul'),
+    ('brazil', 'santa-catarina', 'Santa Catarina'),
+    ('brazil', 'sao-paulo-state', 'Sao Paulo'),
+    ('canada', 'manitoba', 'Manitoba'),
+    ('china', 'beijing-region', 'Beijing'),
+    ('china', 'guangdong', 'Guangdong'),
+    ('china', 'shanghai-region', 'Shanghai'),
+    ('china', 'zhejiang', 'Zhejiang'),
+    ('colombia', 'antioquia', 'Antioquia'),
+    ('colombia', 'bogota-region', 'Bogota'),
+    ('colombia', 'valle-del-cauca', 'Valle del Cauca'),
+    ('czech-republic', 'moravian-silesian', 'Moravian-Silesian'),
+    ('czech-republic', 'prague-region', 'Prague'),
+    ('czech-republic', 'south-moravian', 'South Moravian'),
+    ('denmark', 'copenhagen-region', 'Copenhagen'),
+    ('egypt', 'alexandria-region', 'Alexandria'),
+    ('egypt', 'cairo-region', 'Cairo'),
+    ('egypt', 'giza-region', 'Giza'),
+    ('france', 'lyon-region', 'Lyon'),
+    ('france', 'paris-region', 'Paris'),
+    ('germany', 'bavaria', 'Bavaria'),
+    ('germany', 'berlin-state', 'Berlin'),
+    ('germany', 'hamburg-state', 'Hamburg'),
+    ('germany', 'hesse', 'Hesse'),
+    ('germany', 'north-rhine-westphalia', 'North Rhine-Westphalia'),
+    ('greece', 'attica', 'Attica'),
+    ('greece', 'central-macedonia', 'Central Macedonia'),
+    ('greece', 'crete', 'Crete'),
+    ('hong-kong', 'hong-kong-region', 'Hong Kong'),
+    ('india', 'andaman-and-nicobar-islands', 'Andaman and Nicobar Islands'),
+    ('india', 'chhattisgarh', 'Chhattisgarh'),
+    ('india', 'tamil-nadu', 'Tamil Nadu'),
+    ('indonesia', 'east-java', 'East Java'),
+    ('indonesia', 'west-java', 'West Java'),
+    ('ireland', 'cork-region', 'Cork'),
+    ('ireland', 'dublin-region', 'Dublin'),
+    ('israel', 'haifa-district', 'Haifa District'),
+    ('israel', 'jerusalem-district', 'Jerusalem District'),
+    ('israel', 'tel-aviv-district', 'Tel Aviv District'),
+    ('italy', 'milan-region', 'Milan'),
+    ('italy', 'rome-region', 'Rome'),
+    ('japan', 'kyoto-region', 'Kyoto'),
+    ('japan', 'osaka-region', 'Osaka'),
+    ('japan', 'tokyo-region', 'Tokyo'),
+    ('kenya', 'kisumu-region', 'Kisumu'),
+    ('kenya', 'mombasa-region', 'Mombasa'),
+    ('kenya', 'nairobi-region', 'Nairobi'),
+    ('kuwait', 'kuwait-city-region', 'Kuwait City'),
+    ('lithuania', 'vilnius-county', 'Vilnius County'),
+    ('malaysia', 'kuala-lumpur-region', 'Kuala Lumpur'),
+    ('malaysia', 'penang-region', 'Penang'),
+    ('mexico', 'jalisco', 'Jalisco'),
+    ('mexico', 'mexico-city-state', 'Mexico City'),
+    ('mexico', 'nuevo-leon', 'Nuevo Leon'),
+    ('netherlands', 'north-brabant', 'North Brabant'),
+    ('netherlands', 'south-holland', 'South Holland'),
+    ('new-zealand', 'auckland-region', 'Auckland'),
+    ('new-zealand', 'christchurch-region', 'Christchurch'),
+    ('new-zealand', 'wellington-region', 'Wellington'),
+    ('nigeria', 'federal-capital-territory', 'Federal Capital Territory'),
+    ('nigeria', 'kano-state', 'Kano'),
+    ('nigeria', 'lagos-state', 'Lagos'),
+    ('norway', 'oslo-region', 'Oslo'),
+    ('oman', 'dhofar', 'Dhofar'),
+    ('oman', 'muscat-region', 'Muscat'),
+    ('oman', 'north-al-batinah', 'North Al Batinah'),
+    ('philippines', 'cebu-region', 'Cebu'),
+    ('philippines', 'manila-region', 'Manila'),
+    ('poland', 'lesser-poland', 'Lesser Poland'),
+    ('portugal', 'braga-region', 'Braga'),
+    ('portugal', 'lisbon-region', 'Lisbon'),
+    ('portugal', 'porto-region', 'Porto'),
+    ('qatar', 'doha-region', 'Doha'),
+    ('russia', 'moscow-region', 'Moscow'),
+    ('russia', 'saint-petersburg-region', 'Saint Petersburg'),
+    ('russia', 'tatarstan', 'Tatarstan'),
+    ('saudi-arabia', 'jeddah-region', 'Jeddah'),
+    ('saudi-arabia', 'riyadh-region', 'Riyadh'),
+    ('serbia', 'pirot-district', 'Pirot District'),
+    ('south-africa', 'cape-town-region', 'Cape Town'),
+    ('south-africa', 'durban-region', 'Durban'),
+    ('south-africa', 'johannesburg-region', 'Johannesburg'),
+    ('south-korea', 'busan-region', 'Busan'),
+    ('south-korea', 'incheon-region', 'Incheon'),
+    ('south-korea', 'seoul-region', 'Seoul'),
+    ('sweden', 'stockholm-region', 'Stockholm'),
+    ('switzerland', 'geneva-region', 'Geneva'),
+    ('switzerland', 'zurich-region', 'Zurich'),
+    ('thailand', 'bangkok-region', 'Bangkok'),
+    ('thailand', 'chiang-mai-region', 'Chiang Mai'),
+    ('thailand', 'phuket-region', 'Phuket'),
+    ('turkey', 'ankara-region', 'Ankara'),
+    ('turkey', 'istanbul-region', 'Istanbul'),
+    ('turkey', 'izmir-region', 'Izmir'),
+    ('united-states', 'alabama', 'Alabama'),
+    ('united-states', 'alaska', 'Alaska'),
+    ('united-states', 'arkansas', 'Arkansas'),
+    ('united-states', 'connecticut', 'Connecticut'),
+    ('united-states', 'iowa', 'Iowa'),
+    ('united-states', 'kansas', 'Kansas'),
+    ('united-states', 'kentucky', 'Kentucky'),
+    ('united-states', 'maine', 'Maine'),
+    ('united-states', 'michigan', 'Michigan'),
+    ('united-states', 'minnesota', 'Minnesota'),
+    ('united-states', 'mississippi', 'Mississippi'),
+    ('united-states', 'missouri', 'Missouri'),
+    ('united-states', 'montana', 'Montana'),
+    ('united-states', 'nebraska', 'Nebraska'),
+    ('united-states', 'new-hampshire', 'New Hampshire'),
+    ('united-states', 'north-dakota', 'North Dakota'),
+    ('united-states', 'oklahoma', 'Oklahoma'),
+    ('united-states', 'rhode-island', 'Rhode Island'),
+    ('united-states', 'south-dakota', 'South Dakota'),
+    ('united-states', 'utah', 'Utah'),
+    ('united-states', 'vermont', 'Vermont'),
+    ('united-states', 'west-virginia', 'West Virginia'),
+    ('united-states', 'wisconsin', 'Wisconsin'),
+    ('united-states', 'wyoming', 'Wyoming'),
+    ('vietnam', 'hanoi-region', 'Hanoi'),
+    ('vietnam', 'ho-chi-minh-city-region', 'Ho Chi Minh City')
+  ) as r(country_slug, slug, name)
+  join countries c on c.slug = r.country_slug
+ where not exists (select 1 from location_slugs l where l.slug = r.slug)
+   and not exists (
+     select 1 from regions x where x.country_id = c.id and lower(x.name) = lower(r.name));
+
+insert into cities (region_id, slug, name)
+select g.id, x.slug, x.name
+  from (values
+    ('united-kingdom', 'England', 'birmingham', 'Birmingham'),
+    ('united-kingdom', 'England', 'bristol', 'Bristol'),
+    ('united-kingdom', 'England', 'leeds', 'Leeds'),
+    ('united-kingdom', 'England', 'liverpool', 'Liverpool'),
+    ('united-kingdom', 'England', 'sheffield', 'Sheffield'),
+    ('united-kingdom', 'Scotland', 'edinburgh', 'Edinburgh'),
+    ('united-kingdom', 'Scotland', 'glasgow', 'Glasgow'),
+    ('australia', 'Queensland', 'brisbane', 'Brisbane'),
+    ('australia', 'Queensland', 'gold-coast', 'Gold Coast'),
+    ('australia', 'Victoria', 'melbourne', 'Melbourne'),
+    ('australia', 'Western Australia', 'perth', 'Perth'),
+    ('bangladesh', 'Chattogram', 'chittagong', 'Chittagong'),
+    ('bangladesh', 'Dhaka', 'dhaka', 'Dhaka'),
+    ('bangladesh', 'Khulna', 'khulna', 'Khulna'),
+    ('belgium', 'Brussels', 'brussels', 'Brussels'),
+    ('canada', 'Alberta', 'edmonton', 'Edmonton'),
+    ('canada', 'British Columbia', 'vancouver', 'Vancouver'),
+    ('canada', 'Manitoba', 'winnipeg', 'Winnipeg'),
+    ('canada', 'Ontario', 'aurora', 'Aurora'),
+    ('canada', 'Ontario', 'hamilton', 'Hamilton'),
+    ('canada', 'Ontario', 'ottawa', 'Ottawa'),
+    ('canada', 'Ontario', 'vaughan', 'Vaughan'),
+    ('denmark', 'Copenhagen', 'copenhagen', 'Copenhagen'),
+    ('france', 'Lyon', 'lyon', 'Lyon'),
+    ('france', 'Paris', 'paris', 'Paris'),
+    ('germany', 'Baden-Württemberg', 'stuttgart', 'Stuttgart'),
+    ('germany', 'Bavaria', 'munich', 'Munich'),
+    ('germany', 'Berlin', 'berlin', 'Berlin'),
+    ('germany', 'Hamburg', 'hamburg', 'Hamburg'),
+    ('germany', 'Hesse', 'frankfurt', 'Frankfurt'),
+    ('germany', 'North Rhine-Westphalia', 'cologne', 'Cologne'),
+    ('germany', 'North Rhine-Westphalia', 'dusseldorf', 'Düsseldorf'),
+    ('india', 'Andaman and Nicobar Islands', 'port-blair', 'Port Blair'),
+    ('india', 'Chhattisgarh', 'raipur', 'Raipur'),
+    ('india', 'Delhi', 'delhi-city', 'Delhi'),
+    ('india', 'Gujarat', 'ankleshwar', 'Ankleshwar'),
+    ('india', 'Maharashtra', 'pune', 'Pune'),
+    ('india', 'Tamil Nadu', 'chennai', 'Chennai'),
+    ('india', 'Tamil Nadu', 'madurai', 'Madurai'),
+    ('india', 'West Bengal', 'bally', 'Bally'),
+    ('indonesia', 'East Java', 'surabaya', 'Surabaya'),
+    ('indonesia', 'West Java', 'bandung', 'Bandung'),
+    ('italy', 'Milan', 'milan', 'Milan'),
+    ('italy', 'Rome', 'rome', 'Rome'),
+    ('netherlands', 'North Brabant', 'eindhoven', 'Eindhoven'),
+    ('netherlands', 'South Holland', 'rotterdam', 'Rotterdam'),
+    ('netherlands', 'South Holland', 'the-hague', 'The Hague'),
+    ('netherlands', 'Utrecht', 'utrecht-city', 'Utrecht'),
+    ('pakistan', 'Punjab', 'arifwala', 'Arifwala'),
+    ('poland', 'Lesser Poland', 'krakow', 'Krakow'),
+    ('poland', 'Pomeranian Voivodeship', 'gdansk', 'Gdansk'),
+    ('russia', 'Moscow', 'moscow', 'Moscow'),
+    ('russia', 'Saint Petersburg', 'saint-petersburg', 'Saint Petersburg'),
+    ('russia', 'Tatarstan', 'kazan', 'Kazan'),
+    ('spain', 'Catalonia', 'barcelona', 'Barcelona'),
+    ('united-arab-emirates', 'Abu Dhabi', 'abu-dhabi', 'Abu Dhabi'),
+    ('united-states', 'Alabama', 'birmingham-alabama', 'Birmingham'),
+    ('united-states', 'Alabama', 'decatur', 'Decatur'),
+    ('united-states', 'Alaska', 'anchorage', 'Anchorage'),
+    ('united-states', 'Arkansas', 'little-rock', 'Little Rock'),
+    ('united-states', 'California', 'arcadia', 'Arcadia'),
+    ('united-states', 'California', 'carson', 'Carson'),
+    ('united-states', 'California', 'fresno', 'Fresno'),
+    ('united-states', 'California', 'huntington-beach', 'Huntington Beach'),
+    ('united-states', 'California', 'sacramento', 'Sacramento'),
+    ('united-states', 'California', 'san-bernardino', 'San Bernardino'),
+    ('united-states', 'California', 'san-diego', 'San Diego'),
+    ('united-states', 'California', 'san-jose', 'San Jose'),
+    ('united-states', 'Colorado', 'colorado-springs', 'Colorado Springs'),
+    ('united-states', 'Colorado', 'denver', 'Denver'),
+    ('united-states', 'Connecticut', 'hartford', 'Hartford'),
+    ('united-states', 'Delaware', 'wilmington', 'Wilmington'),
+    ('united-states', 'Florida', 'boca-raton', 'Boca Raton'),
+    ('united-states', 'Florida', 'jacksonville', 'Jacksonville'),
+    ('united-states', 'Florida', 'tampa', 'Tampa'),
+    ('united-states', 'Florida', 'wellington', 'Wellington'),
+    ('united-states', 'Georgia', 'savannah', 'Savannah'),
+    ('united-states', 'Georgia', 'tucker', 'Tucker'),
+    ('united-states', 'Hawaii', 'honolulu', 'Honolulu'),
+    ('united-states', 'Idaho', 'boise', 'Boise'),
+    ('united-states', 'Illinois', 'highland-park', 'Highland Park'),
+    ('united-states', 'Kansas', 'wichita', 'Wichita'),
+    ('united-states', 'Kentucky', 'louisville', 'Louisville'),
+    ('united-states', 'Maine', 'portland-maine', 'Portland'),
+    ('united-states', 'Maryland', 'baltimore', 'Baltimore'),
+    ('united-states', 'Massachusetts', 'south-easton', 'South Easton'),
+    ('united-states', 'Michigan', 'detroit', 'Detroit'),
+    ('united-states', 'Minnesota', 'minneapolis', 'Minneapolis'),
+    ('united-states', 'Mississippi', 'jackson', 'Jackson'),
+    ('united-states', 'Missouri', 'ellisville', 'Ellisville'),
+    ('united-states', 'Missouri', 'kansas-city', 'Kansas City'),
+    ('united-states', 'Missouri', 'st-louis', 'St. Louis'),
+    ('united-states', 'Montana', 'billings', 'Billings'),
+    ('united-states', 'Nebraska', 'omaha', 'Omaha'),
+    ('united-states', 'New Hampshire', 'manchester-new-hampshire', 'Manchester'),
+    ('united-states', 'New Jersey', 'newark', 'Newark'),
+    ('united-states', 'New York', 'buffalo', 'Buffalo'),
+    ('united-states', 'North Carolina', 'charlotte', 'Charlotte'),
+    ('united-states', 'North Carolina', 'raleigh', 'Raleigh'),
+    ('united-states', 'North Dakota', 'fargo', 'Fargo'),
+    ('united-states', 'Ohio', 'cincinnati', 'Cincinnati'),
+    ('united-states', 'Ohio', 'woodmere', 'Woodmere'),
+    ('united-states', 'Oklahoma', 'oklahoma-city', 'Oklahoma City'),
+    ('united-states', 'Pennsylvania', 'philadelphia-pennsylvania', 'Philadelphia'),
+    ('united-states', 'Pennsylvania', 'pittsburgh', 'Pittsburgh'),
+    ('united-states', 'Rhode Island', 'providence', 'Providence'),
+    ('united-states', 'South Carolina', 'anderson', 'Anderson'),
+    ('united-states', 'South Carolina', 'charleston', 'Charleston'),
+    ('united-states', 'South Dakota', 'sioux-falls', 'Sioux Falls'),
+    ('united-states', 'Tennessee', 'johnson-city', 'Johnson City'),
+    ('united-states', 'Tennessee', 'memphis', 'Memphis'),
+    ('united-states', 'Texas', 'lewisville', 'Lewisville'),
+    ('united-states', 'Texas', 'san-antonio', 'San Antonio'),
+    ('united-states', 'Utah', 'salt-lake-city', 'Salt Lake City'),
+    ('united-states', 'Vermont', 'burlington', 'Burlington'),
+    ('united-states', 'Virginia', 'richmond', 'Richmond'),
+    ('united-states', 'Virginia', 'virginia-beach', 'Virginia Beach'),
+    ('united-states', 'Washington', 'spokane', 'Spokane'),
+    ('united-states', 'West Virginia', 'charleston-west-virginia', 'Charleston'),
+    ('united-states', 'Wisconsin', 'milwaukee', 'Milwaukee'),
+    ('united-states', 'Wyoming', 'cheyenne', 'Cheyenne'),
+    ('united-states', 'Wyoming', 'sheridan', 'Sheridan'),
+    ('vietnam', 'Đà Nẵng', 'da-nang-city', 'Da Nang'),
+    ('vietnam', 'Hanoi', 'hanoi', 'Hanoi'),
+    ('vietnam', 'Ho Chi Minh City', 'ho-chi-minh-city', 'Ho Chi Minh City'),
+    ('argentina', 'Buenos Aires', 'buenos-aires', 'Buenos Aires'),
+    ('argentina', 'Cordoba', 'cordoba', 'Cordoba'),
+    ('argentina', 'Santa Fe', 'rosario', 'Rosario'),
+    ('austria', 'Salzburg', 'salzburg', 'Salzburg'),
+    ('austria', 'Styria', 'graz', 'Graz'),
+    ('austria', 'Vienna', 'vienna', 'Vienna'),
+    ('brazil', 'Amazonas', 'manaus', 'Manaus'),
+    ('brazil', 'Bahia', 'salvador', 'Salvador'),
+    ('brazil', 'Bahia', 'vitoria-da-conquista', 'Vitoria da Conquista'),
+    ('brazil', 'Ceara', 'fortaleza', 'Fortaleza'),
+    ('brazil', 'Federal District', 'brasilia', 'Brasilia'),
+    ('brazil', 'Goias', 'goiania', 'Goiania'),
+    ('brazil', 'Parana', 'cascavel', 'Cascavel'),
+    ('brazil', 'Parana', 'curitiba', 'Curitiba'),
+    ('brazil', 'Parana', 'foz-do-iguacu', 'Foz do Iguacu'),
+    ('brazil', 'Pernambuco', 'recife', 'Recife'),
+    ('brazil', 'Rio de Janeiro', 'rio-de-janeiro', 'Rio de Janeiro'),
+    ('brazil', 'Rio de Janeiro', 'volta-redonda', 'Volta Redonda'),
+    ('brazil', 'Rio Grande do Norte', 'natal', 'Natal'),
+    ('brazil', 'Rio Grande do Sul', 'porto-alegre', 'Porto Alegre'),
+    ('brazil', 'Santa Catarina', 'florianopolis', 'Florianopolis'),
+    ('brazil', 'Sao Paulo', 'itaquaquecetuba', 'Itaquaquecetuba'),
+    ('brazil', 'Sao Paulo', 'mogi-das-cruzes', 'Mogi das Cruzes'),
+    ('brazil', 'Sao Paulo', 'piracicaba', 'Piracicaba'),
+    ('brazil', 'Sao Paulo', 'ribeirao-preto', 'Ribeirao Preto'),
+    ('brazil', 'Sao Paulo', 'sao-bernardo-do-campo', 'Sao Bernardo do Campo'),
+    ('brazil', 'Sao Paulo', 'sao-jose-dos-campos', 'Sao Jose dos Campos'),
+    ('brazil', 'Sao Paulo', 'sao-paulo', 'Sao Paulo'),
+    ('china', 'Beijing', 'beijing', 'Beijing'),
+    ('china', 'Guangdong', 'guangzhou', 'Guangzhou'),
+    ('china', 'Guangdong', 'shenzhen', 'Shenzhen'),
+    ('china', 'Guangdong', 'zhuhai', 'Zhuhai'),
+    ('china', 'Shanghai', 'shanghai', 'Shanghai'),
+    ('china', 'Zhejiang', 'jinhua', 'Jinhua'),
+    ('china', 'Zhejiang', 'ningbo', 'Ningbo'),
+    ('colombia', 'Antioquia', 'medellin', 'Medellin'),
+    ('colombia', 'Bogota', 'bogota', 'Bogota'),
+    ('colombia', 'Valle del Cauca', 'cali', 'Cali'),
+    ('czech-republic', 'Moravian-Silesian', 'ostrava', 'Ostrava'),
+    ('czech-republic', 'Prague', 'prague', 'Prague'),
+    ('czech-republic', 'South Moravian', 'brno', 'Brno'),
+    ('egypt', 'Alexandria', 'alexandria', 'Alexandria'),
+    ('egypt', 'Cairo', 'cairo', 'Cairo'),
+    ('egypt', 'Giza', 'giza', 'Giza'),
+    ('greece', 'Attica', 'athens', 'Athens'),
+    ('greece', 'Central Macedonia', 'thessaloniki', 'Thessaloniki'),
+    ('greece', 'Crete', 'heraklion', 'Heraklion'),
+    ('hong-kong', 'Hong Kong', 'hong-kong-city', 'Hong Kong'),
+    ('ireland', 'Cork', 'cork', 'Cork'),
+    ('ireland', 'Dublin', 'dublin', 'Dublin'),
+    ('israel', 'Haifa District', 'haifa', 'Haifa'),
+    ('israel', 'Jerusalem District', 'jerusalem', 'Jerusalem'),
+    ('israel', 'Tel Aviv District', 'tel-aviv', 'Tel Aviv'),
+    ('japan', 'Kyoto', 'kyoto', 'Kyoto'),
+    ('japan', 'Osaka', 'osaka', 'Osaka'),
+    ('japan', 'Tokyo', 'tokyo', 'Tokyo'),
+    ('kenya', 'Kisumu', 'kisumu', 'Kisumu'),
+    ('kenya', 'Mombasa', 'mombasa', 'Mombasa'),
+    ('kenya', 'Nairobi', 'nairobi', 'Nairobi'),
+    ('kuwait', 'Kuwait City', 'kuwait-city', 'Kuwait City'),
+    ('lithuania', 'Vilnius County', 'vilnius', 'Vilnius'),
+    ('malaysia', 'Kuala Lumpur', 'kuala-lumpur', 'Kuala Lumpur'),
+    ('malaysia', 'Penang', 'penang', 'Penang'),
+    ('mexico', 'Jalisco', 'guadalajara', 'Guadalajara'),
+    ('mexico', 'Mexico City', 'mexico-city', 'Mexico City'),
+    ('mexico', 'Nuevo Leon', 'monterrey', 'Monterrey'),
+    ('new-zealand', 'Auckland', 'auckland', 'Auckland'),
+    ('new-zealand', 'Christchurch', 'christchurch', 'Christchurch'),
+    ('new-zealand', 'Wellington', 'wellington-city', 'Wellington'),
+    ('nigeria', 'Federal Capital Territory', 'abuja', 'Abuja'),
+    ('nigeria', 'Kano', 'kano', 'Kano'),
+    ('nigeria', 'Lagos', 'lagos', 'Lagos'),
+    ('norway', 'Oslo', 'oslo', 'Oslo'),
+    ('oman', 'Dhofar', 'salalah', 'Salalah'),
+    ('oman', 'Muscat', 'muscat', 'Muscat'),
+    ('oman', 'North Al Batinah', 'sohar', 'Sohar'),
+    ('philippines', 'Cebu', 'cebu', 'Cebu'),
+    ('philippines', 'Manila', 'manila', 'Manila'),
+    ('portugal', 'Braga', 'braga', 'Braga'),
+    ('portugal', 'Lisbon', 'lisbon', 'Lisbon'),
+    ('portugal', 'Porto', 'porto', 'Porto'),
+    ('qatar', 'Doha', 'doha', 'Doha'),
+    ('saudi-arabia', 'Jeddah', 'jeddah', 'Jeddah'),
+    ('saudi-arabia', 'Riyadh', 'riyadh', 'Riyadh'),
+    ('serbia', 'Pirot District', 'pirot', 'Pirot'),
+    ('south-africa', 'Cape Town', 'cape-town', 'Cape Town'),
+    ('south-africa', 'Durban', 'durban', 'Durban'),
+    ('south-africa', 'Johannesburg', 'johannesburg', 'Johannesburg'),
+    ('south-korea', 'Busan', 'busan', 'Busan'),
+    ('south-korea', 'Incheon', 'incheon', 'Incheon'),
+    ('south-korea', 'Seoul', 'seoul', 'Seoul'),
+    ('sweden', 'Stockholm', 'stockholm', 'Stockholm'),
+    ('switzerland', 'Geneva', 'geneva', 'Geneva'),
+    ('switzerland', 'Zurich', 'zurich', 'Zurich'),
+    ('thailand', 'Bangkok', 'bangkok', 'Bangkok'),
+    ('thailand', 'Chiang Mai', 'chiang-mai', 'Chiang Mai'),
+    ('thailand', 'Phuket', 'phuket', 'Phuket'),
+    ('turkey', 'Ankara', 'ankara', 'Ankara'),
+    ('turkey', 'Istanbul', 'istanbul', 'Istanbul'),
+    ('turkey', 'Izmir', 'izmir', 'Izmir')
+  ) as x(country_slug, region_name, slug, name)
+  join countries c on c.slug = x.country_slug
+  join regions g on g.country_id = c.id and lower(g.name) = lower(x.region_name)
+ where not exists (select 1 from location_slugs l where l.slug = x.slug)
+   and not exists (
+     select 1 from cities y where y.region_id = g.id and lower(y.name) = lower(x.name));
+
+
+-- =====================================================================
+-- 0032_categories_and_amenities.sql
+-- =====================================================================
+
+-- 0032 — Sports & Fitness subcategories, "Other" in every category, amenities
+--
+-- The listing form needs a subcategory for every business and a list of
+-- amenities to tick. Sports & Fitness was the one top-level category without
+-- subcategories, and a business that fits none can now choose "Other".
+-- All of it is ordinary content: admin can rename or delete any row.
+--
+-- Safe to re-run: a slug that exists is left exactly as it is.
+
+
+insert into categories (parent_id, slug, name, sort_order)
+select p.id, c.slug, c.name, c.sort_order
+  from (values
+    ('gyms',              'Gyms',              10),
+    ('fitness-centers',   'Fitness Centers',   20),
+    ('martial-arts',      'Martial Arts',      30),
+    ('personal-trainers', 'Personal Trainers', 40),
+    ('yoga-pilates',      'Yoga & Pilates',    50),
+    ('sports-clubs',      'Sports Clubs',      60),
+    ('swimming-pools',    'Swimming Pools',    70),
+    ('sports-shops',      'Sports Shops',      80)
+  ) as c(slug, name, sort_order)
+  join categories p on p.slug = 'sports-fitness'
+on conflict (slug) do nothing;
+
+-- Last in each category. The slug carries the category's, as slugs are unique.
+insert into categories (parent_id, slug, name, sort_order)
+select p.id, 'other-' || p.slug, 'Other', 1000
+  from categories p
+ where p.parent_id is null
+on conflict (slug) do nothing;
+
+insert into amenities (slug, name, icon, sort_order) values
+  ('free-wi-fi',            'Free Wi-Fi',            'check_circle',  10),
+  ('parking',               'Parking',               'check_circle',  20),
+  ('wheelchair-accessible', 'Wheelchair accessible', 'check_circle',  30),
+  ('air-conditioning',      'Air conditioning',      'check_circle',  40),
+  ('restrooms',             'Restrooms',             'check_circle',  50),
+  ('prayer-area',           'Prayer area',           'check_circle',  60),
+  ('family-friendly',       'Family friendly',       'check_circle',  70),
+  ('pet-friendly',          'Pet friendly',          'check_circle',  80),
+  ('card-payments',         'Card payments',         'check_circle',  90),
+  ('online-payments',       'Online payments',       'check_circle', 100),
+  ('home-delivery',         'Home delivery',         'check_circle', 110),
+  ('takeaway',              'Takeaway',              'check_circle', 120),
+  ('online-booking',        'Online booking',        'check_circle', 130),
+  ('walk-ins-welcome',      'Walk-ins welcome',      'check_circle', 140),
+  ('free-consultation',     'Free consultation',     'check_circle', 150),
+  ('emergency-service',     'Emergency service',     'check_circle', 160)
+on conflict (slug) do nothing;
+
+
+-- =====================================================================
+-- 0033_blog_editor.sql
+-- =====================================================================
+
+-- 0033 — blog editor
+--
+-- 1. blog_posts keeps the new editor's article in content (jsonb). body stays
+--    as it is: a post whose content is empty is still shown from body, and the
+--    old text is there if it is ever needed again.
+--
+-- 2. blog_authors: the author shown on the page. profiles are sign-in accounts
+--    and closed to the public, so the public name, photo and bio live here.
+--    blog_posts.author_id still records which account created the post.
+--
+-- 3. blog_related_posts (chosen by the editor) and blog_snippets (reusable
+--    blocks).
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create table if not exists blog_authors (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (length(trim(name)) between 1 and 120),
+  role        text,
+  bio         text,
+  photo_id    uuid references media(id) on delete set null,
+  profile_url text,
+  is_active   boolean not null default true,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists blog_related_posts (
+  post_id         uuid not null references blog_posts(id) on delete cascade,
+  related_post_id uuid not null references blog_posts(id) on delete cascade,
+  sort_order      integer not null default 0,
+  primary key (post_id, related_post_id),
+  check (post_id <> related_post_id)
+);
+
+create index if not exists blog_related_posts_related_idx on blog_related_posts(related_post_id);
+
+create table if not exists blog_snippets (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (length(trim(name)) between 1 and 120),
+  content    jsonb not null,
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table blog_posts
+  add column if not exists content          jsonb,
+  add column if not exists og_image_id      uuid references media(id) on delete set null,
+  add column if not exists byline_author_id uuid references blog_authors(id) on delete set null,
+  add column if not exists focus_keyword    text;
+
+create index if not exists blog_posts_byline_author_idx on blog_posts(byline_author_id);
+
+drop trigger if exists blog_authors_updated_touch on blog_authors;
+create trigger blog_authors_updated_touch before update on blog_authors
+  for each row execute function touch_updated_at();
+
+drop trigger if exists blog_snippets_updated_touch on blog_snippets;
+create trigger blog_snippets_updated_touch before update on blog_snippets
+  for each row execute function touch_updated_at();
+
+alter table blog_authors       enable row level security;
+alter table blog_related_posts enable row level security;
+alter table blog_snippets      enable row level security;
+
+drop policy if exists blog_authors_public_read on blog_authors;
+create policy blog_authors_public_read on blog_authors
+  for select using (true);
+
+drop policy if exists blog_authors_editor_write on blog_authors;
+create policy blog_authors_editor_write on blog_authors
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists blog_related_posts_read on blog_related_posts;
+create policy blog_related_posts_read on blog_related_posts
+  for select using (exists (
+    select 1 from blog_posts b where b.id = post_id and (b.is_published or has_min_role('editor'))));
+
+drop policy if exists blog_related_posts_write on blog_related_posts;
+create policy blog_related_posts_write on blog_related_posts
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists blog_snippets_editor_all on blog_snippets;
+create policy blog_snippets_editor_all on blog_snippets
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+grant select on blog_authors, blog_related_posts to anon;
+grant select, insert, update, delete on blog_authors, blog_related_posts, blog_snippets to authenticated;
+
+
+notify pgrst, 'reload schema';
+
+commit;

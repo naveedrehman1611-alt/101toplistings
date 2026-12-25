@@ -8,6 +8,13 @@ import { FormError, bool, slugify, text } from './form-data';
 import { normaliseUrl } from './listing-input';
 import { parseCsv, unFormula } from './csv';
 import { LISTING_CSV_COLUMNS, type ListingCsvColumn } from './listing-csv';
+import {
+  SOCIALS,
+  checkListingForm,
+  cleanServices,
+  googleMapsUrl,
+  webAddress,
+} from './listing-rules';
 import { notifyListingDecisions } from './listing-notifications';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,6 +35,7 @@ const TEXT_LIMITS: Partial<Record<ListingCsvColumn, number>> = {
   description: 5000,
   phone_primary: 40,
   phone_secondary: 40,
+  whatsapp: 40,
   address: 300,
   postal_code: 20,
   seo_title: 200,
@@ -251,6 +259,41 @@ export async function importListingsCsv(fd: FormData) {
           }
         }
 
+        // The newer fields follow the listing form's own rules and messages.
+        const extra = new FormData();
+        extra.set('name', 'x');
+        for (const c of ['whatsapp', 'google_maps_url'] as const) extra.set(c, cell(row, c) ?? '');
+        const services = cell(row, 'services');
+        for (const v of (services ?? '').split(/[;\n]/)) extra.append('services', v);
+        for (const { key } of SOCIALS) extra.set(`social_${key}`, cell(row, key) ?? '');
+        const problems = checkListingForm(extra, {
+          complete: false,
+          terms: false,
+          openCategories: [],
+        });
+        for (const [field, message] of Object.entries(problems)) {
+          fail(line, `${field.replace('social_', '')}: ${message}`);
+        }
+        if (Object.keys(problems).length === 0) {
+          const maps = cell(row, 'google_maps_url');
+          if (maps !== null) values.google_maps_url = maps ? googleMapsUrl(maps) : null;
+          if (services !== null) values.services = cleanServices(services.split(/[;\n]/));
+          if (SOCIALS.some(({ key }) => has(key))) {
+            // Links whose column is not in the file stay as they are.
+            const now = id ? existing.get(id)!.social_links : [];
+            const kept = (Array.isArray(now) ? now : []).filter(
+              (l) => !SOCIALS.some((s) => s.label === l?.label && has(s.key)),
+            );
+            values.social_links = [
+              ...kept,
+              ...SOCIALS.flatMap(({ key, label }) => {
+                const url = cell(row, key);
+                return url ? [{ label, url: webAddress(url) }] : [];
+              }),
+            ];
+          }
+        }
+
         const lat = cell(row, 'latitude');
         const lng = cell(row, 'longitude');
         if (lat !== null || lng !== null) {
@@ -266,6 +309,10 @@ export async function importListingsCsv(fd: FormData) {
             values.latitude = la;
             values.longitude = ln;
           }
+        }
+
+        if (id && values.status === 'approved' && !values.city_id && !existing.get(id)!.city_id) {
+          fail(line, 'choose a city before approving this listing.');
         }
 
         const slugCell = cell(row, 'slug');

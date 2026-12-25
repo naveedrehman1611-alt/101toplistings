@@ -29,7 +29,9 @@ export function ListingStatusTracker({
   publishedAt,
 }: Props) {
   const steps: { title: string; detail: string; state: StepState }[] = [
-    { title: 'Submitted', detail: `Received on ${date(createdAt)}.`, state: 'done' },
+    status === 'draft'
+      ? { title: 'Draft', detail: 'Finish the form and submit it.', state: 'current' }
+      : { title: 'Submitted', detail: `Received on ${date(createdAt)}.`, state: 'done' },
     status === 'rejected'
       ? {
           title: 'Not approved',
@@ -43,7 +45,9 @@ export function ListingStatusTracker({
           detail:
             status === 'pending'
               ? 'Our team is checking your details, usually within 24 to 48 hours.'
-              : 'Checked by our team.',
+              : status === 'draft'
+                ? 'Our team checks it, usually within 24 to 48 hours.'
+                : 'Checked by our team.',
           state: status === 'pending' ? 'current' : status === 'approved' ? 'done' : 'todo',
         },
     {
@@ -63,7 +67,7 @@ export function ListingStatusTracker({
     rejected:
       'What happens next: update your listing and save it. It goes straight back into review.',
     suspended: 'This listing is hidden for now. Contact us to have it restored.',
-    draft: 'This listing is a draft and has not been sent for review.',
+    draft: 'Only you can see this draft.',
   };
 
   return (
@@ -113,6 +117,13 @@ export function ListingStatusTracker({
             className="text-brand-700 font-medium hover:underline"
           >
             Fix and resubmit →
+          </Link>
+        ) : status === 'draft' ? (
+          <Link
+            href={`/dashboard/listings/${id}`}
+            className="text-brand-700 font-medium hover:underline"
+          >
+            Continue →
           </Link>
         ) : status === 'approved' ? (
           <Link href={`/listing/${slug}`} className="text-brand-700 font-medium hover:underline">

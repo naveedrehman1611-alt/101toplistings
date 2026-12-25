@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { requireUser, roleAtLeast } from '@/lib/auth';
 import { loadStarterData } from '@/lib/taxonomy-actions';
-import { submitOwnListing } from '@/lib/listing-actions';
 import { getListingFormOptions } from '@/lib/listing-options';
-import { ListingForm } from '@/components/listing-form';
+import { OwnerListingForm } from '@/components/listing-form/owner-form';
 import { Notice, SubmitButton } from '@/components/admin-ui';
 
 export const metadata = { title: 'Add your business' };
@@ -16,17 +15,17 @@ export default async function NewOwnListing({
   const user = await requireUser('/dashboard/listings/new');
   const isEditor = roleAtLeast(user.role, 'editor');
   const sp = await searchParams;
-  const { categories, cities } = await getListingFormOptions();
+  const options = await getListingFormOptions();
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-4xl">
       <h1 className="text-2xl font-semibold">Add your business</h1>
       <p className="mt-2 text-sm text-[var(--text-muted)]">
         Free to list. Our team reviews each submission before it appears on the site, usually within
         a couple of days.
       </p>
       <Notice ok={sp.ok} error={sp.error} />
-      {cities.length === 0 ? (
+      {options.cities.length === 0 ? (
         <div className="mt-6 rounded-lg border border-dashed border-[var(--border)] p-5 text-sm">
           {isEditor ? (
             <>
@@ -57,13 +56,7 @@ export default async function NewOwnListing({
         </div>
       ) : (
         <div className="mt-6">
-          <ListingForm
-            action={submitOwnListing}
-            categories={categories}
-            cities={cities}
-            images
-            submitLabel="Submit for review"
-          />
+          <OwnerListingForm id={crypto.randomUUID()} options={options} />
         </div>
       )}
     </div>

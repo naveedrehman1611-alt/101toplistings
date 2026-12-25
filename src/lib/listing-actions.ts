@@ -1,19 +1,21 @@
 'use server';
 
+import { revalidatePath, updateTag } from 'next/cache';
 import { createClient } from './supabase-server';
-import { requireRole, requireUser } from './auth';
+import { getCurrentUser, requireRole, roleAtLeast } from './auth';
 import { writeAudit } from './audit';
 import { check, runAndReturn } from './action-flow';
-import { FormError, bool, text, uuid } from './form-data';
-import { freeSlug, parseHours, parseListingForm, writeHours } from './listing-input';
-import { readOptionalImageUpload, type ValidImage } from './media-upload';
+import { FormError, bool, errorMessage, text, uuid } from './form-data';
 import {
-  discardMedia,
-  storeListingMedia,
-  type MediaRow,
-  type Supabase,
-} from './listing-image-store';
-import { LISTING_IMAGE_MAX_BYTES, LOGO_FIELD, PHOTO_FIELDS } from './listing-image-limits';
+  ListingFormError,
+  freeSlug,
+  parseListingForm,
+  writeAmenities,
+  writeHours,
+} from './listing-input';
+import type { FieldErrors } from './listing-rules';
+import type { Supabase } from './listing-image-store';
+import { SEARCH_TAG } from './supabase';
 import { notifyListingDecisions, notifyListingSubmitted } from './listing-notifications';
 import { notifyIndexNow } from './indexnow';
 
@@ -29,20 +31,107 @@ function pick<T extends readonly string[]>(
   throw new FormError(`Choose a ${label}.`);
 }
 
-/** Admin create/update. Staff may set every field, including publishing ones. */
-export async function saveListingAsStaff(fd: FormData) {
-  const user = await requireRole('moderator');
-  const id = uuid(fd, 'id');
-  await runAndReturn(id ? `/admin/listings/${id}` : '/admin/listings', async () => {
+/** What the form page does next: the listing is saved, or this is what is wrong. */
+export type SaveResult =
+  | { ok: true; id: string; status: string; message: string }
+  | { ok: false; error: string; fields?: FieldErrors; signedOut?: true };
+
+const SIGNED_OUT: SaveResult = {
+  ok: false,
+  signedOut: true,
+  error:
+    'You have been signed out. Sign in again in another tab, then come back here and press the button once more. Everything you typed is still here.',
+};
+
+/** Runs a save and turns a failure into a message, as the form stays on screen. */
+async function report(save: () => Promise<SaveResult>): Promise<SaveResult> {
+  try {
+    return await save();
+  } catch (e) {
+    if (e instanceof ListingFormError) return { ok: false, error: e.message, fields: e.fields };
+    if (!(e instanceof FormError)) console.error('[listings] save failed:', e);
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+/** Public pages show listings almost everywhere, so a change refreshes them all. */
+function refreshSite() {
+  updateTag(SEARCH_TAG);
+  revalidatePath('/', 'layout');
+}
+
+/** A logo and a cover are required, but are saved on their own (listing-image-actions.ts). */
+async function requireImages(supabase: Supabase, listingId: string) {
+  const images = check(
+    await supabase
+      .from('listing_images')
+      .select('kind')
+      .eq('listing_id', listingId)
+      .in('kind', ['logo', 'cover']),
+  );
+  const missing = (['logo', 'cover'] as const).filter((k) => !images?.some((i) => i.kind === k));
+  if (missing.length) {
+    throw new ListingFormError(
+      Object.fromEntries(missing.map((k) => [k, k === 'logo' ? 'Add a logo.' : 'Add a cover.'])),
+    );
+  }
+}
+
+/** Inserts a listing; a slug taken by a listing this person cannot see gets a random ending. */
+async function insertListing(supabase: Supabase, row: Record<string, unknown> & { slug: string }) {
+  const first = await supabase.from('listings').insert(row).select('*').single();
+  if (first.error?.code !== '23505' || !first.error.message.includes('slug')) return check(first);
+  const slug = `${row.slug}-${crypto.randomUUID().slice(0, 6)}`;
+  return check(
+    await supabase
+      .from('listings')
+      .insert({ ...row, slug })
+      .select('*')
+      .single(),
+  );
+}
+
+/**
+ * Admin create/update. Staff may set every field, including publishing ones.
+ *
+ * A new listing is first saved as a draft, whatever status was chosen, because
+ * its images can only be attached to a listing that exists. The page uploads
+ * them and saves again, and that second save sets the status.
+ */
+export async function saveListingAsStaff(fd: FormData): Promise<SaveResult> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  if (!roleAtLeast(user.role, 'moderator')) {
+    return { ok: false, error: 'You do not have permission to do that.' };
+  }
+  return report(async () => {
     const supabase = await createClient();
-    const base = await parseListingForm(fd, supabase);
-    const hours = parseHours(fd);
+    const id = uuid(fd, 'id');
+    if (!id) throw new FormError('Reload the page and try again.');
     const status = pick(text(fd, 'status', 20), STATUSES, 'status');
+    // What is on the site, or on its way there, must be filled in. A listing
+    // that is refused, hidden or a draft can be saved as it is.
+    const complete = status === 'approved' || status === 'pending';
+    const {
+      row: base,
+      hours,
+      amenities,
+    } = await parseListingForm(fd, supabase, {
+      complete,
+      terms: false,
+    });
     // The reason is emailed to the owner and shown on their dashboard, so it
     // is kept only while the listing is rejected.
     const rejectionNote = status === 'rejected' ? text(fd, 'rejection_note', 1000) : null;
     if (status === 'rejected' && !rejectionNote) {
-      throw new FormError('Give a reason for rejecting. The owner sees it in their email.');
+      throw new ListingFormError({
+        rejection_note: 'Give a reason for rejecting. The owner sees it in their email.',
+      });
+    }
+    if (status === 'approved' && !base.city_id) {
+      throw new ListingFormError({
+        city_id: 'Choose a city from the list before approving. Add it under Locations if needed.',
+      });
     }
 
     const row = {
@@ -53,52 +142,52 @@ export async function saveListingAsStaff(fd: FormData) {
       is_featured: bool(fd, 'is_featured'),
       seo_title: text(fd, 'seo_title', 200),
       seo_description: text(fd, 'seo_description', 300),
-      slug: await freeSlug(supabase, text(fd, 'slug', 120) ?? base.name, id ?? undefined),
+      slug: await freeSlug(supabase, text(fd, 'slug', 120) ?? base.name, id),
       last_updated_by: user.id,
     };
 
-    if (id) {
-      const before = check(await supabase.from('listings').select('*').eq('id', id).maybeSingle());
-      if (!before) throw new FormError('Listing not found.');
-      const patch = {
+    const before = check(await supabase.from('listings').select('*').eq('id', id).maybeSingle());
+    if (!before) {
+      const after = await insertListing(supabase, {
         ...row,
-        // Publishing stamps the date once; re-approving must not reorder the feed.
-        published_at:
-          status === 'approved' && !before.published_at
-            ? new Date().toISOString()
-            : before.published_at,
-      };
-      const after = check(
-        await supabase.from('listings').update(patch).eq('id', id).select('*').maybeSingle(),
-      );
+        id,
+        status: 'draft',
+        rejection_note: null,
+        created_by: user.id,
+      });
       await writeHours(supabase, id, hours);
-      await writeAudit(user.id, 'update', 'listing', id, before, after);
-      // Approved listings are public; one leaving that state has changed for search too.
-      if (after && (status === 'approved' || before.status === 'approved')) {
-        notifyIndexNow([`/listing/${after.slug}`]);
-      }
-      if (after && (status === 'approved' || status === 'rejected') && before.status !== status) {
-        await notifyListingDecisions(supabase, [after], status, rejectionNote);
-        return `Saved ${row.name}. The owner, if it has one, is being emailed.`;
-      }
-      return `Saved ${row.name}.`;
+      await writeAmenities(supabase, id, amenities);
+      await writeAudit(user.id, 'create', 'listing', id, null, after);
+      return { ok: true, id, status: 'draft', message: `Saved ${row.name} as a draft.` };
     }
 
+    if (complete) await requireImages(supabase, id);
+    const patch = {
+      ...row,
+      // Publishing stamps the date once; re-approving must not reorder the feed.
+      published_at:
+        status === 'approved' && !before.published_at
+          ? new Date().toISOString()
+          : before.published_at,
+    };
     const after = check(
-      await supabase
-        .from('listings')
-        .insert({
-          ...row,
-          created_by: user.id,
-          published_at: status === 'approved' ? new Date().toISOString() : null,
-        })
-        .select('*')
-        .single(),
+      await supabase.from('listings').update(patch).eq('id', id).select('*').maybeSingle(),
     );
-    await writeHours(supabase, after.id, hours);
-    await writeAudit(user.id, 'create', 'listing', after.id, null, after);
-    if (status === 'approved') notifyIndexNow([`/listing/${after.slug}`]);
-    return `Added ${row.name}.`;
+    if (!after) throw new FormError('The listing could not be saved.');
+    await writeHours(supabase, id, hours);
+    await writeAmenities(supabase, id, amenities);
+    await writeAudit(user.id, 'update', 'listing', id, before, after);
+    // Approved listings are public; one leaving that state has changed for search too.
+    if (status === 'approved' || before.status === 'approved') {
+      notifyIndexNow([`/listing/${after.slug}`]);
+    }
+    let message = `Saved ${row.name}.`;
+    if ((status === 'approved' || status === 'rejected') && before.status !== status) {
+      await notifyListingDecisions(supabase, [after], status, rejectionNote);
+      if (after.owner_user_id) message += ' The owner is being emailed.';
+    }
+    refreshSite();
+    return { ok: true, id, status, message };
   });
 }
 
@@ -119,172 +208,108 @@ export async function deleteListing(fd: FormData) {
 // ---------------------------------------------------------------------------
 // Business owners
 // ---------------------------------------------------------------------------
-// Owners submit as 'pending' and can never publish, verify or feature their own
-// listing. The RLS insert/update policies enforce the same thing at the database.
-
-export async function submitOwnListing(fd: FormData) {
-  const user = await requireUser('/dashboard/listings/new');
-  // ?submitted=1 lets the dashboard send GA4's listing_submitted once.
-  await runAndReturn('/dashboard?submitted=1', async () => {
-    const supabase = await createClient();
-    const base = await parseListingForm(fd, supabase);
-    const hours = parseHours(fd);
-    // Every image is validated before anything is written, so a bad file is
-    // reported with nothing created rather than leaving a half-made listing.
-    const images = await readNewListingImages(fd);
-    const after = check(
-      await supabase
-        .from('listings')
-        .insert({
-          ...base,
-          slug: await freeSlug(supabase, base.name),
-          owner_user_id: user.id,
-          created_by: user.id,
-          last_updated_by: user.id,
-          status: 'pending',
-          verification: 'unverified',
-        })
-        .select('id, name')
-        .single(),
-    );
-    if (!after) throw new FormError('The listing could not be saved.');
-    await writeHours(supabase, after.id, hours);
-    const failed = await storeNewListingImages(supabase, user.id, after, images);
-    notifyListingSubmitted({
-      listingId: after.id,
-      name: after.name,
-      cityId: base.city_id,
-      categoryId: base.category_id,
-      submitter: { email: user.email, name: user.displayName },
-    });
-    return `Thanks — ${after.name} was submitted and is now under review. We will email you when it is approved.${failed}`;
-  });
-}
-
-type NewListingImages = { logo: ValidImage | null; photos: ValidImage[] };
-
-/** The optional logo and photos on the new-listing form; empty inputs are skipped. */
-async function readNewListingImages(fd: FormData): Promise<NewListingImages> {
-  const logo = await readOptionalImageUpload(fd, LOGO_FIELD, LISTING_IMAGE_MAX_BYTES, 'Logo');
-  const photos: ValidImage[] = [];
-  for (const [i, field] of PHOTO_FIELDS.entries()) {
-    const photo = await readOptionalImageUpload(
-      fd,
-      field,
-      LISTING_IMAGE_MAX_BYTES,
-      `Photo ${i + 1}`,
-    );
-    if (photo) photos.push(photo);
-  }
-  return { logo, photos };
-}
+// Owners can never publish, verify or feature their own listing. The RLS
+// insert/update policies enforce the same thing at the database.
 
 /**
- * Stores the new listing's images, one at a time in a fixed order: logo, then
- * photos as they appear on the form. This runs after the listing exists, as the
- * storage policy checks the uploader manages that listing id.
+ * Saves an owner's listing. `intent` is "draft" (Save draft: only the name is
+ * needed) or "submit".
  *
- * The listing is already submitted by now, so a failed image does not fail the
- * request: it is cleaned up as far as possible and reported in the returned
- * suffix for the success message ('' when everything was saved).
+ * Submitting a new listing takes two saves, as its images can only be attached
+ * to a listing that exists: the first checks the form and stores a draft, the
+ * page uploads the images, and the second sends the draft for review. The page
+ * picks the id, so pressing the button twice cannot make two listings, and if
+ * the connection drops in between the draft is on the dashboard.
  */
-async function storeNewListingImages(
-  supabase: Supabase,
-  uploaderId: string,
-  listing: { id: string; name: string },
-  { logo, photos }: NewListingImages,
-): Promise<string> {
-  type Row = { kind: 'cover' | 'logo' | 'gallery'; sort_order: number };
-  type Job = { image: ValidImage; alt: string; rows: Row[] };
-
-  const jobs: Job[] = [];
-  if (logo) {
-    jobs.push({
-      image: logo,
-      alt: `${listing.name} logo`,
-      rows: [{ kind: 'logo', sort_order: 0 }],
-    });
-  }
-  photos.forEach((image, i) => {
-    const rows: Row[] = [{ kind: 'gallery', sort_order: i }];
-    // The first photo is also the cover, so cards and the page hero have an
-    // image. Both rows point at one media row: no second upload, no extra bytes.
-    if (i === 0) rows.push({ kind: 'cover', sort_order: 0 });
-    jobs.push({ image, alt: `${listing.name} photo ${i + 1}`, rows });
-  });
-
-  let failures = 0;
-  let reason: string | null = null;
-  for (const job of jobs) {
-    let media: MediaRow | null = null;
-    try {
-      media = await storeListingMedia(supabase, {
-        uploaderId,
-        listing,
-        image: job.image,
-        alt: job.alt,
-      });
-      const mediaId = media.id;
-      check(
-        await supabase
-          .from('listing_images')
-          .insert(job.rows.map((row) => ({ listing_id: listing.id, media_id: mediaId, ...row }))),
-      );
-    } catch (e) {
-      failures += 1;
-      reason ??= e instanceof FormError ? e.message.replace(/\.$/, '') : 'storage error';
-      // storeListingMedia cleans up after itself; a stored media row whose
-      // listing_images insert failed is unused, so remove it and its file.
-      if (media) await discardMedia(supabase, media).catch(() => undefined);
-    }
-  }
-  if (failures === 0) return '';
-  const what =
-    failures === 1 ? '1 image could not be saved' : `${failures} images could not be saved`;
-  return ` ${what} (${reason}) — you can add ${failures === 1 ? 'it' : 'them'} from the listing's edit page.`;
-}
-
-export async function updateOwnListing(fd: FormData) {
-  const user = await requireUser('/dashboard');
-  const id = uuid(fd, 'id');
-  await runAndReturn(id ? `/dashboard/listings/${id}` : '/dashboard', async () => {
-    if (!id) throw new FormError('Nothing selected.');
+export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
+  const user = await getCurrentUser();
+  if (!user) return SIGNED_OUT;
+  return report(async () => {
     const supabase = await createClient();
+    const id = uuid(fd, 'id');
+    if (!id) throw new FormError('Reload the page and try again.');
     const { data: own } = await supabase
       .from('listings')
       .select('id, owner_user_id, status')
       .eq('id', id)
       .maybeSingle();
-    if (!own || own.owner_user_id !== user.id) throw new FormError('Listing not found.');
+    if (own && own.owner_user_id !== user.id) throw new FormError('Listing not found.');
 
-    const base = await parseListingForm(fd, supabase);
-    const hours = parseHours(fd);
-    // Saving a rejected listing resubmits it: it goes back into review, which
-    // the owner update policy allows (rejected -> pending only, migration 0029).
-    const resubmit = own.status === 'rejected';
-    check(
-      await supabase
-        .from('listings')
-        .update({
-          ...base,
-          last_updated_by: user.id,
-          ...(resubmit ? { status: 'pending', rejection_note: null } : {}),
-        })
-        .eq('id', id)
-        .eq('owner_user_id', user.id),
-    );
-    await writeHours(supabase, id, hours);
-    if (resubmit) {
-      notifyListingSubmitted({
-        listingId: id,
-        name: base.name,
-        cityId: base.city_id,
-        categoryId: base.category_id,
-        submitter: { email: user.email, name: user.displayName },
-        resubmitted: true,
+    const inReview = own && own.status !== 'draft' && own.status !== 'rejected';
+    // "Save draft" is for a listing that has not been sent; anything else has
+    // been seen by our team or the public and must stay complete.
+    const submit = text(fd, 'intent', 10) !== 'draft' || (own && own.status !== 'draft');
+    const {
+      row: base,
+      hours,
+      amenities,
+    } = await parseListingForm(fd, supabase, {
+      complete: !!submit,
+      terms: !inReview,
+    });
+
+    if (!own) {
+      await insertListing(supabase, {
+        ...base,
+        id,
+        slug: await freeSlug(supabase, base.name),
+        owner_user_id: user.id,
+        created_by: user.id,
+        last_updated_by: user.id,
+        status: 'draft',
+        verification: 'unverified',
       });
-      return `${base.name} was resubmitted and is under review again.`;
+    } else {
+      if (submit) await requireImages(supabase, id);
+      // Sending a draft, or a rejected listing again, puts it in review. The
+      // owner update policy allows exactly those two changes (0029, 0030).
+      const send = submit && !inReview;
+      const updated = check(
+        await supabase
+          .from('listings')
+          .update({
+            ...base,
+            last_updated_by: user.id,
+            ...(own.status === 'draft' ? { slug: await freeSlug(supabase, base.name, id) } : {}),
+            ...(send ? { status: 'pending', rejection_note: null } : {}),
+          })
+          .eq('id', id)
+          .eq('owner_user_id', user.id)
+          .select('id'),
+      );
+      if (!updated?.length) throw new FormError('The listing could not be saved.');
     }
-    return `Saved ${base.name}.`;
+    await writeHours(supabase, id, hours);
+    await writeAmenities(supabase, id, amenities);
+
+    if (!own || !submit) {
+      return {
+        ok: true,
+        id,
+        status: 'draft',
+        message: `${base.name} was saved as a draft. Continue whenever you like.`,
+      };
+    }
+    if (inReview) {
+      if (own.status === 'approved') refreshSite();
+      return { ok: true, id, status: own.status, message: `Saved ${base.name}.` };
+    }
+    const resubmitted = own.status === 'rejected';
+    notifyListingSubmitted({
+      listingId: id,
+      name: base.name,
+      cityId: base.city_id,
+      categoryId: base.category_id,
+      submitter: { email: user.email, name: user.displayName },
+      resubmitted,
+    });
+    return {
+      ok: true,
+      id,
+      status: 'pending',
+      message: resubmitted
+        ? `${base.name} was resubmitted and is under review again.`
+        : `Thanks — ${base.name} was submitted and is now under review. We will email you when it is approved.`,
+    };
   });
 }

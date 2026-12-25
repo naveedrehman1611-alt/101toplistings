@@ -54,8 +54,9 @@ export function Tabs({
   );
 }
 
-function SaveButton({ label }: { label: string }) {
-  const { pending } = useFormStatus();
+function SaveButton({ label, busy }: { label: string; busy: boolean }) {
+  const status = useFormStatus();
+  const pending = status.pending || busy;
   return (
     <button type="submit" disabled={pending} className={`${btn.primary} px-4`}>
       {pending ? 'Saving…' : label}
@@ -85,13 +86,27 @@ function Settled({ onSettled }: { onSettled: () => void }) {
  */
 export function FormShell({
   action,
+  onSubmit,
+  onDiscard,
+  busy = null,
+  message = null,
   panels,
   hidden,
   saveLabel = 'Save changes',
   alwaysShowBar = false,
   tabsAbove,
 }: {
-  action: (fd: FormData) => void | Promise<void>;
+  action?: (fd: FormData) => void | Promise<void>;
+  /**
+   * In place of `action`, for a form that saves in several steps and shows its
+   * own messages under the fields. Answers whether everything was saved.
+   */
+  onSubmit?: (form: HTMLFormElement) => Promise<boolean>;
+  /** Called by Discard, for state kept outside the panels. */
+  onDiscard?: () => void;
+  /** What a running onSubmit is doing, and what went wrong, shown in the save bar. */
+  busy?: string | null;
+  message?: string | null;
   panels: Panel[];
   /** Hidden inputs such as the row id. */
   hidden?: ReactNode;
@@ -171,6 +186,17 @@ export function FormShell({
       <form
         ref={formRef}
         action={action}
+        noValidate={!!onSubmit}
+        onSubmit={
+          onSubmit
+            ? (e) => {
+                e.preventDefault();
+                void onSubmit(e.currentTarget).then((saved) => {
+                  if (saved) setDirty(false);
+                });
+              }
+            : undefined
+        }
         onChange={() => setDirty(true)}
         onInput={() => setDirty(true)}
         className="contents"
@@ -188,9 +214,16 @@ export function FormShell({
           </div>
         ))}
 
-        {dirty || alwaysShowBar ? (
+        {dirty || alwaysShowBar || busy || message ? (
           <div className="sticky bottom-0 z-[5] order-2 -mx-6 -mb-12 flex items-center gap-3 border-t border-[#E2E8F0] bg-white px-8 py-3 shadow-[0_-4px_16px_rgba(6,35,71,.06)]">
-            {dirty ? (
+            {busy || message ? (
+              <span
+                role={busy ? 'status' : 'alert'}
+                className={`text-[13.5px] font-semibold ${busy ? '' : 'text-[#B91C1C]'}`}
+              >
+                {busy ?? message}
+              </span>
+            ) : dirty ? (
               <>
                 <span aria-hidden className="size-2 rounded-full bg-[#F59E0B]" />
                 <span className="text-[13.5px] font-semibold">You have unsaved changes</span>
@@ -201,7 +234,9 @@ export function FormShell({
                 <button
                   type="button"
                   className={btn.secondary}
+                  disabled={!!busy}
                   onClick={() => {
+                    onDiscard?.();
                     formRef.current?.reset();
                     setGeneration((g) => g + 1);
                     setDirty(false);
@@ -210,7 +245,7 @@ export function FormShell({
                   Discard
                 </button>
               ) : null}
-              <SaveButton label={saveLabel} />
+              <SaveButton label={saveLabel} busy={!!busy} />
             </div>
           </div>
         ) : null}

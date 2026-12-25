@@ -1,10 +1,10 @@
 'use server';
 
 import { createClient } from './supabase-server';
-import { requireRole, requireUser, type CurrentUser } from './auth';
+import { getCurrentUser, roleAtLeast, type CurrentUser } from './auth';
 import { writeAudit } from './audit';
-import { check, runAndReturn } from './action-flow';
-import { FormError, text, uuid } from './form-data';
+import { check } from './action-flow';
+import { FormError, errorMessage, text, uuid } from './form-data';
 import { readImageUpload } from './media-upload';
 import {
   discardMedia,
@@ -12,31 +12,52 @@ import {
   type MediaRef,
   type Supabase,
 } from './listing-image-store';
-import { OWNER_MAX_GALLERY, STAFF_MAX_GALLERY } from './listing-image-limits';
+import { mediaUrl } from './media';
+import {
+  LISTING_IMAGE_MAX_BYTES,
+  OWNER_MAX_GALLERY,
+  STAFF_MAX_GALLERY,
+} from './listing-image-limits';
 
 /**
- * Cover, logo and gallery images for one listing. The same forms are used from
- * the admin edit page (moderators and above, any listing) and the owner's
- * dashboard (their own listing only). The form says which it came from, but that
- * only picks the page to return to and which check to run; it grants nothing.
- * RLS (0008 listing_images, 0015 storage and media) enforces the same rules again.
+ * Cover, logo and gallery images for one listing, each in a request of its own.
+ * The listing form calls these between its saves, from the admin (moderators
+ * and above, any listing) and from the owner's dashboard (their own listing
+ * only). The form says which it came from, but that only picks the check to
+ * run; it grants nothing. RLS (0008 listing_images, 0015 storage and media)
+ * enforces the same rules again.
+ *
+ * They answer with the outcome rather than redirecting, so one failed image
+ * does not take the rest of the form with it. Cached pages are refreshed by the
+ * save that follows.
  */
+
+export type ImageResult = { ok: true; id: string; url: string } | { ok: false; error: string };
 
 const KINDS = ['cover', 'logo', 'gallery'] as const;
 type Kind = (typeof KINDS)[number];
 
-type Target = { user: CurrentUser; listingId: string; path: string; staff: boolean };
+type Target = { user: CurrentUser; listingId: string; staff: boolean };
 
-/** Runs before runAndReturn, because requireRole/requireUser signal by redirecting. */
 async function authorise(fd: FormData): Promise<Target> {
   const listingId = uuid(fd, 'listing_id');
   if (!listingId) throw new FormError('Listing missing.');
-  if (text(fd, 'context', 10) === 'admin') {
-    const user = await requireRole('moderator');
-    return { user, listingId, path: `/admin/listings/${listingId}`, staff: true };
+  const user = await getCurrentUser();
+  if (!user) throw new FormError('You have been signed out. Sign in again in another tab.');
+  const staff = text(fd, 'context', 10) === 'admin';
+  if (staff && !roleAtLeast(user.role, 'moderator')) {
+    throw new FormError('You do not have permission to do that.');
   }
-  const path = `/dashboard/listings/${listingId}`;
-  return { user: await requireUser(path), listingId, path, staff: false };
+  return { user, listingId, staff };
+}
+
+async function report(what: string, run: () => Promise<ImageResult>): Promise<ImageResult> {
+  try {
+    return await run();
+  } catch (e) {
+    if (!(e instanceof FormError)) console.error(`[listings] image ${what} failed:`, e);
+    return { ok: false, error: errorMessage(e) };
+  }
 }
 
 /**
@@ -64,7 +85,7 @@ async function loadListing(supabase: Supabase, t: Target) {
       .maybeSingle(),
   );
   if (!listing) throw new FormError('Listing not found.');
-  // The admin branch already passed requireRole('moderator'). The owner branch
+  // The admin branch already passed the moderator check. The owner branch
   // is checked here as well as by RLS: RLS would let a moderator write through
   // the dashboard form too, and that page is meant to be the owner's alone.
   if (!t.staff && listing.owner_user_id !== t.user.id) {
@@ -73,9 +94,9 @@ async function loadListing(supabase: Supabase, t: Target) {
   return listing as { id: string; name: string; owner_user_id: string | null };
 }
 
-export async function uploadListingImage(fd: FormData) {
-  const t = await authorise(fd);
-  await runAndReturn(t.path, async () => {
+export async function uploadListingImage(fd: FormData): Promise<ImageResult> {
+  return report('upload', async () => {
+    const t = await authorise(fd);
     const supabase = await createClient();
     const listing = await loadListing(supabase, t);
     const kind = text(fd, 'kind', 10) as Kind | null;
@@ -96,7 +117,7 @@ export async function uploadListingImage(fd: FormData) {
       throw new FormError(`A gallery holds at most ${maxGallery} images. Remove one first.`);
     }
 
-    const image = await readImageUpload(fd);
+    const image = await readImageUpload(fd, 'file', LISTING_IMAGE_MAX_BYTES);
     const media = await storeListingMedia(supabase, {
       uploaderId: t.user.id,
       listing,
@@ -122,7 +143,7 @@ export async function uploadListingImage(fd: FormData) {
         ...after,
         media,
       });
-      return `Replaced the ${kind}.`;
+      return { ok: true, id: current.id, url: mediaUrl(media.path) };
     }
 
     const { data: row, error: rowError } = await supabase
@@ -140,13 +161,13 @@ export async function uploadListingImage(fd: FormData) {
       throw rowError;
     }
     await audit(t, 'create', row.id, null, { ...row, media });
-    return kind === 'gallery' ? 'Added to the gallery.' : `Added the ${kind}.`;
+    return { ok: true, id: row.id as string, url: mediaUrl(media.path) };
   });
 }
 
-export async function removeListingImage(fd: FormData) {
-  const t = await authorise(fd);
-  await runAndReturn(t.path, async () => {
+export async function removeListingImage(fd: FormData): Promise<ImageResult> {
+  return report('removal', async () => {
+    const t = await authorise(fd);
     const supabase = await createClient();
     const listing = await loadListing(supabase, t);
     const id = uuid(fd, 'id');
@@ -161,12 +182,13 @@ export async function removeListingImage(fd: FormData) {
         .eq('listing_id', listing.id)
         .maybeSingle(),
     ) as unknown as (ExistingImage & { kind: Kind }) | null;
-    if (!before) throw new FormError('Image not found.');
+    // Already gone, for example removed in another tab: nothing left to do.
+    if (!before) return { ok: true, id, url: '' };
 
     check(await supabase.from('listing_images').delete().eq('id', id));
     await discardMedia(supabase, before.media);
     await audit(t, 'delete', id, before, null);
-    return before.kind === 'gallery' ? 'Removed from the gallery.' : `Removed the ${before.kind}.`;
+    return { ok: true, id, url: '' };
   });
 }
 

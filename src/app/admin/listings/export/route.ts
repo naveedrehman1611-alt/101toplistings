@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/auth';
 import { createClient } from '@/lib/supabase-server';
 import { csvRow } from '@/lib/csv';
 import { LISTING_CSV_COLUMNS } from '@/lib/listing-csv';
+import { SOCIALS } from '@/lib/listing-rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,20 +15,26 @@ const STATUSES = ['pending', 'approved', 'rejected', 'suspended', 'draft'];
 type Row = Record<string, unknown> & {
   category: { slug: string } | null;
   city: { slug: string } | null;
+  services: string[] | null;
+  social_links: unknown;
 };
 
+const SOCIAL_LABEL = new Map<string, string>(SOCIALS.map((s) => [s.key, s.label]));
+
+function cell(r: Row, c: (typeof LISTING_CSV_COLUMNS)[number]): string | number | boolean | null {
+  if (c === 'category' || c === 'city') return r[c]?.slug ?? '';
+  if (c === 'services') return (r.services ?? []).join('; ');
+  const social = SOCIAL_LABEL.get(c);
+  if (social) {
+    const links = Array.isArray(r.social_links) ? r.social_links : [];
+    const url = links.find((l) => l?.label === social)?.url;
+    return typeof url === 'string' ? url : '';
+  }
+  return r[c] as string | number | boolean | null;
+}
+
 function toCsv(rows: Row[]): string {
-  return rows
-    .map((r) =>
-      csvRow(
-        LISTING_CSV_COLUMNS.map((c) =>
-          c === 'category' || c === 'city'
-            ? (r[c]?.slug ?? '')
-            : (r[c] as string | number | boolean | null),
-        ),
-      ),
-    )
-    .join('');
+  return rows.map((r) => csvRow(LISTING_CSV_COLUMNS.map((c) => cell(r, c)))).join('');
 }
 
 /**
@@ -51,7 +58,10 @@ export async function GET(request: Request) {
   const status = params.get('status') ?? '';
   const q = params.get('q')?.trim() ?? '';
   const supabase = await createClient();
-  const columns = LISTING_CSV_COLUMNS.filter((c) => c !== 'category' && c !== 'city').join(', ');
+  const columns = [
+    ...LISTING_CSV_COLUMNS.filter((c) => c !== 'category' && c !== 'city' && !SOCIAL_LABEL.has(c)),
+    'social_links',
+  ].join(', ');
 
   const readPage = (from: number) => {
     let query = supabase

@@ -22,9 +22,11 @@ const COLUMNS: [string, string][] = [
   ['is_featured', 'yes or no.'],
   ['slug', 'Optional; made from the name when blank. A taken slug on a new listing gets -2, -3…'],
   [
-    'tagline, description, phone_primary, phone_secondary, email, website, address, postal_code, latitude, longitude, seo_title, seo_description',
+    'tagline, description, phone_primary, phone_secondary, whatsapp, email, website, address, postal_code, latitude, longitude, google_maps_url, seo_title, seo_description',
     'Optional. A blank cell clears that field on an update.',
   ],
+  ['services', 'Up to 15, separated by “;”, e.g. Haircut; Beard trim.'],
+  ['facebook, instagram, linkedin, x, youtube, tiktok', 'The full link to each profile. Optional.'],
   ['created_at', 'Written by the export; ignored on import.'],
 ];
 

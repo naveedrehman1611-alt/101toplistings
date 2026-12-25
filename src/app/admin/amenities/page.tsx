@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
-import { ErrorNotice, PageHeader, PreviewNotice } from '@/components/admin/kit';
+import { deleteAmenity, saveAmenity } from '@/lib/taxonomy-actions';
+import { ErrorNotice, PageHeader } from '@/components/admin/kit';
 import { CatalogPreview, type CatalogItem } from '@/components/admin/catalog-preview';
 
 export const dynamic = 'force-dynamic';
@@ -29,13 +30,8 @@ export default async function AdminAmenities() {
     <>
       <PageHeader
         title="Amenities"
-        isNew
         description="Features a business can tick on its listing, such as Wi-Fi or Parking."
       />
-      <PreviewNotice>
-        Preview: these are the amenities in the database and how many listings use each. Adding and
-        deleting here is not saved yet.
-      </PreviewNotice>
       {error ? <ErrorNotice>Could not load amenities: {error.message}</ErrorNotice> : null}
       <CatalogPreview
         noun="amenity"
@@ -43,6 +39,7 @@ export default async function AdminAmenities() {
         groups={[]}
         items={items}
         countNoun="listing"
+        actions={{ save: saveAmenity, remove: deleteAmenity }}
       />
     </>
   );

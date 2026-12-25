@@ -79,7 +79,7 @@ export default async function Dashboard({
                     href={`/dashboard/listings/${l.id}`}
                     className="rounded-lg border border-[var(--border)] px-3 py-1.5"
                   >
-                    Edit
+                    {l.status === 'draft' ? 'Continue' : 'Edit'}
                   </Link>
                 </div>
               </div>
