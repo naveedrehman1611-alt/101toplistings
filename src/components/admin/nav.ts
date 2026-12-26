@@ -35,6 +35,12 @@ export const ADMIN_NAV: NavGroup[] = [
       },
       { href: '/admin/claims', label: 'Claims', min: 'moderator', badge: 'claims' },
       { href: '/admin/inbox', label: 'Inbox', min: 'moderator', badge: 'inbox' },
+      {
+        href: '/admin/blocked-domains',
+        label: 'Blocked domains',
+        min: 'moderator',
+        isNew: true,
+      },
     ],
   },
   {

@@ -15,6 +15,7 @@ import {
 } from './listing-input';
 import { SITE_REVIEW_MAX, type FieldErrors } from './listing-rules';
 import { reportError } from './queries';
+import { checkListingEmail } from './email-domain';
 import { asksForSiteReview } from './site-reviews';
 import type { Supabase } from './listing-image-store';
 import { SEARCH_TAG } from './supabase';
@@ -232,7 +233,7 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
     if (!id) throw new FormError('Reload the page and try again.');
     const { data: own } = await supabase
       .from('listings')
-      .select('id, owner_user_id, status')
+      .select('id, owner_user_id, status, email')
       .eq('id', id)
       .maybeSingle();
     if (own && own.owner_user_id !== user.id) throw new FormError('Listing not found.');
@@ -253,6 +254,12 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
       terms: !inReview,
       siteReview,
     });
+    // A listing already in review keeps the address it was accepted with.
+    const email = base.email as string | null;
+    if (submit && email && !(inReview && own.email === email)) {
+      const wrong = await checkListingEmail(supabase, email);
+      if (wrong) throw new ListingFormError({ email: wrong });
+    }
 
     if (!own) {
       await insertListing(supabase, {
