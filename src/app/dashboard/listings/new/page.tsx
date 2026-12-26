@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { requireUser, roleAtLeast } from '@/lib/auth';
+import { createClient } from '@/lib/supabase-server';
+import { asksForSiteReview } from '@/lib/site-reviews';
 import { loadStarterData } from '@/lib/taxonomy-actions';
 import { getListingFormOptions } from '@/lib/listing-options';
 import { OwnerListingForm } from '@/components/listing-form/owner-form';
@@ -15,7 +17,10 @@ export default async function NewOwnListing({
   const user = await requireUser('/dashboard/listings/new');
   const isEditor = roleAtLeast(user.role, 'editor');
   const sp = await searchParams;
-  const options = await getListingFormOptions();
+  const [options, askReview] = await Promise.all([
+    getListingFormOptions(),
+    asksForSiteReview(await createClient(), user.id),
+  ]);
 
   return (
     <div className="max-w-4xl">
@@ -56,7 +61,7 @@ export default async function NewOwnListing({
         </div>
       ) : (
         <div className="mt-6">
-          <OwnerListingForm id={crypto.randomUUID()} options={options} />
+          <OwnerListingForm id={crypto.randomUUID()} options={options} askReview={askReview} />
         </div>
       )}
     </div>

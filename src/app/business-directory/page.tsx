@@ -137,7 +137,8 @@ export default async function ListingsPage({
   const showGuide = page === 1 && !filtered;
   const aboutParas = showGuide && about.visible ? paragraphs(about.body) : [];
   // A hidden FAQ is left out of the FAQPage data too, so the data matches the page.
-  const faqs = showGuide && faq.visible ? faq.items : [];
+  const faqs =
+    showGuide && faq.visible ? faq.items.filter((f) => f.question.trim() && f.answer.trim()) : [];
   const pages = Math.min(MAX_PAGE, Math.max(1, Math.ceil(total / BROWSE_PER_PAGE)));
   const offset = (page - 1) * BROWSE_PER_PAGE;
   // A header kept in Admin → Pages (the older page sections) is shown until the hero

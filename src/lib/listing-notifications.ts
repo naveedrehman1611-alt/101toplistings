@@ -2,7 +2,7 @@ import 'server-only';
 import { after } from 'next/server';
 import { SITE_URL, supabase as publicClient } from './supabase';
 import { getSettings, settingText } from './queries';
-import { whatsappHref } from './whatsapp';
+import { whatsappHref, whatsappNumber } from './whatsapp';
 import {
   adminEmails,
   escapeHtml,
@@ -31,7 +31,11 @@ async function siteInfo() {
   const settings = await getSettings().catch(() => ({}) as Record<string, unknown>);
   const brand = settingText(settings, 'brand.name', 'RankYouSite').trim() || 'RankYouSite';
   const contactEmail = settingText(settings, 'contact.email').trim();
-  return { brand, replyTo: contactEmail || adminEmails()[0] || null };
+  return {
+    brand,
+    replyTo: contactEmail || adminEmails()[0] || null,
+    whatsapp: whatsappNumber(settings),
+  };
 }
 
 /** A plain, table-based layout: the one HTML structure every mail client renders. */
@@ -231,14 +235,14 @@ export async function notifyListingDecisions(
   const byId = new Map(listings.map((l) => [l.id, l]));
 
   after(async () => {
-    const { brand, replyTo } = await siteInfo();
+    const { brand, replyTo, whatsapp } = await siteInfo();
     const emails: Email[] = contacts.flatMap((c) => {
       const l = byId.get(c.listing_id);
       if (!l || !c.email) return [];
       const hello = c.display_name ? `Hi ${c.display_name},` : 'Hi,';
       return [
         decision === 'approved'
-          ? approvedEmail(brand, replyTo, c.email, hello, l)
+          ? approvedEmail(brand, replyTo, c.email, hello, l, whatsapp)
           : rejectedEmail(brand, replyTo, c.email, hello, l, reason),
       ];
     });
@@ -252,10 +256,11 @@ function approvedEmail(
   to: string,
   hello: string,
   l: { id: string; name: string; slug: string },
+  whatsapp: string,
 ): Email {
   const live = `${SITE_URL}/listing/${l.slug}`;
   const contact = `${SITE_URL}/contact`;
-  const wa = whatsappHref(`Hi, my listing "${l.name}" was just approved on ${brand}.`);
+  const wa = whatsappHref(whatsapp, `Hi, my listing "${l.name}" was just approved on ${brand}.`);
   return {
     to,
     replyTo,

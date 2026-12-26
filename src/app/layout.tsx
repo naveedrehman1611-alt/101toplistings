@@ -5,7 +5,7 @@ import { Header } from '@/components/header';
 import { Footer, type FooterSocial } from '@/components/footer';
 import { BackToTop } from '@/components/back-to-top';
 import { WhatsAppButton } from '@/components/whatsapp-button';
-import { WHATSAPP_NUMBER } from '@/lib/whatsapp';
+import { whatsappNumber } from '@/lib/whatsapp';
 import { getMenu, getSettings, settingText } from '@/lib/queries';
 import { SITE_URL } from '@/lib/supabase';
 import { SHARE_IMAGE, xHandle } from '@/lib/seo';
@@ -84,9 +84,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     .map((network) => ({ network, href: settingText(settings, `social.${network}`).trim() }))
     .filter((s) => /^https?:\/\//.test(s.href));
   const sameAs = social.map((s) => s.href);
+  const phone = settingText(settings, 'contact.phone').trim();
+  const whatsapp = whatsappNumber(settings);
   // The phone in Settings, else the WhatsApp number the site already shows.
-  const telephone = settingText(settings, 'contact.phone').trim() || `+${WHATSAPP_NUMBER}`;
-  // Only a real stored address; without one the footer says the business serves worldwide.
+  const telephone = phone || `+${whatsapp}`;
+  // Only a real stored address; without one the footer shows its no-address line.
   const address = settingText(settings, 'contact.address').trim();
   // The site's default meta description also describes the brand entity.
   const description = settingText(settings, 'seo.default_description').trim();
@@ -176,6 +178,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             trustLine={settingText(settings, 'footer.trust_line').trim()}
             copyright={settingText(settings, 'footer.copyright', brand)}
             email={email}
+            phone={phone}
+            whatsapp={whatsapp}
             address={address}
             social={social}
             content={{
@@ -183,10 +187,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               footer_quick_links: site.footer_quick_links,
               footer_core_services: site.footer_core_services,
               footer_ai_services: site.footer_ai_services,
+              footer_extra: site.footer_extra,
             }}
           />
           <BackToTop />
-          {site.whatsapp.visible ? <WhatsAppButton content={site.whatsapp} /> : null}
+          {site.whatsapp.visible ? (
+            <WhatsAppButton content={site.whatsapp} number={whatsapp} />
+          ) : null}
         </SiteChrome>
         <GoogleAnalytics />
       </body>

@@ -26,13 +26,14 @@ async function queueCounts(): Promise<NavCounts> {
       .eq(column, value);
     return n ?? 0;
   };
-  const [listings, reviews, claims, inbox] = await Promise.all([
+  const [listings, reviews, siteReviews, claims, inbox] = await Promise.all([
     count('listings', 'status', 'pending'),
     count('reviews', 'status', 'pending'),
+    count('site_reviews', 'status', 'pending'),
     count('claims', 'status', 'new'),
     count('form_submissions', 'status', 'new'),
   ]);
-  return { listings, reviews, claims, inbox };
+  return { listings, reviews, siteReviews, claims, inbox };
 }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

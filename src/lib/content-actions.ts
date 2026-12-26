@@ -14,6 +14,7 @@ import {
   TEXTAREA_MAX,
   TEXT_MAX,
   isUuid,
+  readStoredSection,
   type Field,
   type ScalarField,
   type SectionSpec,
@@ -23,9 +24,16 @@ import {
 // endpoint, so the admin layout's check does not protect it. RLS (0027)
 // enforces it a third time.
 
-function editorUrl(page: string, section: string, outcome: { ok?: string; error?: string }) {
+type Outcome = { ok?: string; error?: string };
+
+/** The FAQs and Footer pages edit sections too, and get the person back afterwards. */
+const BACK = /^\/admin\/(?:faqs|footer)(?:\?[\w=&.-]*)?$/;
+
+function editorUrl(page: string, section: string, outcome: Outcome, back?: unknown) {
+  const base =
+    typeof back === 'string' && BACK.test(back) ? back : `/admin/content/${page}/${section}`;
   const q = new URLSearchParams(outcome as Record<string, string>);
-  return `/admin/content/${page}/${section}?${q.toString()}`;
+  return `${base}${base.includes('?') ? '&' : '?'}${q.toString()}`;
 }
 
 function obj(raw: unknown, label: string): Record<string, unknown> {
@@ -57,6 +65,11 @@ function cleanScalar(field: ScalarField, raw: unknown, label: string, media: Set
       if (!isIconName(raw)) throw new FormError(`${label}: choose an icon from the list.`);
       return raw;
     }
+    case 'choice':
+      if (!field.options.some((o) => o.value === raw)) {
+        throw new FormError(`${label}: choose from the list.`);
+      }
+      return raw;
     case 'boolean':
       if (typeof raw !== 'boolean') throw new FormError(`${label} is malformed.`);
       return raw;
@@ -128,8 +141,17 @@ export async function saveContent(page: string, section: string, fd: FormData): 
       throw new FormError('The form did not send its data. Reload the page and try again.');
     }
     const media = new Set<string>();
-    const data = cleanSection(spec, raw, media);
-    const visible = spec.hideable === false ? true : fd.get('visible') === 'on';
+    // A page that edits one part of a section names it; the rest stays as stored.
+    const only = String(fd.get('only') ?? '')
+      .split(',')
+      .filter((key) => key in spec.fields);
+    const part = only.length
+      ? {
+          ...spec,
+          fields: Object.fromEntries(only.map((key) => [key, spec.fields[key]!])),
+        }
+      : spec;
+    let data = cleanSection(part, raw, media);
 
     const supabase = await createClient();
     if (media.size) {
@@ -149,6 +171,13 @@ export async function saveContent(page: string, section: string, fd: FormData): 
       .select('key, data, is_enabled')
       .eq('key', key)
       .maybeSingle();
+    if (only.length) data = { ...readStoredSection(spec, before?.data), ...data };
+    const visible =
+      spec.hideable === false
+        ? true
+        : only.length
+          ? (before?.is_enabled ?? true)
+          : fd.get('visible') === 'on';
     const { data: after, error } = await supabase
       .from('site_content')
       .upsert({
@@ -168,11 +197,11 @@ export async function saveContent(page: string, section: string, fd: FormData): 
   } catch (e) {
     outcome = { error: errorMessage(e) };
   }
-  redirect(editorUrl(page, section, outcome));
+  redirect(editorUrl(page, section, outcome, fd.get('back')));
 }
 
 /** Deletes the override, so the section renders its built-in defaults again. */
-export async function resetContent(page: string, section: string): Promise<void> {
+export async function resetContent(page: string, section: string, fd?: FormData): Promise<void> {
   const user = await requireRole('editor');
   const spec = sectionFor(page, section);
   if (!spec) redirect('/admin/content?error=Unknown%20section.');
@@ -194,5 +223,5 @@ export async function resetContent(page: string, section: string): Promise<void>
   } catch (e) {
     outcome = { error: errorMessage(e) };
   }
-  redirect(editorUrl(page, section, outcome));
+  redirect(editorUrl(page, section, outcome, fd?.get('back')));
 }

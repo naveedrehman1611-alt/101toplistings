@@ -13,7 +13,9 @@ import {
   writeAmenities,
   writeHours,
 } from './listing-input';
-import type { FieldErrors } from './listing-rules';
+import { SITE_REVIEW_MAX, type FieldErrors } from './listing-rules';
+import { reportError } from './queries';
+import { asksForSiteReview } from './site-reviews';
 import type { Supabase } from './listing-image-store';
 import { SEARCH_TAG } from './supabase';
 import { notifyListingDecisions, notifyListingSubmitted } from './listing-notifications';
@@ -239,6 +241,9 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
     // "Save draft" is for a listing that has not been sent; anything else has
     // been seen by our team or the public and must stay complete.
     const submit = text(fd, 'intent', 10) !== 'draft' || (own && own.status !== 'draft');
+    // Asked once per person, when they send a new listing.
+    const siteReview =
+      !!submit && (!own || own.status === 'draft') && (await asksForSiteReview(supabase, user.id));
     const {
       row: base,
       hours,
@@ -246,6 +251,7 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
     } = await parseListingForm(fd, supabase, {
       complete: !!submit,
       terms: !inReview,
+      siteReview,
     });
 
     if (!own) {
@@ -293,6 +299,17 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
     if (inReview) {
       if (own.status === 'approved') refreshSite();
       return { ok: true, id, status: own.status, message: `Saved ${base.name}.` };
+    }
+    if (siteReview) {
+      const { error } = await supabase.from('site_reviews').insert({
+        user_id: user.id,
+        listing_id: id,
+        author_name: user.displayName,
+        rating: Number(text(fd, 'site_rating', 1)),
+        body: text(fd, 'site_review', SITE_REVIEW_MAX),
+      });
+      // The listing is in; a lost review must not make it look as if it failed.
+      if (error?.code !== '23505') reportError('site_reviews.insert', error);
     }
     const resubmitted = own.status === 'rejected';
     notifyListingSubmitted({

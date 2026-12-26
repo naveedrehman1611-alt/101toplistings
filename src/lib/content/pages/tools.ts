@@ -100,7 +100,7 @@ function faqSection(faqs: Faq[]) {
       heading: text('Heading', 'Frequently asked questions', { max: 80 }),
       items: list('Questions', {
         noun: 'question',
-        max: 16,
+        max: 30,
         item: {
           question: text('Question', '', { max: 200 }),
           answer: textarea('Answer', '', { max: 1200 }),

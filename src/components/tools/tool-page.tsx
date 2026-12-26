@@ -98,7 +98,7 @@ export function ToolPage({
   const steps = c.steps.visible ? c.steps.items : [];
   const guide = c.guide.visible ? c.guide.parts : [];
   // A hidden FAQ is left out of the FAQPage data too, so the data matches the page.
-  const faqs = c.faq.visible ? c.faq.items : [];
+  const faqs = c.faq.visible ? c.faq.items.filter((f) => f.question.trim() && f.answer.trim()) : [];
 
   return (
     <>

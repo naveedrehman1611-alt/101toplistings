@@ -326,7 +326,7 @@ function serviceSection(p: ServicePage) {
       }),
       faq: list('Frequently asked questions', {
         noun: 'question',
-        max: 12,
+        max: 30,
         hint: 'Leave empty to hide the FAQ block on this page.',
         item: {
           q: text('Question', '', { max: 200 }),

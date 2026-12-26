@@ -7,9 +7,9 @@ import type { Role } from '@/lib/role-order';
 import { roleAtLeast } from '@/lib/role-order';
 import { adminSearch, type SearchHit } from '@/lib/admin-search-actions';
 import { toast } from './toaster';
-import { ADMIN_NAV, ROLE_LABEL, activeItem } from './nav';
+import { ADMIN_NAV, ROLE_LABEL, activeItem, type NavItem } from './nav';
 
-export type NavCounts = Partial<Record<'listings' | 'reviews' | 'claims' | 'inbox', number>>;
+export type NavCounts = Partial<Record<NonNullable<NavItem['badge']>, number>>;
 
 /**
  * The admin frame: a 248px navy sidebar grouped by task, with pending counts

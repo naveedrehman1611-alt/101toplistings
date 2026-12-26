@@ -9,20 +9,22 @@ import type { SiteContent } from '@/lib/content/pages/global';
 
 export type FooterContent = Pick<
   SiteContent,
-  'footer' | 'footer_quick_links' | 'footer_core_services' | 'footer_ai_services'
+  'footer' | 'footer_quick_links' | 'footer_core_services' | 'footer_ai_services' | 'footer_extra'
 >;
 
 type FooterLink = { label: string; href: string; external?: boolean; highlight?: boolean };
 
-const WHATSAPP_HREF = whatsappHref();
-
 /** The link columns, in order; each is a section the admin can hide. */
-function columns(content: FooterContent): { title: string; links: FooterLink[] }[] {
+function columns(
+  content: FooterContent,
+  whatsapp: string,
+): { title: string; links: FooterLink[] }[] {
   const links = (items: { link: { label: string; href: string } }[]): FooterLink[] =>
     items.filter((i) => i.link.label && i.link.href).map((i) => i.link);
   const quick = content.footer_quick_links;
   const core = content.footer_core_services;
   const ai = content.footer_ai_services;
+  const extra = content.footer_extra;
   return [
     {
       visible: quick.visible,
@@ -30,12 +32,13 @@ function columns(content: FooterContent): { title: string; links: FooterLink[] }
       links: [
         ...links(quick.links),
         ...(quick.whatsapp_label
-          ? [{ label: quick.whatsapp_label, href: WHATSAPP_HREF, external: true, highlight: true }]
+          ? [{ label: quick.whatsapp_label, href: whatsapp, external: true, highlight: true }]
           : []),
       ],
     },
     { visible: core.visible, title: core.heading, links: links(core.links) },
     { visible: ai.visible, title: ai.heading, links: links(ai.links) },
+    { visible: extra.visible, title: extra.heading, links: links(extra.links) },
   ].filter((column) => column.visible && column.links.length > 0);
 }
 
@@ -157,12 +160,23 @@ function ContactRow({
   );
 }
 
+// Literal class names so Tailwind generates them: the blurb, then the link columns.
+const GRID = [
+  'lg:grid-cols-1',
+  'lg:grid-cols-[2fr_1fr]',
+  'lg:grid-cols-[2fr_1fr_1fr]',
+  'lg:grid-cols-[2fr_1fr_1fr_1fr]',
+  'lg:grid-cols-[1.7fr_1fr_1fr_1fr_1fr]',
+];
+
 export function Footer({
   brand,
   about,
   trustLine,
   copyright,
   email,
+  phone,
+  whatsapp,
   address,
   social,
   content,
@@ -173,20 +187,26 @@ export function Footer({
   trustLine: string;
   copyright: string;
   email: string;
+  /** This site's own number: shown whole, unlike a listing's. */
+  phone: string;
+  /** Digits only, for wa.me. */
+  whatsapp: string;
   address: string;
   social: FooterSocial[];
   content: FooterContent;
 }) {
   const c = content.footer;
+  const chat = whatsappHref(whatsapp);
+  const cols = columns(content, chat);
   return (
-    <footer className="bg-navy-950 w-full text-slate-300">
+    <footer id="footer" className="bg-navy-950 w-full text-slate-300">
       {c.newsletter ? (
         <div className="mx-auto max-w-7xl px-6 pt-10 lg:px-12">
           <NewsletterForm placeholder={c.newsletter} />
         </div>
       ) : null}
       <div className="mx-auto max-w-7xl px-6 pt-12 pb-10 lg:px-12">
-        <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-10">
+        <div className={`grid grid-cols-1 gap-12 sm:grid-cols-2 lg:gap-10 ${GRID[cols.length]}`}>
           <div className="sm:col-span-2 lg:col-span-1 lg:pr-6">
             <Link href="/" aria-label={`${brand} home`} className={`inline-block ${textLink}`}>
               <SiteLogo image={c.logo} variant="dark" className="h-auto w-full max-w-64" />
@@ -210,6 +230,11 @@ export function Footer({
                   {email}
                 </ContactRow>
               ) : null}
+              {phone ? (
+                <ContactRow icon="call" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>
+                  {phone}
+                </ContactRow>
+              ) : null}
               {address ? (
                 <ContactRow
                   icon="location_on"
@@ -218,11 +243,11 @@ export function Footer({
                 >
                   {address}
                 </ContactRow>
-              ) : (
-                <ContactRow icon="public">Serving businesses worldwide</ContactRow>
-              )}
+              ) : c.no_address ? (
+                <ContactRow icon="public">{c.no_address}</ContactRow>
+              ) : null}
               {c.whatsapp_label ? (
-                <ContactRow icon="chat" href={WHATSAPP_HREF} external>
+                <ContactRow icon="chat" href={chat} external>
                   {c.whatsapp_label}
                 </ContactRow>
               ) : null}
@@ -252,7 +277,7 @@ export function Footer({
             ) : null}
           </div>
 
-          {columns(content).map((column, i) => (
+          {cols.map((column, i) => (
             <nav key={i} aria-label={column.title || undefined}>
               <h2 className="font-display relative border-b border-white/10 pb-4 text-[15px] font-bold tracking-[0.08em] text-white uppercase">
                 {column.title}

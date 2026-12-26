@@ -90,7 +90,7 @@ const footerLink = { link: link('Link', { label: '', href: '/' }) };
 const footer = defineSection({
   label: 'Footer',
   description:
-    'The navy block at the bottom of every page. The blurb, trust line, email, address, social links and copyright name are edited in Settings.',
+    'The navy block at the bottom of every page. The text about the site, contact details and social links are under Text and contact.',
   hideable: false,
   fields: {
     logo: image(
@@ -98,7 +98,14 @@ const footer = defineSection({
       { src: '/logo-dark.svg', alt: '{brand}' },
       'A light version of the logo that reads on the dark footer, about 4:1.',
     ),
-    whatsapp_label: text('WhatsApp contact line', 'WhatsApp Us', { max: 40 }),
+    no_address: text('Line shown when there is no address', 'Serving businesses worldwide', {
+      max: 80,
+      hint: 'Used only while the office address is blank. Leave it blank for no line.',
+    }),
+    whatsapp_label: text('WhatsApp contact line', 'WhatsApp Us', {
+      max: 40,
+      hint: 'Leave it blank to hide the line.',
+    }),
     rights: text('Text after the copyright name', 'All rights reserved.', { max: 80 }),
     privacy: link('Privacy link', { label: 'Privacy Policy', href: '/privacy' }),
     terms: link('Terms link', { label: 'Terms of Service', href: '/terms' }),
@@ -107,6 +114,15 @@ const footer = defineSection({
       max: 80,
       hint: 'The words inside the box at the top of the footer. Empty it to hide the newsletter form.',
     }),
+  },
+});
+
+const footer_extra = defineSection({
+  label: 'Footer: extra column',
+  description: 'A fourth column of links. It is not shown until it has a link.',
+  fields: {
+    heading: text('Column heading', '', { max: 40 }),
+    links: list('Links', { noun: 'link', max: 15, item: footerLink, default: [] }),
   },
 });
 
@@ -219,6 +235,7 @@ const SITE = definePage({
     footer_quick_links,
     footer_core_services,
     footer_ai_services,
+    footer_extra,
     whatsapp,
   },
 });

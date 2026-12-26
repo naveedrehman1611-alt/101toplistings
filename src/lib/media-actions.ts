@@ -98,6 +98,18 @@ export async function deleteMedia(fd: FormData) {
       );
     }
 
+    // The testimonial would lose its picture without anyone noticing.
+    const { data: shown } = await supabase
+      .from('testimonials')
+      .select('person_name')
+      .or(`photo_id.eq.${id},logo_id.eq.${id}`)
+      .limit(1);
+    if (shown?.length) {
+      throw new FormError(
+        `This image is used by the testimonial of ${shown[0]!.person_name}. Remove it there first.`,
+      );
+    }
+
     // Before migration 0033 there is no such function, and no article to check.
     const { data: uses } = await supabase.rpc('blog_uses_of_media', { p_media: id });
     const titles = (uses ?? []) as string[];

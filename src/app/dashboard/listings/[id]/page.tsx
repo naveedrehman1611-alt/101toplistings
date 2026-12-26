@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { requireUser } from '@/lib/auth';
+import { asksForSiteReview } from '@/lib/site-reviews';
 import { getListingFormOptions, getListingToEdit } from '@/lib/listing-options';
 import { OwnerListingForm } from '@/components/listing-form/owner-form';
 import { Notice } from '@/components/admin-ui';
@@ -28,6 +29,7 @@ export default async function EditOwnListing({
   // but this page is only ever the owner's own.
   if (!value || value.listing.owner_user_id !== user.id) notFound();
   const l = value.listing;
+  const askReview = l.status === 'draft' && (await asksForSiteReview(supabase, user.id));
 
   return (
     <div className="max-w-4xl">
@@ -62,6 +64,7 @@ export default async function EditOwnListing({
           id={l.id}
           value={value}
           options={options}
+          askReview={askReview}
         />
       </div>
     </div>

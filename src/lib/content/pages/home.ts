@@ -1,4 +1,15 @@
-import { definePage, defineSection, icon, image, link, list, text, textarea } from '../schema';
+import {
+  choice,
+  definePage,
+  defineSection,
+  icon,
+  image,
+  link,
+  list,
+  text,
+  textarea,
+  toggle,
+} from '../schema';
 
 const hero = defineSection({
   label: 'Hero',
@@ -51,21 +62,52 @@ const hero = defineSection({
   },
 });
 
+/** Where a box in the stats strip gets its figure. */
+const STAT_SOURCES = [
+  { value: 'custom', label: 'My own number or text' },
+  { value: 'listings', label: 'Live: businesses listed' },
+  { value: 'cities', label: 'Live: cities with listings' },
+  { value: 'reviewed', label: 'Share of listings reviewed by staff (100%)' },
+  { value: 'rating', label: 'Live: star rating from user reviews' },
+] as const;
+
 const stats = defineSection({
   label: 'Stats strip',
   description:
-    'The light band under the hero. The numbers are live from the directory; only their labels are edited here.',
+    'The light band under the hero. Live figures update by themselves; you can also type your own, hide a box, delete it or add a new one.',
   fields: {
-    listings_icon: icon('Icon beside the number of businesses', 'handshake'),
-    businesses_listed_label: text('Label under the number of live listings', 'Businesses listed', {
-      max: 40,
+    boxes: list('Boxes', {
+      noun: 'box',
+      max: 8,
+      item: {
+        show: toggle('Show this box', true),
+        source: choice('Number', STAT_SOURCES, 'custom'),
+        value: text('Your own number or text', '', {
+          max: 20,
+          hint: 'Shown in place of the live figure, such as 500+. Leave it blank to use the live figure. For the star rating type a number from 0 to 5.',
+        }),
+        label: text('Label', '', { max: 40 }),
+        icon: icon('Icon', 'verified', 'The star rating shows stars instead.'),
+      },
+      default: [
+        {
+          show: true,
+          source: 'listings',
+          value: '',
+          label: 'Businesses listed',
+          icon: 'handshake',
+        },
+        {
+          show: true,
+          source: 'cities',
+          value: '',
+          label: 'Cities with listings',
+          icon: 'location_city',
+        },
+        { show: true, source: 'reviewed', value: '', label: 'Reviewed Listings', icon: 'schedule' },
+        { show: true, source: 'rating', value: '', label: 'User Reviews', icon: 'star' },
+      ],
     }),
-    cities_icon: icon('Icon beside the number of cities', 'location_city'),
-    cities_with_listings_label: text(
-      'Label under the number of cities with a listing',
-      'Cities with listings',
-      { max: 40 },
-    ),
   },
 });
 
@@ -474,6 +516,19 @@ const cta_banner = defineSection({
   },
 });
 
+const testimonials = defineSection({
+  label: 'Testimonials',
+  description:
+    'The heading above the testimonials. The testimonials themselves are in Admin → Testimonials; with none published the section is not shown.',
+  fields: {
+    eyebrow: text('Small heading above', 'Testimonials', { max: 60 }),
+    heading: text('Heading', 'What Our Clients Say', { max: 120 }),
+    intro: textarea('Intro text', 'Businesses we have worked with, in their own words.', {
+      max: 400,
+    }),
+  },
+});
+
 const faq = defineSection({
   label: 'FAQ',
   description:
@@ -590,6 +645,7 @@ export const HOME_PAGE = definePage({
     grow_visibility,
     helping_customers,
     cta_banner,
+    testimonials,
     faq,
     final_cta,
   },

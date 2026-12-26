@@ -277,7 +277,7 @@ const BUSINESS_DIRECTORY = definePage({
         heading: text('Heading', 'Free Business Directory FAQs', { max: 80 }),
         items: list('Questions', {
           noun: 'question',
-          max: 12,
+          max: 30,
           item: {
             question: text('Question', '', { max: 200 }),
             answer: textarea('Answer', '', { max: 1200 }),

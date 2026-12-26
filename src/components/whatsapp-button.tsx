@@ -5,7 +5,13 @@ import { whatsappHref } from '@/lib/whatsapp';
 import type { SiteContent } from '@/lib/content/pages/global';
 
 /** Floating bottom-right link that opens a WhatsApp chat with a pre-filled greeting. */
-export function WhatsAppButton({ content }: { content: SiteContent['whatsapp'] }) {
+export function WhatsAppButton({
+  content,
+  number,
+}: {
+  content: SiteContent['whatsapp'];
+  number: string;
+}) {
   const pathname = usePathname();
   // Not inside the admin panel or the user dashboard, only on the public site.
   const hidden = ['/admin', '/dashboard'].some(
@@ -13,7 +19,7 @@ export function WhatsAppButton({ content }: { content: SiteContent['whatsapp'] }
   );
   if (hidden) return null;
 
-  const href = whatsappHref(content.message.trim() || undefined);
+  const href = whatsappHref(number, content.message.trim() || undefined);
 
   return (
     <a

@@ -68,7 +68,12 @@ export function useListingSave({
 
   async function save(
     form: HTMLFormElement,
-    { intent, complete, terms }: { intent: 'draft' | 'submit'; complete: boolean; terms: boolean },
+    {
+      intent,
+      complete,
+      terms,
+      siteReview,
+    }: { intent: 'draft' | 'submit'; complete: boolean; terms: boolean; siteReview?: boolean },
   ): Promise<Saved | null> {
     if (running.current) return null;
     const data = () => {
@@ -81,6 +86,7 @@ export function useListingSave({
       ...checkListingForm(data(), {
         complete,
         terms,
+        siteReview,
         openCategories: categories.filter((c) => !c.children.length).map((c) => c.id),
       }),
       ...(complete ? photos.errors() : {}),

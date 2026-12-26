@@ -181,6 +181,24 @@ function ScalarInput({
           ) : null}
         </label>
       );
+    case 'choice':
+      return (
+        <div>
+          <Label field={field} htmlFor={id} />
+          <select
+            id={id}
+            value={value as string}
+            onChange={(e) => onChange(e.target.value)}
+            className={`${inputCls} h-10`}
+          >
+            {field.options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
     case 'icon': {
       const name = value as string;
       return (
@@ -380,6 +398,8 @@ export function ContentEditor({
   visible,
   media,
   action,
+  back,
+  only,
 }: {
   fields: Fields;
   initial: Values;
@@ -388,6 +408,10 @@ export function ContentEditor({
   visible: boolean;
   media: MediaOption[];
   action: (fd: FormData) => Promise<void>;
+  /** Admin page to return to after saving, when it is not the section's own. */
+  back?: string;
+  /** `fields` is only part of the section; saving leaves the rest as stored. */
+  only?: boolean;
 }) {
   const [values, setValues] = useState<Values>(initial);
   // Bumped when every value is replaced at once, to remount uncontrolled editors.
@@ -397,6 +421,8 @@ export function ContentEditor({
   return (
     <form action={action} className="mt-6 space-y-5">
       <input type="hidden" name="data" value={JSON.stringify(values)} />
+      {back ? <input type="hidden" name="back" value={back} /> : null}
+      {only ? <input type="hidden" name="only" value={Object.keys(fields).join(',')} /> : null}
       {hideable ? (
         <label className="surface-card flex items-center gap-2 p-4 text-sm">
           <input type="checkbox" name="visible" defaultChecked={visible} />

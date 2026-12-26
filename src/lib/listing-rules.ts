@@ -78,6 +78,9 @@ export function cleanServices(values: string[]): string[] {
     });
 }
 
+/** The longest review of the website the listing form takes. */
+export const SITE_REVIEW_MAX = 500;
+
 /**
  * Checks a whole form. With `complete` every required field must be filled in
  * (submitting, or saving a listing that is live or in review); without it only
@@ -91,8 +94,9 @@ export function checkListingForm(
   {
     complete,
     terms,
+    siteReview = false,
     openCategories,
-  }: { complete: boolean; terms: boolean; openCategories: string[] },
+  }: { complete: boolean; terms: boolean; siteReview?: boolean; openCategories: string[] },
 ): FieldErrors {
   const e: FieldErrors = {};
   const need = (key: string, message: string) => {
@@ -194,6 +198,14 @@ export function checkListingForm(
     max(`social_${s.key}`, 300);
   }
 
+  if (complete && siteReview) {
+    if (!/^[1-5]$/.test(value(fd, 'site_rating'))) {
+      e.site_rating = 'Choose a star rating to submit your business.';
+    }
+    if (value(fd, 'site_review').length > SITE_REVIEW_MAX) {
+      e.site_review = `At most ${SITE_REVIEW_MAX} characters.`;
+    }
+  }
   if (complete && terms && fd.get('terms') !== 'on') {
     e.terms = 'Agree to the terms to submit your business.';
   }

@@ -41,9 +41,15 @@ export type ImageField = Base & { kind: 'image'; default: { src: string; alt: st
 /** A Material Symbols name from src/components/icon.tsx, the set the public pages draw. */
 export type IconField = Base & { kind: 'icon'; default: IconName };
 export type BooleanField = Base & { kind: 'boolean'; default: boolean };
+/** One of a fixed set of values, drawn as a drop-down. */
+export type ChoiceField<V extends string = string> = Base & {
+  kind: 'choice';
+  options: readonly { value: V; label: string }[];
+  default: V;
+};
 
 export type ScalarField =
-  TextField | TextareaField | LinkField | ImageField | IconField | BooleanField;
+  TextField | TextareaField | LinkField | ImageField | IconField | BooleanField | ChoiceField;
 
 export type ListField<I extends Record<string, ScalarField> = Record<string, ScalarField>> =
   Base & {
@@ -96,7 +102,9 @@ type ScalarValue<F> = F extends IconField
         ? LinkValue
         : F extends ImageField
           ? ImageValue
-          : never;
+          : F extends ChoiceField<infer V>
+            ? V
+            : never;
 
 type ItemDefault<I> = { [K in keyof I]: I[K] extends ImageField ? StoredImage : ScalarValue<I[K]> };
 
@@ -136,6 +144,12 @@ export const icon = (label: string, def: IconName, hint?: string) =>
   ({ kind: 'icon', label, default: def, hint }) as const satisfies IconField;
 export const toggle = (label: string, def: boolean, hint?: string) =>
   ({ kind: 'boolean', label, default: def, hint }) as const satisfies BooleanField;
+export const choice = <const V extends string>(
+  label: string,
+  options: readonly { value: V; label: string }[],
+  def: NoInfer<V>,
+  hint?: string,
+): ChoiceField<V> => ({ kind: 'choice', label, options, default: def, hint });
 export function list<const I extends Record<string, ScalarField>>(
   label: string,
   opts: { noun: string; max: number; item: I; default: readonly ItemDefault<I>[]; hint?: string },
@@ -186,6 +200,8 @@ export function readStoredField(field: Field, raw: unknown): unknown {
       return isIconName(raw) ? raw : field.default;
     case 'boolean':
       return typeof raw === 'boolean' ? raw : field.default;
+    case 'choice':
+      return field.options.some((o) => o.value === raw) ? raw : field.default;
     case 'link': {
       const o = obj(raw);
       const label = typeof o.label === 'string' ? o.label.slice(0, TEXT_MAX) : field.default.label;

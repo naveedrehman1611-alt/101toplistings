@@ -1,0 +1,68 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from './supabase-server';
+import { requireRole } from './auth';
+import { writeAudit } from './audit';
+import { check, runAndReturn } from './action-flow';
+import { FormError, text, uuid } from './form-data';
+import { updateSetting } from './admin-actions';
+import { ASK_KEY } from './site-reviews';
+
+// Each action re-checks the role itself: a Server Action is a public endpoint.
+// RLS enforces it again.
+
+/** Approves, rejects or deletes a review of the website. */
+export async function moderateSiteReview(fd: FormData) {
+  const user = await requireRole('moderator');
+  const asked = text(fd, 'back', 200);
+  const back = asked?.startsWith('/admin/site-reviews') ? asked : '/admin/site-reviews';
+  await runAndReturn(back, async () => {
+    const id = uuid(fd, 'id');
+    if (!id) throw new FormError('Nothing selected.');
+    const decision = text(fd, 'decision', 20);
+    const supabase = await createClient();
+    const before = check(
+      await supabase.from('site_reviews').select('*').eq('id', id).maybeSingle(),
+    );
+    if (!before) throw new FormError('Review not found.');
+
+    if (decision === 'delete') {
+      check(await supabase.from('site_reviews').delete().eq('id', id));
+      await writeAudit(user.id, 'delete', 'site_review', id, before, null);
+      revalidatePath('/');
+      return 'Review deleted.';
+    }
+    if (decision !== 'approve' && decision !== 'reject') throw new FormError('Unknown action.');
+    const after = check(
+      await supabase
+        .from('site_reviews')
+        .update({
+          status: decision === 'approve' ? 'approved' : 'rejected',
+          moderated_by: user.id,
+          moderated_at: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .select('*')
+        .maybeSingle(),
+    );
+    await writeAudit(user.id, decision, 'site_review', id, before, after);
+    revalidatePath('/');
+    return decision === 'approve'
+      ? 'Review approved. It now counts in the home page rating.'
+      : 'Review rejected.';
+  });
+}
+
+/** Turns the review step of the listing form on or off. */
+export async function setSiteReviewStep(fd: FormData) {
+  await requireRole('admin');
+  await runAndReturn('/admin/site-reviews', async () => {
+    const on = fd.get('ask') === 'yes';
+    const res = await updateSetting(ASK_KEY, on ? 'true' : 'false');
+    if (!res.ok) throw new FormError(res.error);
+    return on
+      ? 'New listings now ask for a review of the website.'
+      : 'The listing form no longer asks for a review.';
+  });
+}

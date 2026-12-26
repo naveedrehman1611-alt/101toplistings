@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { getSettings } from '@/lib/queries';
 import { Icon } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { PageHero } from '@/components/page-hero';
@@ -18,7 +19,7 @@ import {
 } from '@/lib/service-pages';
 import { hubTitle } from '@/lib/services-hub';
 import { SITE_URL } from '@/lib/supabase';
-import { whatsappHref } from '@/lib/whatsapp';
+import { whatsappHref, whatsappNumber } from '@/lib/whatsapp';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -52,10 +53,11 @@ export async function ServicePageView({
   /** Matching directory categories, for industry pages (src/lib/service-directory.ts). */
   directory?: { label: string; href: string }[];
 }) {
-  const [pages, t, hub] = await Promise.all([
+  const [pages, t, hub, settings] = await Promise.all([
     getPageContent('service'),
     getPageContent('service_template'),
     getPageContent('seo_services'),
+    getSettings(),
   ]);
   // Every service has a section; the fallbacks only cover a slug added without one.
   const c = pages[serviceKey(page.slug)] as (typeof pages)[string] | undefined;
@@ -65,7 +67,7 @@ export async function ServicePageView({
   const cta = c?.cta ?? { label: page.ctaLabel, href: page.ctaHref };
   const includes = c?.includes ?? page.includes;
   const steps = c?.steps ?? page.steps ?? [];
-  const faq = c?.faq ?? page.faq;
+  const faq = (c?.faq ?? page.faq).filter((f) => f.q.trim() && f.a.trim());
   const guides = c?.guides.map((g) => g.link) ?? page.guides;
   const tagOf = (s: ServicePage) =>
     (pages[serviceKey(s.slug)] as (typeof pages)[string] | undefined)?.tag ?? s.tag;
@@ -99,7 +101,10 @@ export async function ServicePageView({
   const eyebrow = isMarketing || isWebLanding ? tag : hubTitle(hub, page.hub) || tag;
   const isAudit = cta.href === '/seo-audit';
   const whatsapp = isWeb
-    ? whatsappHref(t.hero.whatsapp_message.replaceAll('{service}', page.name).trim() || undefined)
+    ? whatsappHref(
+        whatsappNumber(settings),
+        t.hero.whatsapp_message.replaceAll('{service}', page.name).trim() || undefined,
+      )
     : '';
   // A list emptied in the admin drops its figure and its block.
   const stats = [

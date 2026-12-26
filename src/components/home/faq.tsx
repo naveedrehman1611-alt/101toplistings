@@ -13,6 +13,7 @@ export type FaqContent = SectionValues<(typeof HOME_PAGE)['sections']['faq']>;
  */
 export function Faq({ content: c }: { content: FaqContent }) {
   const faqs = c.items.filter((item) => item.question.trim() && item.answer.trim());
+  if (!faqs.length) return null;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -26,9 +27,7 @@ export function Faq({ content: c }: { content: FaqContent }) {
   return (
     <section id="faq" className="mx-auto w-full max-w-4xl px-6 py-16 lg:px-12">
       {/* The copy is editable: escape "<" so it cannot close the tag. */}
-      {faqs.length > 0 ? (
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(jsonLd)} />
-      ) : null}
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(jsonLd)} />
       <div className="mb-12 text-center">
         <span className="font-label-sm text-label-sm text-primary-container font-semibold uppercase">
           {c.eyebrow}

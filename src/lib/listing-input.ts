@@ -43,7 +43,7 @@ const invalid = (field: string, message: string) => new ListingFormError({ [fiel
 export async function parseListingForm(
   fd: FormData,
   supabase: SupabaseClient,
-  { complete, terms }: { complete: boolean; terms: boolean },
+  { complete, terms, siteReview }: { complete: boolean; terms: boolean; siteReview?: boolean },
 ): Promise<ListingForm> {
   const parentId = uuid(fd, 'category_parent');
   const childId = uuid(fd, 'category_id');
@@ -65,7 +65,7 @@ export async function parseListingForm(
   // A category without subcategories can be chosen on its own.
   const alone = parentId && family.length === 1 ? [parentId] : [];
 
-  const errors = checkListingForm(fd, { complete, terms, openCategories: alone });
+  const errors = checkListingForm(fd, { complete, terms, siteReview, openCategories: alone });
   if (Object.keys(errors).length) throw new ListingFormError(errors);
   if (parentId && !family.some((c) => c.id === parentId && !c.parent_id)) {
     throw invalid('category_parent', 'That category no longer exists. Choose another.');

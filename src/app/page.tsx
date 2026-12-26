@@ -11,6 +11,8 @@ import {
 } from '@/lib/queries';
 import { getCountryNames } from '@/lib/locations';
 import { getDirectoryStats } from '@/lib/directory-stats';
+import { getSiteRating } from '@/lib/site-reviews';
+import { getTestimonials } from '@/lib/testimonials';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import { Hero } from '@/components/home/hero';
@@ -24,6 +26,7 @@ import { HowItWorks } from '@/components/home/how-it-works';
 import { GrowVisibility } from '@/components/home/grow-visibility';
 import { HelpingCustomers } from '@/components/home/helping-customers';
 import { CtaBanner } from '@/components/home/cta-banner';
+import { ClientTestimonials } from '@/components/home/client-testimonials';
 import { Faq } from '@/components/home/faq';
 import { FinalCta } from '@/components/home/final-cta';
 
@@ -48,12 +51,14 @@ export async function generateMetadata(): Promise<Metadata> {
  * city count comes from Supabase and is hidden when it is missing.
  */
 export default async function HomePage() {
-  const [content, categories, cities, topRated, stats] = await Promise.all([
+  const [content, categories, cities, topRated, stats, rating, testimonials] = await Promise.all([
     getPageContent('home'),
     getCategories(),
     getCities(),
     searchListings({ sort: 'rating', limit: 3 }),
     getDirectoryStats(),
+    getSiteRating(),
+    getTestimonials(),
   ]);
 
   const cityMarkets = pickHomeCities(cities);
@@ -71,7 +76,9 @@ export default async function HomePage() {
   return (
     <>
       <Hero content={content.hero} categories={categories} cities={cities} />
-      {content.stats.visible ? <HeroStats content={content.stats} stats={stats} /> : null}
+      {content.stats.visible ? (
+        <HeroStats content={content.stats} stats={stats} rating={rating} />
+      ) : null}
       {content.top_rated.visible ? (
         <TopRated
           content={content.top_rated}
@@ -99,6 +106,9 @@ export default async function HomePage() {
         <HelpingCustomers content={content.helping_customers} />
       ) : null}
       {content.cta_banner.visible ? <CtaBanner content={content.cta_banner} /> : null}
+      {content.testimonials.visible ? (
+        <ClientTestimonials content={content.testimonials} items={testimonials} />
+      ) : null}
       {content.faq.visible ? <Faq content={content.faq} /> : null}
       {content.final_cta.visible ? <FinalCta content={content.final_cta} /> : null}
     </>
