@@ -233,6 +233,7 @@ function crumbTitle(pathname: string, fallback?: string): string {
   if (/^\/admin\/listings\/[^/]+$/.test(pathname)) return 'Edit listing';
   if (/^\/admin\/blog\/new$/.test(pathname)) return 'New post';
   if (/^\/admin\/blog\/categories$/.test(pathname)) return 'Blog categories';
+  if (/^\/admin\/blog\/authors$/.test(pathname)) return 'Blog authors';
   if (/^\/admin\/blog\/[^/]+$/.test(pathname)) return 'Edit post';
   if (/^\/admin\/content\/.+/.test(pathname)) return 'Edit content';
   if (/^\/admin\/pages\/sections\/.+/.test(pathname)) return 'Edit section';

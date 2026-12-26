@@ -4,6 +4,9 @@ import { Icon } from '@/components/icon';
 
 export type HeroStat = { value: ReactNode; label: string };
 
+const BADGE =
+  'border-hero-green-light text-hero-green-light inline-block rounded-full border px-3.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
 /**
  * Full-bleed navy hero shared by every public page: breadcrumb, eyebrow, h1,
  * intro and optional extras (buttons, a search box, post meta) on the left, a
@@ -14,6 +17,7 @@ export type HeroStat = { value: ReactNode; label: string };
 export function PageHero({
   trail,
   eyebrow,
+  badge,
   heading,
   subheading,
   stats,
@@ -21,6 +25,8 @@ export function PageHero({
 }: {
   trail: { label: string; href?: string }[];
   eyebrow?: string;
+  /** A pill in place of the eyebrow, such as a post's category. */
+  badge?: { label: string; href?: string };
   heading: ReactNode;
   subheading?: ReactNode;
   stats?: HeroStat[];
@@ -58,7 +64,17 @@ export function PageHero({
               ))}
             </ol>
           </nav>
-          {eyebrow ? (
+          {badge ? (
+            <p className="mb-4 text-xs font-bold tracking-wider uppercase">
+              {badge.href ? (
+                <Link href={badge.href} className={`${BADGE} hover:bg-white/10`}>
+                  {badge.label}
+                </Link>
+              ) : (
+                <span className={BADGE}>{badge.label}</span>
+              )}
+            </p>
+          ) : eyebrow ? (
             <p className="text-hero-green-light mb-4 inline-flex items-center gap-2.5 text-xs font-bold tracking-[2px] uppercase">
               <span aria-hidden="true" className="bg-hero-green-light h-0.5 w-7" />
               {eyebrow}

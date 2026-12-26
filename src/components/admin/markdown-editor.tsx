@@ -280,7 +280,7 @@ export function MarkdownEditor({
 }
 
 /** Search box over the site's pages; picking a result calls onPick with its path. */
-function PageSearch({ onPick }: { onPick: (t: LinkTarget) => void }) {
+export function PageSearch({ onPick }: { onPick: (t: LinkTarget) => void }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<LinkTarget[]>([]);
   const [pending, start] = useTransition();
@@ -342,7 +342,7 @@ function hrefError(href: string): string | null {
   return null;
 }
 
-function LinkPanel({
+export function LinkPanel({
   initialText,
   onInsert,
   onCancel,
@@ -403,7 +403,7 @@ function LinkPanel({
   );
 }
 
-function KeywordPanel({
+export function KeywordPanel({
   initialKeyword,
   onApply,
   onCancel,

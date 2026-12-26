@@ -107,29 +107,6 @@ export async function readImageUpload(
   };
 }
 
-/**
- * An image field the user may leave empty. A file input with nothing chosen
- * still posts a File (size 0, no name), which means "not provided": that and a
- * missing field return null. Anything else must pass readImageUpload, and its
- * error is prefixed with `label` (e.g. "Photo 2: …") so the user knows which
- * field to fix.
- */
-export async function readOptionalImageUpload(
-  fd: FormData,
-  key: string,
-  maxBytes = MAX_UPLOAD_BYTES,
-  label?: string,
-): Promise<ValidImage | null> {
-  const file = fd.get(key);
-  if (!(file instanceof File) || file.size === 0) return null;
-  try {
-    return await readImageUpload(fd, key, maxBytes);
-  } catch (e) {
-    if (label && e instanceof FormError) throw new FormError(`${label}: ${e.message}`);
-    throw e;
-  }
-}
-
 /** A fresh, unguessable object name. Uploads never overwrite, so caching can be permanent. */
 export function objectName(image: ValidImage): string {
   return `${crypto.randomUUID()}.${image.ext}`;

@@ -85,8 +85,9 @@ export async function deleteMedia(fd: FormData) {
 
     // listing_images.media_id is "on delete cascade", so deleting the row would
     // silently strip the photo from every listing using it. Refuse instead. The
-    // other references (location heroes, blog covers) are "set null", which only
-    // falls back to the default look, so those are allowed.
+    // other references (location heroes and the like) are "set null", which only
+    // falls back to the default look, so those are allowed. An image inside a blog
+    // article has no foreign key at all: that is checked below.
     const { count } = await supabase
       .from('listing_images')
       .select('id', { count: 'exact', head: true })
@@ -94,6 +95,16 @@ export async function deleteMedia(fd: FormData) {
     if (count) {
       throw new FormError(
         `This image is used by ${count} listing image(s). Remove it from the listing first.`,
+      );
+    }
+
+    // Before migration 0033 there is no such function, and no article to check.
+    const { data: uses } = await supabase.rpc('blog_uses_of_media', { p_media: id });
+    const titles = (uses ?? []) as string[];
+    if (titles.length) {
+      const more = titles.length > 3 ? ` and ${titles.length - 3} more` : '';
+      throw new FormError(
+        `This image is used in the blog: ${titles.slice(0, 3).join(', ')}${more}. Remove it there first.`,
       );
     }
 

@@ -4437,6 +4437,8 @@ on conflict (slug) do nothing;
 -- 3. blog_related_posts (chosen by the editor) and blog_snippets (reusable
 --    blocks).
 --
+-- 4. blog_uses_of_media(): which posts use an image.
+--
 -- Safe to re-run. Runs as-is in the Supabase SQL Editor.
 
 
@@ -4514,6 +4516,27 @@ create policy blog_snippets_editor_all on blog_snippets
 
 grant select on blog_authors, blog_related_posts to anon;
 grant select, insert, update, delete on blog_authors, blog_related_posts, blog_snippets to authenticated;
+
+-- Titles of the posts and names of the saved blocks that use an image, so the
+-- media library can refuse to delete it. Runs with the caller's own rights.
+create or replace function blog_uses_of_media(p_media uuid)
+returns setof text
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select b.title from public.blog_posts b
+   where b.cover_image_id = p_media
+      or b.og_image_id = p_media
+      or b.content::text like '%"' || p_media::text || '"%'
+  union all
+  select s.name from public.blog_snippets s
+   where s.content::text like '%"' || p_media::text || '"%'
+$$;
+
+revoke all on function blog_uses_of_media(uuid) from public, anon;
+grant execute on function blog_uses_of_media(uuid) to authenticated;
 
 
 notify pgrst, 'reload schema';

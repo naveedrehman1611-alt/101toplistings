@@ -962,6 +962,11 @@ const BLOG = definePage({
           max: 40,
           hint: '{minutes} is replaced by the article’s reading time.',
         }),
+        read_more: text('Link on a card', 'Read more', { max: 40 }),
+        featured: text('Word on the featured article', 'Featured', {
+          max: 30,
+          hint: 'The newest article with “Featured on blog home” switched on is shown large at the top.',
+        }),
         empty_title: text('No articles: title', 'No articles yet', { max: 80 }),
         empty_body: text('No articles: text', 'Nothing has been published so far.', { max: 300 }),
       },
@@ -1087,20 +1092,62 @@ const BLOG_POST = definePage({
         }),
       },
     }),
-    footer: defineSection({
-      label: 'Line under the post',
+    sidebar: defineSection({
+      label: 'Beside the article',
+      description: 'On a phone the table of contents is above the article and the rest after it.',
+      hideable: false,
       fields: {
-        text: text(
-          'Text',
-          '[Need help with SEO?](/seo-services) or [list your business](/add-business).',
-          { max: 300, hint: 'Links are written [like this](/path).', markdown: 'inline' },
-        ),
+        contents: text('Heading: table of contents', 'Table of contents', { max: 60 }),
+        latest: text('Heading: latest posts', 'Latest posts', { max: 60 }),
+        categories: text('Heading: categories', 'Categories', { max: 60 }),
+      },
+    }),
+    audit: defineSection({
+      label: 'SEO audit box',
+      description: 'The navy box under the categories.',
+      fields: {
+        heading: text('Heading', 'Free SEO audit', { max: 60 }),
+        body: text('Text', 'Find out what is holding your site back.', { max: 200 }),
+        button: link('Button', { label: 'Get my free audit', href: '/seo-audit' }),
+      },
+    }),
+    share: defineSection({
+      label: 'Sharing and author',
+      hideable: false,
+      fields: {
+        heading: text('Share row', 'Share this article', { max: 60 }),
+        copy_link: text('Button: copy link', 'Copy link', { max: 30 }),
+        copied: text('After copying', 'Link copied', { max: 30 }),
+        copy_failed: text('When the browser refuses', 'Select this link and copy it:', { max: 80 }),
+        written_by: text('Author box', 'Written by', { max: 40 }),
+      },
+    }),
+    blocks: defineSection({
+      label: 'Blocks inside articles',
+      description: 'Words of the business card and newsletter blocks.',
+      hideable: false,
+      fields: {
+        view_profile: text('Business card: button', 'View Profile', { max: 40 }),
+        newsletter_heading: text('Newsletter: heading', 'Get tips for your business', { max: 80 }),
+        newsletter_text: text('Newsletter: text', 'Monthly tips for local businesses, by email.', {
+          max: 200,
+        }),
       },
     }),
     related: defineSection({
       label: 'Related articles',
-      description: 'Up to three other posts, listed under the post.',
+      description:
+        'Three posts under the article: those chosen for it, then the same category, then the newest.',
       fields: { heading: text('Heading', 'Related articles', { max: 80 }) },
+    }),
+    cta: defineSection({
+      label: 'Banner at the end',
+      fields: {
+        heading: text('Heading', 'Add your business for free', { max: 80 }),
+        body: text('Text', 'List it on {brand}, or let our team help with SEO.', { max: 200 }),
+        primary: link('Main button', { label: 'Add your business', href: '/add-business' }),
+        secondary: link('Second button', { label: 'SEO services', href: '/seo-services' }),
+      },
     }),
   },
 });
@@ -1131,4 +1178,8 @@ export type BlogClusterContent = SectionValues<Sections<'blog_clusters'>['seo']>
 export type BlogClusterSharedContent = SectionValues<Sections<'blog_clusters'>['shared']>;
 type DirectorySections = Sections<'business_directory'>;
 export type OwnBusinessContent = SectionValues<DirectorySections['own_business']>;
+type BlogPostSections = Sections<'blog_post'>;
+export type BlogPostContent = {
+  [S in keyof BlogPostSections]: SectionValues<BlogPostSections[S]>;
+};
 export type DirectoryCtaContent = SectionValues<DirectorySections['cta']>;

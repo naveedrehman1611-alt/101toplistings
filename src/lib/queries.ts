@@ -559,32 +559,66 @@ export async function getSitemapPosts(
   )) as { slug: string; updated_at: string | null; published_at: string | null }[];
 }
 
+export type BlogAuthorRow = {
+  name: string;
+  role: string | null;
+  bio: string | null;
+  profile_url: string | null;
+  photo: MediaRow | null;
+};
 export type BlogPostDetail = BlogPost & {
   updated_at: string | null;
   seo_title: string | null;
   seo_description: string | null;
   canonical_url: string | null;
+  category: { name: string; slug: string } | null;
+  cover: MediaRow | null;
+  /** The blog editor's article (0033); an older post has only `body`. */
+  content?: unknown;
+  og_image?: MediaRow | null;
+  author?: BlogAuthorRow | null;
 };
 
-/** The one place the body is needed: the article page itself. */
+const POST_COLUMNS =
+  `${POST_SUMMARY_COLUMNS}, body, updated_at, seo_title, seo_description, canonical_url, ` +
+  'category:blog_categories!blog_posts_category_id_fkey(name, slug), ' +
+  'cover:media!blog_posts_cover_fk(path, alt, width, height)';
+const POST_COLUMNS_0033 =
+  `${POST_COLUMNS}, content, ` +
+  'og_image:media!blog_posts_og_image_id_fkey(path, alt, width, height), ' +
+  'author:blog_authors!blog_posts_byline_author_id_fkey(name, role, bio, profile_url, ' +
+  'photo:media!blog_authors_photo_id_fkey(path, alt, width, height))';
+
 export const getBlogPost = cache(async function getBlogPost(
   slug: string,
 ): Promise<BlogPostDetail | null> {
-  const data = await read(
-    'blog_posts.bySlug',
+  const run = (columns: string) =>
     supabase
       .from('blog_posts')
-      .select(
-        `${POST_SUMMARY_COLUMNS}, body, updated_at, seo_title, seo_description, canonical_url`,
-      )
+      .select(columns)
       .eq('slug', slug)
       // RLS already hides drafts from this anon client; the filter states the
       // intent so a draft stays unreachable without relying on the policy alone.
       .eq('is_published', true)
-      .maybeSingle(),
-  );
-  return (data as BlogPostDetail | null) ?? null;
+      .maybeSingle();
+  let { data, error } = await run(POST_COLUMNS_0033);
+  // Until 0033 has run its columns and tables are missing; the post still shows.
+  if (error && (isMissingColumnError(error) || error.code === 'PGRST200')) {
+    ({ data, error } = await run(POST_COLUMNS));
+  }
+  reportError('blog_posts.bySlug', error);
+  return (data as unknown as BlogPostDetail | null) ?? null;
 });
+
+/** Ids of the posts an editor chose as related, in order; empty before 0033 has run. */
+export async function getChosenRelated(postId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from('blog_related_posts')
+    .select('related_post_id')
+    .eq('post_id', postId)
+    .order('sort_order');
+  return (data ?? []).map((r) => r.related_post_id as string);
+}
 
 export type PublicReview = {
   id: string;
@@ -1075,6 +1109,8 @@ export type PostCardRow = {
   standfirst: string | null;
   read_minutes: number | null;
   published_at: string | null;
+  is_featured: boolean;
+  category_id: string | null;
   category: { name: string } | null;
   cover: MediaRow | null;
 };
@@ -1090,7 +1126,7 @@ export async function getPostCards({
   let q = supabase
     .from('blog_posts')
     .select(
-      'id, slug, title, standfirst, read_minutes, published_at, ' +
+      'id, slug, title, standfirst, read_minutes, published_at, is_featured, category_id, ' +
         'category:blog_categories!blog_posts_category_id_fkey(name), ' +
         'cover:media!blog_posts_cover_fk(path, alt, width, height)',
     )
