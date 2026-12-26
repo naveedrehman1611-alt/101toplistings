@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireUser, roleAtLeast } from '@/lib/auth';
 import { createClient } from '@/lib/supabase-server';
-import { asksForSiteReview } from '@/lib/site-reviews';
+import { siteReviewStep } from '@/lib/site-reviews';
 import { loadStarterData } from '@/lib/taxonomy-actions';
 import { getListingFormOptions } from '@/lib/listing-options';
 import { OwnerListingForm } from '@/components/listing-form/owner-form';
@@ -19,7 +19,7 @@ export default async function NewOwnListing({
   const sp = await searchParams;
   const [options, askReview] = await Promise.all([
     getListingFormOptions(),
-    asksForSiteReview(await createClient(), user.id),
+    siteReviewStep(await createClient(), user.id),
   ]);
 
   return (

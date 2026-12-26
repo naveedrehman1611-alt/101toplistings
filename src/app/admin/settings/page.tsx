@@ -1,7 +1,6 @@
 import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
 import { saveSettingsForm } from '@/lib/admin-actions';
-import { ASK_KEY } from '@/lib/site-reviews';
 import { PageHeader, Section } from '@/components/admin/kit';
 import { SettingField, type SettingRow } from '@/components/admin/setting-field';
 import { FormShell, type Panel } from '@/components/admin/form-shell';
@@ -61,7 +60,7 @@ export default async function AdminSettings() {
   const groups = new Map<string, Row[]>();
   for (const row of (settings ?? []) as Row[]) {
     // Its switch is on Admin → Website reviews.
-    if (row.key === ASK_KEY) continue;
+    if (row.key.startsWith('site_reviews.')) continue;
     const g = groupOf(row);
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g)!.push(row);

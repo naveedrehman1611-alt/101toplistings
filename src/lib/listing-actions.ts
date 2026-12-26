@@ -16,7 +16,7 @@ import {
 import { SITE_REVIEW_MAX, type FieldErrors } from './listing-rules';
 import { reportError } from './queries';
 import { checkListingEmail } from './email-domain';
-import { asksForSiteReview } from './site-reviews';
+import { siteReviewStep } from './site-reviews';
 import type { Supabase } from './listing-image-store';
 import { SEARCH_TAG } from './supabase';
 import { notifyListingDecisions, notifyListingSubmitted } from './listing-notifications';
@@ -244,7 +244,7 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
     const submit = text(fd, 'intent', 10) !== 'draft' || (own && own.status !== 'draft');
     // Asked once per person, when they send a new listing.
     const siteReview =
-      !!submit && (!own || own.status === 'draft') && (await asksForSiteReview(supabase, user.id));
+      submit && (!own || own.status === 'draft') ? await siteReviewStep(supabase, user.id) : null;
     const {
       row: base,
       hours,
@@ -307,12 +307,13 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
       if (own.status === 'approved') refreshSite();
       return { ok: true, id, status: own.status, message: `Saved ${base.name}.` };
     }
-    if (siteReview) {
+    const stars = Number(text(fd, 'site_rating', 1));
+    if (siteReview && stars) {
       const { error } = await supabase.from('site_reviews').insert({
         user_id: user.id,
         listing_id: id,
         author_name: user.displayName,
-        rating: Number(text(fd, 'site_rating', 1)),
+        rating: stars,
         body: text(fd, 'site_review', SITE_REVIEW_MAX),
       });
       // The listing is in; a lost review must not make it look as if it failed.

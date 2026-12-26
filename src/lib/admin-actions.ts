@@ -8,6 +8,7 @@ import { requireRole, type Role } from './auth';
 import { writeAudit } from './audit';
 import { FormError, errorMessage } from './form-data';
 import { checkLink } from './link-rules';
+import { TRUSTPILOT_KEY } from './site-reviews';
 import { settingLabel } from '@/components/admin/setting-field';
 
 export type ActionResult = { ok: true; message: string } | { ok: false; error: string };
@@ -83,6 +84,17 @@ async function settingValue(
       throw new FormError(`${key} must be a full https:// address, or blank to hide the icon.`);
     }
     return link.url;
+  }
+  if (key === TRUSTPILOT_KEY) {
+    if (value === '') return '';
+    const { url } = checkLink(/^[a-z]+:/i.test(value) ? value : `https://${value}`, key);
+    const { protocol, hostname } = new URL(url, 'http://localhost');
+    if (protocol !== 'https:' || !/(^|\.)trustpilot\.com$/.test(hostname)) {
+      throw new FormError(
+        'Paste the address of your Trustpilot page, such as https://www.trustpilot.com/review/example.com, or leave it blank.',
+      );
+    }
+    return url;
   }
   if (key.startsWith('header.') && key.endsWith('_url')) {
     if (!value.startsWith('/') || value.startsWith('//')) {

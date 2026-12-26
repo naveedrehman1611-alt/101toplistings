@@ -11,7 +11,7 @@ import {
 } from '@/lib/queries';
 import { getCountryNames } from '@/lib/locations';
 import { getDirectoryStats } from '@/lib/directory-stats';
-import { getSiteRating } from '@/lib/site-reviews';
+import { getReviewPlaces, getSiteRating } from '@/lib/site-reviews';
 import { getTestimonials } from '@/lib/testimonials';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
@@ -51,15 +51,17 @@ export async function generateMetadata(): Promise<Metadata> {
  * city count comes from Supabase and is hidden when it is missing.
  */
 export default async function HomePage() {
-  const [content, categories, cities, topRated, stats, rating, testimonials] = await Promise.all([
-    getPageContent('home'),
-    getCategories(),
-    getCities(),
-    searchListings({ sort: 'rating', limit: 3 }),
-    getDirectoryStats(),
-    getSiteRating(),
-    getTestimonials(),
-  ]);
+  const [content, categories, cities, topRated, stats, rating, places, testimonials] =
+    await Promise.all([
+      getPageContent('home'),
+      getCategories(),
+      getCities(),
+      searchListings({ sort: 'rating', limit: 3 }),
+      getDirectoryStats(),
+      getSiteRating(),
+      getReviewPlaces(),
+      getTestimonials(),
+    ]);
 
   const cityMarkets = pickHomeCities(cities);
   const [highlights, logos, countryNames, cityCounts] = await Promise.all([
@@ -77,7 +79,7 @@ export default async function HomePage() {
     <>
       <Hero content={content.hero} categories={categories} cities={cities} />
       {content.stats.visible ? (
-        <HeroStats content={content.stats} stats={stats} rating={rating} />
+        <HeroStats content={content.stats} stats={stats} rating={rating} places={places} />
       ) : null}
       {content.top_rated.visible ? (
         <TopRated

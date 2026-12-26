@@ -66,9 +66,12 @@ const hero = defineSection({
 const STAT_SOURCES = [
   { value: 'custom', label: 'My own number or text' },
   { value: 'listings', label: 'Live: businesses listed' },
+  { value: 'countries', label: 'Live: countries with listings' },
   { value: 'cities', label: 'Live: cities with listings' },
-  { value: 'reviewed', label: 'Share of listings reviewed by staff (100%)' },
-  { value: 'rating', label: 'Live: star rating from user reviews' },
+  { value: 'reviewed', label: 'Share of listings checked by staff (100%)' },
+  { value: 'verified', label: 'Live: verified businesses' },
+  { value: 'recent', label: 'Live: listings added in the last 30 days' },
+  { value: 'rating', label: 'Live: star rating from reviews of this website' },
 ] as const;
 
 const stats = defineSection({
@@ -99,14 +102,67 @@ const stats = defineSection({
         },
         {
           show: true,
+          source: 'countries',
+          value: '',
+          label: 'Countries with listings',
+          icon: 'public',
+        },
+        {
+          show: true,
           source: 'cities',
           value: '',
           label: 'Cities with listings',
           icon: 'location_city',
         },
-        { show: true, source: 'reviewed', value: '', label: 'Reviewed Listings', icon: 'schedule' },
-        { show: true, source: 'rating', value: '', label: 'User Reviews', icon: 'star' },
+        {
+          show: true,
+          source: 'reviewed',
+          value: '',
+          label: 'Listings checked by our team',
+          icon: 'verified',
+        },
+        {
+          show: true,
+          source: 'verified',
+          value: '',
+          label: 'Verified businesses',
+          icon: 'domain_verification',
+        },
+        {
+          show: true,
+          source: 'recent',
+          value: '',
+          label: 'Added in the last 30 days',
+          icon: 'trending_up',
+        },
       ],
+    }),
+    badge_show: toggle(
+      'Show the review badge',
+      true,
+      'The white card under the boxes. Its score comes from the reviews approved in Admin → Website reviews.',
+    ),
+    badge_reviews: text('Badge: words after the number of reviews', 'of {brand}', {
+      max: 60,
+      hint: 'Shown as “12 reviews of RankYouSite”.',
+    }),
+    badge_trustpilot: text('Badge: link to Trustpilot', 'Review us on Trustpilot', {
+      max: 60,
+      hint: 'Shown once the Trustpilot link is set in Admin → Website reviews.',
+    }),
+    badge_trustpilot_note: text('Badge: small text under it', 'Tell others how we did', {
+      max: 80,
+    }),
+    badge_first: text(
+      'Badge: no reviews and no Trustpilot link',
+      'Be the first to review {brand}',
+      {
+        max: 60,
+        hint: 'Opens the Add Listing form, where people are asked for a review.',
+      },
+    ),
+    badge_first_note: text('Badge: small text under it', 'Add your business, then rate us', {
+      max: 80,
     }),
   },
 });

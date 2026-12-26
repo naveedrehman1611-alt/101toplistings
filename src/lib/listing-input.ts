@@ -10,6 +10,7 @@ import {
   googleMapsUrl,
   webAddress,
   type FieldErrors,
+  type SiteReviewStep,
 } from './listing-rules';
 
 export type ListingForm = {
@@ -43,7 +44,11 @@ const invalid = (field: string, message: string) => new ListingFormError({ [fiel
 export async function parseListingForm(
   fd: FormData,
   supabase: SupabaseClient,
-  { complete, terms, siteReview }: { complete: boolean; terms: boolean; siteReview?: boolean },
+  {
+    complete,
+    terms,
+    siteReview,
+  }: { complete: boolean; terms: boolean; siteReview?: SiteReviewStep | null },
 ): Promise<ListingForm> {
   const parentId = uuid(fd, 'category_parent');
   const childId = uuid(fd, 'category_id');

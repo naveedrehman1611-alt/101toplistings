@@ -8,7 +8,7 @@ import { Field, FormCard, inputCls, useFieldProps } from './ui';
 const WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 /** A review of this website, given once when a person sends their first listing. */
-export function SiteReviewFields({ number }: { number: number }) {
+export function SiteReviewFields({ number, required }: { number: number; required: boolean }) {
   const [rating, setRating] = useState(0);
   const [over, setOver] = useState(0);
   const shown = over || rating;
@@ -21,7 +21,13 @@ export function SiteReviewFields({ number }: { number: number }) {
       title="Rate our website"
       description="How was your experience with us? We read every review."
     >
-      <Field name="site_rating" label="Your rating" required full group>
+      <Field
+        name="site_rating"
+        label={required ? 'Your rating' : 'Your rating (optional)'}
+        required={required}
+        full
+        group
+      >
         <div className="flex items-center gap-3">
           <div className="flex" onMouseLeave={() => setOver(0)}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -53,6 +59,15 @@ export function SiteReviewFields({ number }: { number: number }) {
           <span aria-hidden className="text-sm text-[var(--text-muted)]">
             {WORDS[shown]}
           </span>
+          {rating && !required ? (
+            <button
+              type="button"
+              onClick={() => setRating(0)}
+              className="text-brand-700 rounded text-sm underline"
+            >
+              Clear
+            </button>
+          ) : null}
         </div>
       </Field>
       <Field name="site_review" label="Your review (optional)" full>

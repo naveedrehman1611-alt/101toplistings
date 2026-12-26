@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { SaveResult } from '@/lib/listing-actions';
-import { checkListingForm, type FieldErrors } from '@/lib/listing-rules';
+import { checkListingForm, type FieldErrors, type SiteReviewStep } from '@/lib/listing-rules';
 import type { ListingFormOptions } from '@/lib/listing-options';
 import type { Photos } from './photos';
 
@@ -73,7 +73,12 @@ export function useListingSave({
       complete,
       terms,
       siteReview,
-    }: { intent: 'draft' | 'submit'; complete: boolean; terms: boolean; siteReview?: boolean },
+    }: {
+      intent: 'draft' | 'submit';
+      complete: boolean;
+      terms: boolean;
+      siteReview?: SiteReviewStep | null;
+    },
   ): Promise<Saved | null> {
     if (running.current) return null;
     const data = () => {

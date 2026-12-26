@@ -5,6 +5,8 @@ import type { DirectoryStats } from '@/lib/directory-stats';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 import { CountUp } from './count-up';
+import { ReviewBadge, type ReviewPlaces } from './review-badge';
+import { Stars } from './stars';
 
 export type HeroStatsContent = SectionValues<(typeof HOME_PAGE)['sections']['stats']>;
 type Box = HeroStatsContent['boxes'][number];
@@ -40,29 +42,12 @@ function Figure({
   );
 }
 
-const FIVE = [1, 2, 3, 4, 5];
-
-function StarRow({ className, width }: { className: string; width?: string }) {
-  return (
-    <span className={`flex ${className}`} style={width ? { width } : undefined}>
-      {FIVE.map((i) => (
-        <Icon key={i} name="star_filled" size={22} />
-      ))}
-    </span>
-  );
-}
-
-/** Grey stars with gold ones clipped on top to the real average, so 4.3 fills 86%. */
 function Rating({ average, count, label }: { average: number; count?: number; label: string }) {
   return (
     // Below sm the cell is half of a 320px screen: stars, score and label stack.
     <div className="grid justify-items-center gap-y-1.5 sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-3">
-      <span aria-hidden className={`relative ${FLOAT}`}>
-        <StarRow className="text-[#d9dee7]" />
-        <StarRow
-          className="text-hero-star absolute inset-y-0 left-0 overflow-hidden"
-          width={`${(average / 5) * 100}%`}
-        />
+      <span className={FLOAT}>
+        <Stars average={average} />
       </span>
       <span aria-hidden className="font-display text-on-surface text-base leading-tight font-bold">
         <CountUp to={average} format="score" />
@@ -101,14 +86,16 @@ function boxContent(
       ) : null;
     }
   }
-  const live =
-    box.source === 'listings'
-      ? stats.businessesListed
-      : box.source === 'cities'
-        ? stats.citiesWithListings
-        : box.source === 'reviewed' && stats.businessesListed
-          ? 100
-          : null;
+  const live = {
+    custom: null,
+    listings: stats.businessesListed,
+    countries: stats.countriesWithListings,
+    cities: stats.citiesWithListings,
+    reviewed: stats.businessesListed ? 100 : null,
+    verified: stats.verifiedListings,
+    recent: stats.recentListings,
+    rating: null,
+  }[box.source];
   if (!own && !live) return null;
   return (
     <Figure
@@ -122,14 +109,15 @@ function boxContent(
   );
 }
 
-// Literal class names so Tailwind generates them: one row up to five boxes, then two.
+// Literal class names so Tailwind generates them: one row up to five boxes
+// (six on wide screens), then two.
 const COLUMNS: Record<number, string> = {
   1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-2 lg:grid-cols-3',
   4: 'grid-cols-2 lg:grid-cols-4',
   5: 'grid-cols-2 lg:grid-cols-5',
-  6: 'grid-cols-2 lg:grid-cols-3 lg:gap-y-8',
+  6: 'grid-cols-2 lg:grid-cols-3 lg:gap-y-8 xl:grid-cols-6',
   7: 'grid-cols-2 lg:grid-cols-4 lg:gap-y-8',
   8: 'grid-cols-2 lg:grid-cols-4 lg:gap-y-8',
 };
@@ -147,10 +135,12 @@ export function HeroStats({
   content: c,
   stats,
   rating,
+  places,
 }: {
   content: HeroStatsContent;
   stats: DirectoryStats;
   rating: ReviewSummary | null;
+  places: ReviewPlaces;
 }) {
   const cells = c.boxes.flatMap((box, i) => {
     const node = boxContent(box, TONES[i % TONES.length]!, stats, rating);
@@ -166,7 +156,11 @@ export function HeroStats({
       <ul
         aria-label="Directory at a glance"
         className={`container-page grid gap-x-4 gap-y-6 py-7 lg:gap-x-0 lg:py-8 ${
-          n <= 5 ? 'lg:divide-x lg:divide-[#dde3ee]' : ''
+          n <= 5
+            ? 'lg:divide-x lg:divide-[#dde3ee]'
+            : n === 6
+              ? 'xl:divide-x xl:divide-[#dde3ee]'
+              : ''
         } ${COLUMNS[n]}`}
       >
         {cells.map((cell, i) => (
@@ -187,6 +181,7 @@ export function HeroStats({
           </li>
         ))}
       </ul>
+      {c.badge_show ? <ReviewBadge content={c} rating={rating} places={places} /> : null}
     </div>
   );
 }

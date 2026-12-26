@@ -23,6 +23,12 @@ export type DirectoryStats = {
   businessesListed: number | null;
   /** Distinct cities that have at least one live listing. */
   citiesWithListings: number | null;
+  /** Distinct countries that have at least one live listing. */
+  countriesWithListings: number | null;
+  /** Live listings that staff have marked as verified. */
+  verifiedListings: number | null;
+  /** Live listings published in the last RECENT_DAYS days. */
+  recentListings: number | null;
   /** Distinct categories that have at least one live listing (listings.category_id). */
   categoriesWithListings: number | null;
   /** Every row of cities, with or without listings. */
@@ -74,22 +80,39 @@ async function countRows(table: 'cities' | 'categories'): Promise<number | null>
   return error ? null : count;
 }
 
-type LiveRow = { city_id: string | null; category_id: string | null };
+// Not "this month": that figure would fall to zero on the first of every month.
+const RECENT_DAYS = 30;
 
-/** Live listings, plus the distinct cities and categories they sit in. */
+type LiveRow = {
+  city_id: string | null;
+  category_id: string | null;
+  country_id: string | null;
+  verification: string;
+  published_at: string | null;
+  created_at: string;
+};
+
+/** Live listings, plus the distinct cities, countries and categories they sit in. */
 async function countLive(): Promise<{
   listings: number;
   cities: number;
+  countries: number;
   categories: number;
+  verified: number;
+  recent: number;
 } | null> {
   const cities = new Set<string>();
+  const countries = new Set<string>();
   const categories = new Set<string>();
+  const since = Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000;
   let listings = 0;
+  let verified = 0;
+  let recent = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
     const from = page * PAGE_SIZE;
     const { data, error } = await db
       .from('public_listings')
-      .select('city_id, category_id')
+      .select('city_id, category_id, country_id, verification, published_at, created_at')
       .order('id')
       .range(from, from + PAGE_SIZE - 1);
     if (error) {
@@ -100,11 +123,21 @@ async function countLive(): Promise<{
     for (const row of rows) {
       listings++;
       if (row.city_id) cities.add(row.city_id);
+      if (row.country_id) countries.add(row.country_id);
       if (row.category_id) categories.add(row.category_id);
+      if (row.verification === 'verified') verified++;
+      if (Date.parse(row.published_at ?? row.created_at) >= since) recent++;
     }
     if (rows.length < PAGE_SIZE) break;
   }
-  return { listings, cities: cities.size, categories: categories.size };
+  return {
+    listings,
+    cities: cities.size,
+    countries: countries.size,
+    categories: categories.size,
+    verified,
+    recent,
+  };
 }
 
 async function loadDirectoryStats(): Promise<DirectoryStats> {
@@ -116,6 +149,9 @@ async function loadDirectoryStats(): Promise<DirectoryStats> {
   const stats: DirectoryStats = {
     businessesListed: live?.listings ?? null,
     citiesWithListings: live?.cities ?? null,
+    countriesWithListings: live?.countries ?? null,
+    verifiedListings: live?.verified ?? null,
+    recentListings: live?.recent ?? null,
     categoriesWithListings: live?.categories ?? null,
     citiesAvailable,
     categoriesAvailable,
@@ -132,7 +168,7 @@ class PartialStats extends Error {
   }
 }
 
-const cachedDirectoryStats = unstable_cache(loadDirectoryStats, ['directory-stats'], {
+const cachedDirectoryStats = unstable_cache(loadDirectoryStats, ['directory-stats-2'], {
   revalidate: DIRECTORY_STATS_REVALIDATE_SECONDS,
   tags: STATS_TAGS,
 });
@@ -147,6 +183,9 @@ export const getDirectoryStats = cache(async function getDirectoryStats(): Promi
     return {
       businessesListed: null,
       citiesWithListings: null,
+      countriesWithListings: null,
+      verifiedListings: null,
+      recentListings: null,
       categoriesWithListings: null,
       citiesAvailable: null,
       categoriesAvailable: null,

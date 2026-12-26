@@ -7,7 +7,9 @@ import { writeAudit } from './audit';
 import { check, runAndReturn } from './action-flow';
 import { FormError, text, uuid } from './form-data';
 import { updateSetting } from './admin-actions';
-import { ASK_KEY } from './site-reviews';
+import { ASK_KEY, STARS_KEY, TRUSTPILOT_KEY } from './site-reviews';
+
+const PAGE = '/admin/site-reviews';
 
 // Each action re-checks the role itself: a Server Action is a public endpoint.
 // RLS enforces it again.
@@ -16,7 +18,7 @@ import { ASK_KEY } from './site-reviews';
 export async function moderateSiteReview(fd: FormData) {
   const user = await requireRole('moderator');
   const asked = text(fd, 'back', 200);
-  const back = asked?.startsWith('/admin/site-reviews') ? asked : '/admin/site-reviews';
+  const back = asked?.startsWith(PAGE) ? asked : PAGE;
   await runAndReturn(back, async () => {
     const id = uuid(fd, 'id');
     if (!id) throw new FormError('Nothing selected.');
@@ -49,20 +51,36 @@ export async function moderateSiteReview(fd: FormData) {
     await writeAudit(user.id, decision, 'site_review', id, before, after);
     revalidatePath('/');
     return decision === 'approve'
-      ? 'Review approved. It now counts in the home page rating.'
+      ? 'Review approved. It now counts in the home page badge.'
       : 'Review rejected.';
   });
 }
 
-/** Turns the review step of the listing form on or off. */
+/**
+ * Sets one of the two switches of the review step: whether the listing form
+ * shows it, and whether stars are needed. Each leaves the other as it is.
+ */
 export async function setSiteReviewStep(fd: FormData) {
   await requireRole('admin');
-  await runAndReturn('/admin/site-reviews', async () => {
-    const on = fd.get('ask') === 'yes';
-    const res = await updateSetting(ASK_KEY, on ? 'true' : 'false');
+  await runAndReturn(PAGE, async () => {
+    const stars = fd.get('switch') === 'stars';
+    const on = fd.get('on') === 'yes';
+    const res = await updateSetting(stars ? STARS_KEY : ASK_KEY, on ? 'true' : 'false');
     if (!res.ok) throw new FormError(res.error);
+    if (stars) return on ? 'Stars are now required.' : 'Stars are now optional.';
     return on
       ? 'New listings now ask for a review of the website.'
       : 'The listing form no longer asks for a review.';
+  });
+}
+
+/** Saves the address of our Trustpilot page, or clears it. */
+export async function setTrustpilotLink(fd: FormData) {
+  await requireRole('admin');
+  await runAndReturn(PAGE, async () => {
+    const url = text(fd, 'url', 300) ?? '';
+    const res = await updateSetting(TRUSTPILOT_KEY, url);
+    if (!res.ok) throw new FormError(res.error);
+    return url ? 'Trustpilot link saved.' : 'Trustpilot link removed.';
   });
 }

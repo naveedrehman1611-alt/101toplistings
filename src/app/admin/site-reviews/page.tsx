@@ -1,15 +1,22 @@
 import { createClient } from '@/lib/supabase-server';
 import { requireRole, roleAtLeast } from '@/lib/auth';
-import { ASK_KEY } from '@/lib/site-reviews';
-import { moderateSiteReview, setSiteReviewStep } from '@/lib/site-review-actions';
+import { ASK_KEY, STARS_KEY, TRUSTPILOT_KEY } from '@/lib/site-reviews';
+import {
+  moderateSiteReview,
+  setSiteReviewStep,
+  setTrustpilotLink,
+} from '@/lib/site-review-actions';
 import {
   CellText,
   ErrorNotice,
+  FormField,
   PageHeader,
   Pill,
   SwitchSubmit,
   ago,
+  btn,
   card,
+  inputCls,
   label,
   rowAct,
   stars,
@@ -56,15 +63,40 @@ export default async function AdminSiteReviews({
     if (f !== 'all') c = c.eq('status', f);
     return (await c).count ?? 0;
   };
-  const [{ data, error }, counts, { data: setting }, { data: rating }] = await Promise.all([
+  const [{ data, error }, counts, { data: settings }, { data: rating }] = await Promise.all([
     q,
     Promise.all(FILTERS.map(countOf)),
-    supabase.from('settings').select('value').eq('key', ASK_KEY).maybeSingle(),
+    supabase.from('settings').select('key, value').in('key', [ASK_KEY, STARS_KEY, TRUSTPILOT_KEY]),
     supabase.rpc('site_rating'),
   ]);
   const reviews = (data ?? []) as unknown as Row[];
-  const asks = setting?.value === true;
+  const setting = (key: string) => settings?.find((s) => s.key === key)?.value;
+  const asks = setting(ASK_KEY) === true;
+  const needsStars = setting(STARS_KEY) === true;
+  const trustpilot = String(setting(TRUSTPILOT_KEY) ?? '');
+  const isAdmin = roleAtLeast(user.role, 'admin');
   const now = (rating as { average: number | null; total: number }[] | null)?.[0];
+
+  const switches = [
+    {
+      name: 'ask',
+      on: asks,
+      title: 'Ask for a review in the Add Listing form',
+      text: `${asks ? 'On: people are asked once, with their first listing.' : 'Off: the form does not show this step.'} ${
+        now && Number(now.total) > 0
+          ? `Home page badge: ${Number(now.average).toFixed(1)} from ${now.total} approved.`
+          : 'None approved yet, so the home page badge invites the first review.'
+      }`,
+    },
+    {
+      name: 'stars',
+      on: needsStars,
+      title: 'Stars are required',
+      text: needsStars
+        ? 'On: a first listing cannot be submitted without stars. Words are always optional.'
+        : 'Off: people can submit without a review.',
+    },
+  ];
 
   const decide = (
     r: Row,
@@ -118,7 +150,7 @@ export default async function AdminSiteReviews({
           {r.status !== 'rejected'
             ? decide(r, 'reject', 'Reject', {
                 title: 'Reject this review?',
-                body: 'It won’t count in the home page rating.',
+                body: 'It won’t count in the home page badge.',
               })
             : null}
           {decide(r, 'delete', 'Delete', {
@@ -134,29 +166,53 @@ export default async function AdminSiteReviews({
     <>
       <PageHeader
         title="Website reviews"
-        description="What people think of this website, given when they add a listing. Approved ones make the User Reviews rating on the home page. They are separate from Testimonials."
+        description="What people think of this website, given when they add a listing. Approved ones make the score in the home page badge. They are separate from Testimonials."
       />
       {error ? (
         <ErrorNotice>
           Could not load the reviews: {error.message}. Has migration 0034 been applied?
         </ErrorNotice>
       ) : null}
-      <div className={`${card} flex flex-wrap items-center gap-4 px-5 py-4`}>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-[#062347]">Ask in the Add Listing form</div>
-          <div className="text-[13px] text-[#64748B]">
-            {asks
-              ? 'On: stars are required to submit a first listing, words are optional.'
-              : 'Off: the form does not show this step.'}{' '}
-            {now && Number(now.total) > 0
-              ? `Home page rating: ${Number(now.average).toFixed(1)} from ${now.total} approved.`
-              : 'None approved yet: the home page shows the average rating of the listings.'}
+      <div className={`${card} divide-y divide-[#E2E8F0]`}>
+        {switches.map((w) => (
+          <div key={w.name} className="flex flex-wrap items-center gap-4 px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-[#062347]">{w.title}</div>
+              <div className="text-[13px] text-[#64748B]">{w.text}</div>
+            </div>
+            {isAdmin ? (
+              <form action={setSiteReviewStep}>
+                <input type="hidden" name="switch" value={w.name} />
+                <input type="hidden" name="on" value={w.on ? 'no' : 'yes'} />
+                <SwitchSubmit on={w.on} label={w.title} />
+              </form>
+            ) : null}
           </div>
-        </div>
-        {roleAtLeast(user.role, 'admin') ? (
-          <form action={setSiteReviewStep}>
-            <input type="hidden" name="ask" value={asks ? 'no' : 'yes'} />
-            <SwitchSubmit on={asks} label="Ask for a review in the Add Listing form" />
+        ))}
+        {isAdmin ? (
+          <form
+            action={setTrustpilotLink}
+            className="grid items-end gap-4 px-5 py-4 sm:grid-cols-[1fr_auto]"
+          >
+            <FormField
+              label="Trustpilot page"
+              htmlFor="url"
+              help="Linked from the home page badge and the email sent when a listing is approved. Leave it blank for no link."
+            >
+              <input
+                id="url"
+                name="url"
+                defaultValue={trustpilot}
+                maxLength={300}
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="https://www.trustpilot.com/review/example.com"
+                className={inputCls}
+              />
+            </FormField>
+            <button type="submit" className={`${btn.primary} sm:mb-[26px]`}>
+              Save link
+            </button>
           </form>
         ) : null}
       </div>

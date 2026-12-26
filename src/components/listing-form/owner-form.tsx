@@ -8,6 +8,7 @@ import { OWNER_MAX_GALLERY } from '@/lib/listing-image-limits';
 import type { ListingFormOptions, ListingToEdit } from '@/lib/listing-options';
 import { usePhotos } from './photos';
 import { ListingSections } from './sections';
+import type { SiteReviewStep } from '@/lib/listing-rules';
 import { SiteReviewFields } from './site-review';
 import { ErrorsContext, Field } from './ui';
 import { useListingSave } from './use-save';
@@ -20,14 +21,14 @@ export function OwnerListingForm({
   id,
   value,
   options,
-  askReview = false,
+  askReview = null,
 }: {
   /** The listing's id; a new listing gets one from the page, so it can only be made once. */
   id: string;
   value?: ListingToEdit;
   options: ListingFormOptions;
   /** Show the review of this website above the submit button. */
-  askReview?: boolean;
+  askReview?: SiteReviewStep | null;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -95,7 +96,7 @@ export function OwnerListingForm({
           listingId={listingId}
           staff={false}
         />
-        {askReview ? <SiteReviewFields number={7} /> : null}
+        {askReview ? <SiteReviewFields number={7} required={askReview === 'required'} /> : null}
 
         <div className="surface-card space-y-4 p-4 sm:p-5">
           {review ? (

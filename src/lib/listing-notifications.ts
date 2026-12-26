@@ -2,6 +2,7 @@ import 'server-only';
 import { after } from 'next/server';
 import { SITE_URL, supabase as publicClient } from './supabase';
 import { getSettings, settingText } from './queries';
+import { TRUSTPILOT_KEY } from './site-reviews';
 import { whatsappHref, whatsappNumber } from './whatsapp';
 import {
   adminEmails,
@@ -35,6 +36,7 @@ async function siteInfo() {
     brand,
     replyTo: contactEmail || adminEmails()[0] || null,
     whatsapp: whatsappNumber(settings),
+    trustpilot: settingText(settings, TRUSTPILOT_KEY).trim(),
   };
 }
 
@@ -235,14 +237,14 @@ export async function notifyListingDecisions(
   const byId = new Map(listings.map((l) => [l.id, l]));
 
   after(async () => {
-    const { brand, replyTo, whatsapp } = await siteInfo();
+    const { brand, replyTo, whatsapp, trustpilot } = await siteInfo();
     const emails: Email[] = contacts.flatMap((c) => {
       const l = byId.get(c.listing_id);
       if (!l || !c.email) return [];
       const hello = c.display_name ? `Hi ${c.display_name},` : 'Hi,';
       return [
         decision === 'approved'
-          ? approvedEmail(brand, replyTo, c.email, hello, l, whatsapp)
+          ? approvedEmail(brand, replyTo, c.email, hello, l, whatsapp, trustpilot)
           : rejectedEmail(brand, replyTo, c.email, hello, l, reason),
       ];
     });
@@ -257,15 +259,19 @@ function approvedEmail(
   hello: string,
   l: { id: string; name: string; slug: string },
   whatsapp: string,
+  trustpilot: string,
 ): Email {
   const live = `${SITE_URL}/listing/${l.slug}`;
   const contact = `${SITE_URL}/contact`;
   const wa = whatsappHref(whatsapp, `Hi, my listing "${l.name}" was just approved on ${brand}.`);
+  // Everyone approved gets the same neutral request: Trustpilot forbids rewards,
+  // asking for good ratings and picking who is asked.
+  const ask = `How was adding your listing? An honest review helps other businesses decide. It is optional and does not affect your listing.`;
   return {
     to,
     replyTo,
     subject: `Your listing has been approved: ${l.name} is now live`,
-    text: `${hello}\n\nGood news: your listing ${l.name} has been approved and is now live on ${brand}.\n\nSee it here: ${live}\n\nWhat next? Follow up with us to get more from your listing: reply to this email, message us on WhatsApp (${wa}) or use ${contact}.\n\nThanks,\nThe ${brand} team`,
+    text: `${hello}\n\nGood news: your listing ${l.name} has been approved and is now live on ${brand}.\n\nSee it here: ${live}\n\nWhat next? Follow up with us to get more from your listing: reply to this email, message us on WhatsApp (${wa}) or use ${contact}.\n\n${trustpilot ? `${ask}\nWrite a review on Trustpilot: ${trustpilot}\n\n` : ''}Thanks,\nThe ${brand} team`,
     html: layout(
       brand,
       'Your listing has been approved 🎉',
@@ -282,6 +288,13 @@ function approvedEmail(
         p(
           `<a href="${wa}" style="color:${BRAND_COLOR};font-weight:bold">Message us on WhatsApp</a> · <a href="${contact}" style="color:${BRAND_COLOR};font-weight:bold">Contact us</a> · or simply reply to this email.`,
         ) +
+        (trustpilot
+          ? `<h2 style="margin:24px 0 8px;font-size:16px">Tell us how we did</h2>` +
+            p(ask) +
+            p(
+              `<a href="${escapeHtml(trustpilot)}" style="color:${BRAND_COLOR};font-weight:bold">Write a review on Trustpilot</a>`,
+            )
+          : '') +
         p(`Thanks,<br>The ${escapeHtml(brand)} team`),
     ),
   };
