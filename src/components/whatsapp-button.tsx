@@ -4,7 +4,11 @@ import { usePathname } from 'next/navigation';
 import { whatsappHref } from '@/lib/whatsapp';
 import type { SiteContent } from '@/lib/content/pages/global';
 
-/** Floating bottom-right link that opens a WhatsApp chat with a pre-filled greeting. */
+/**
+ * Floating link at the middle of the right edge that opens a WhatsApp chat with
+ * a pre-filled greeting. On a short screen it moves up to clear the
+ * back-to-top button.
+ */
 export function WhatsAppButton({
   content,
   number,
@@ -28,11 +32,11 @@ export function WhatsAppButton({
       rel="noopener noreferrer"
       aria-label={content.tooltip}
       title={content.tooltip}
-      className="fixed right-5 bottom-[calc(1.25rem+var(--bottom-bar,0px))] z-40 rounded-full bg-[#25D366] p-3.5 shadow-[0_0_11px_rgba(0,0,0,0.5)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
+      className="animate-pop fixed top-[min(50%,calc(100%-11.5rem-var(--bottom-bar,0px)))] right-3 z-40 -translate-y-1/2 rounded-full bg-[#25D366] p-2.5 shadow-[0_0_11px_rgba(0,0,0,0.5)] transition hover:scale-105 hover:animate-none focus-visible:animate-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366] sm:right-5 sm:p-3.5"
     >
       <svg
         aria-hidden="true"
-        className="pointer-events-none block size-10"
+        className="pointer-events-none block size-8 sm:size-10"
         viewBox="0 0 1219.547 1225.016"
       >
         <path
