@@ -133,19 +133,13 @@ export const ABOUT_PAGE = definePage({
           'Free business listings and SEO campaigns for local and international markets',
           { max: 160 },
         ),
-        stat_businesses_listed: text('Stat label: live listings', 'Businesses listed', {
-          max: 60,
-          hint: 'Figures are live and match the homepage and directory; a stat with no figure is hidden.',
-        }),
-        stat_cities_with_listings: text(
-          'Stat label: cities with a listing',
-          'Cities with listings',
-          { max: 60 },
-        ),
         stat_categories_with_listings: text(
           'Stat label: categories with a listing',
           'Categories with listings',
-          { max: 60 },
+          {
+            max: 60,
+            hint: 'These two come after the boxes of the homepage, which are set in Content → Home page → Stats strip. Leave a label blank to hide its box.',
+          },
         ),
         stat_categories_available: text('Stat label: all categories', 'Categories available', {
           max: 60,

@@ -72,12 +72,13 @@ const STAT_SOURCES = [
   { value: 'verified', label: 'Live: verified businesses' },
   { value: 'recent', label: 'Live: listings added in the last 30 days' },
   { value: 'rating', label: 'Live: star rating from reviews of this website' },
+  { value: 'trustpilot', label: 'Trustpilot button' },
 ] as const;
 
 const stats = defineSection({
   label: 'Stats strip',
   description:
-    'The light band under the hero. Live figures update by themselves; you can also type your own, hide a box, delete it or add a new one.',
+    'The light band under the hero. The About page shows the same boxes, so a change here changes both. Live figures update by themselves; you can also type your own, hide a box, delete it or add a new one.',
   fields: {
     boxes: list('Boxes', {
       noun: 'box',
@@ -90,7 +91,11 @@ const stats = defineSection({
           hint: 'Shown in place of the live figure, such as 500+. Leave it blank to use the live figure. For the star rating type a number from 0 to 5.',
         }),
         label: text('Label', '', { max: 40 }),
-        icon: icon('Icon', 'verified', 'The star rating shows stars instead.'),
+        icon: icon(
+          'Icon',
+          'verified',
+          'The star rating shows stars instead, and the Trustpilot button has its own look.',
+        ),
       },
       default: [
         {
@@ -102,13 +107,6 @@ const stats = defineSection({
         },
         {
           show: true,
-          source: 'countries',
-          value: '',
-          label: 'Countries with listings',
-          icon: 'public',
-        },
-        {
-          show: true,
           source: 'cities',
           value: '',
           label: 'Cities with listings',
@@ -116,20 +114,34 @@ const stats = defineSection({
         },
         {
           show: true,
+          source: 'countries',
+          value: '',
+          label: 'Countries with listings',
+          icon: 'public',
+        },
+        {
+          show: true,
           source: 'reviewed',
           value: '',
-          label: 'Listings checked by our team',
+          label: 'Approved by humans',
           icon: 'verified',
         },
         {
           show: true,
+          source: 'trustpilot',
+          value: '',
+          label: 'Review us on Trustpilot',
+          icon: 'star',
+        },
+        {
+          show: false,
           source: 'verified',
           value: '',
           label: 'Verified businesses',
           icon: 'domain_verification',
         },
         {
-          show: true,
+          show: false,
           source: 'recent',
           value: '',
           label: 'Added in the last 30 days',
@@ -140,7 +152,7 @@ const stats = defineSection({
     badge_show: toggle(
       'Show the review badge',
       true,
-      'The white card under the boxes. Its score comes from the reviews approved in Admin → Website reviews.',
+      'The white card under the boxes. Its score comes from the reviews approved in Admin → Website reviews; with none approved yet the card stays hidden.',
     ),
     badge_reviews: text('Badge: words after the number of reviews', 'of {brand}', {
       max: 60,
@@ -148,41 +160,76 @@ const stats = defineSection({
     }),
     badge_trustpilot: text('Badge: link to Trustpilot', 'Review us on Trustpilot', {
       max: 60,
-      hint: 'Shown once the Trustpilot link is set in Admin → Website reviews.',
-    }),
-    badge_trustpilot_note: text('Badge: small text under it', 'Tell others how we did', {
-      max: 80,
-    }),
-    badge_first: text(
-      'Badge: no reviews and no Trustpilot link',
-      'Be the first to review {brand}',
-      {
-        max: 60,
-        hint: 'Opens the Add Listing form, where people are asked for a review.',
-      },
-    ),
-    badge_first_note: text('Badge: small text under it', 'Add your business, then rate us', {
-      max: 80,
+      hint: 'Shown once the Trustpilot link is set in Admin → Website reviews, unless a box above already has the Trustpilot button.',
     }),
   },
 });
 
+/** How many featured or verified listings the "All" list may hold. */
+const CARD_COUNTS = [
+  { value: '0', label: 'None' },
+  { value: '1', label: '1' },
+  { value: '2', label: '2' },
+  { value: '3', label: '3' },
+  { value: '4', label: '4' },
+  { value: '5', label: '5' },
+  { value: '6', label: '6' },
+] as const;
+
 const top_rated = defineSection({
-  label: 'Top-rated businesses',
+  label: 'New, featured and verified businesses',
   description:
-    'The three highest-rated listings. The cards come from the directory; the heading and the message shown when there are none are edited here.',
+    'Up to 18 listings on three slides, with filters above them. The cards come from the directory by themselves: a listing appears as soon as it is approved, featured or verified, and one business is shown once.',
   fields: {
-    eyebrow: text('Small heading above', 'Curated Recommendations', { max: 60 }),
-    heading: text('Heading', 'Top-Rated Businesses in Your Area', { max: 120 }),
+    eyebrow: text('Small heading above', 'On {brand} now', { max: 60 }),
+    heading: text('Heading', 'New, Featured and Verified Businesses', { max: 120 }),
     intro: textarea(
       'Intro text',
-      'Find trusted local businesses reviewed by real customers in your city and in cities worldwide.',
+      'See businesses that joined recently, along with featured and verified listings from cities worldwide.',
       { max: 400 },
     ),
-    verified_badge: text('Verified badge', 'Live Verified Registry', {
-      max: 40,
-      hint: 'Shown beside the heading only when at least one card below is verified.',
+    featured_count: choice(
+      'Featured listings in "All"',
+      CARD_COUNTS,
+      '6',
+      'At most this many. New listings fill any place that is left.',
+    ),
+    verified_count: choice(
+      'Verified listings in "All"',
+      CARD_COUNTS,
+      '6',
+      'At most this many. New listings fill any place that is left.',
+    ),
+    tab_all: text('Filter name: all', 'All', { max: 24 }),
+    tab_featured: text('Filter name: featured', 'Featured', { max: 24 }),
+    tab_verified: text('Filter name: verified', 'Verified', { max: 24 }),
+    tab_new: text('Filter name: new', 'New', {
+      max: 24,
+      hint: 'Listings that went live in the last 7 days; the newest 6 when there are none.',
     }),
+    view_all: text('Link under "All"', 'View all {count} businesses', {
+      max: 60,
+      hint: '{count} is replaced by the live number. Leave it blank to hide the link.',
+    }),
+    view_featured: text('Link under "Featured"', 'View all featured businesses', { max: 60 }),
+    view_verified: text('Link under "Verified"', 'View all {count} verified businesses', {
+      max: 60,
+      hint: '{count} is replaced by the live number.',
+    }),
+    view_new: text('Link under "New"', 'View the newest businesses', { max: 60 }),
+    featured_empty_title: text('Nothing featured: title', 'No featured businesses yet', {
+      max: 100,
+    }),
+    featured_empty_body: textarea(
+      'Nothing featured: text',
+      'Featured listings appear here and at the top of the directory. Yours could be the first.',
+      { max: 300 },
+    ),
+    featured_empty_button: link(
+      'Nothing featured: button',
+      { label: 'Feature your business', href: '/pricing' },
+      'Leave the text blank to hide the button.',
+    ),
     empty_title: text('No businesses yet: title', 'No businesses to show yet', { max: 100 }),
     empty_body: textarea(
       'No businesses yet: text',
@@ -195,6 +242,26 @@ const top_rated = defineSection({
       'Leave the text blank to hide the button.',
     ),
     empty_button_icon: icon('No businesses yet: button icon', 'add_business'),
+  },
+});
+
+const countries = defineSection({
+  label: 'Businesses by country',
+  description:
+    'A card for every country with at least one live listing, most listings first. The countries, their flags and counts come from the directory; the text above them is edited here.',
+  fields: {
+    eyebrow: text('Small heading above', 'Countries', { max: 60 }),
+    heading: text('Heading', 'Find Businesses by Country', { max: 120 }),
+    intro: textarea(
+      'Intro text',
+      '{listings} businesses in {countries} countries. Choose a country to see its listings.',
+      { max: 300, hint: '{listings} and {countries} are replaced by the live numbers.' },
+    ),
+    listing_one: text('Count word, one listing', 'listing', { max: 30 }),
+    listing_many: text('Count word, several listings', 'listings', { max: 30 }),
+    show_all: text('Button when there are more than 24 countries', 'Show all countries', {
+      max: 40,
+    }),
   },
 });
 
@@ -693,6 +760,7 @@ export const HOME_PAGE = definePage({
     hero,
     stats,
     top_rated,
+    countries,
     story,
     why_choose,
     cities,

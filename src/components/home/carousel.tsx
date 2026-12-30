@@ -28,12 +28,23 @@ type Props = {
   step?: 'slide' | 'page';
   dots?: boolean;
   arrows?: boolean;
+  /**
+   * 'sides' puts the arrows over the edges, and beside the dots on phones; 'above'
+   * puts them over the top right corner, for a carousel under a heading or a row
+   * of filters, and leaves phones with the dots and swiping.
+   */
+  arrowsAt?: 'sides' | 'above';
+  /** Draws the current dot in the brand green instead of dark blue. */
+  greenDot?: boolean;
   /** Milliseconds between automatic moves; 0 disables autoplay. */
   autoplayMs?: number;
   /** Sets data-center="true" on the middle visible slide, for centre-mode styling. */
   highlightCenter?: boolean;
   className?: string;
 };
+
+const ARROW =
+  'border-ink-200 text-ink-900 hover:border-brand-700 hover:bg-brand-700 focus-visible:outline-primary-container grid size-11 place-items-center rounded-full border bg-white transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2';
 
 function prefersReducedMotion(): boolean {
   return (
@@ -48,6 +59,8 @@ export function Carousel({
   step = 'page',
   dots = true,
   arrows = false,
+  arrowsAt = 'sides',
+  greenDot = false,
   autoplayMs = 0,
   highlightCenter = false,
   className = '',
@@ -185,7 +198,27 @@ export function Carousel({
         ))}
       </div>
 
-      {arrows && scrollable ? (
+      {arrows && scrollable && arrowsAt === 'above' ? (
+        <div className="absolute right-0 bottom-full mb-6 hidden gap-2 sm:flex">
+          <button
+            type="button"
+            onClick={() => goTo(active - 1)}
+            aria-label="Previous slide"
+            className={ARROW}
+          >
+            <SvgIcon node={chevronLeftIcon} size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={() => goTo(active + 1)}
+            aria-label="Next slide"
+            className={ARROW}
+          >
+            <SvgIcon node={chevronRightIcon} size={20} />
+          </button>
+        </div>
+      ) : null}
+      {arrows && scrollable && arrowsAt === 'sides' ? (
         <>
           <button
             type="button"
@@ -211,7 +244,7 @@ export function Carousel({
         {scrollable && (dots || arrows) ? (
           <>
             {dots ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center">
                 {Array.from({ length: positions }, (_, p) => (
                   <button
                     key={p}
@@ -219,14 +252,21 @@ export function Carousel({
                     onClick={() => goTo(p)}
                     aria-label={`Go to slide ${p + 1} of ${positions}`}
                     aria-current={p === active ? 'true' : undefined}
-                    className={`h-2 rounded-full transition-all ${
-                      p === active ? 'bg-ink-800 w-5' : 'bg-ink-300 hover:bg-ink-400 w-2'
-                    }`}
-                  />
+                    // The dot is small; the button around it is big enough to tap.
+                    className="group/dot focus-visible:outline-primary-container grid h-6 min-w-6 place-items-center rounded-full px-1 focus-visible:outline-2"
+                  >
+                    <span
+                      className={`block h-2 rounded-full transition-all motion-reduce:transition-none ${
+                        p === active
+                          ? `w-5 ${greenDot ? 'bg-primary-container' : 'bg-ink-800'}`
+                          : 'bg-ink-300 group-hover/dot:bg-ink-400 w-2'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             ) : null}
-            {arrows ? (
+            {arrows && arrowsAt === 'sides' ? (
               <div className="flex items-center gap-2 sm:hidden">
                 <button
                   type="button"

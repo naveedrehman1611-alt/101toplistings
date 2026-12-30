@@ -3,21 +3,20 @@ import {
   getCategories,
   getCities,
   getCityListingCounts,
-  getCardLogos,
-  getListingHighlights,
   getSettings,
-  searchListings,
   settingText,
 } from '@/lib/queries';
 import { getCountryNames } from '@/lib/locations';
-import { getDirectoryStats } from '@/lib/directory-stats';
-import { getReviewPlaces, getSiteRating } from '@/lib/site-reviews';
+import { getCountryCounts, getDirectoryStats } from '@/lib/directory-stats';
+import { getHomeListings } from '@/lib/home-listings';
+import { getSiteRating, getTrustpilotUrl } from '@/lib/site-reviews';
 import { getTestimonials } from '@/lib/testimonials';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import { Hero } from '@/components/home/hero';
 import { HeroStats } from '@/components/home/hero-stats';
 import { TopRated } from '@/components/home/top-rated';
+import { Countries } from '@/components/home/countries';
 import { Story } from '@/components/home/story';
 import { WhyChoose } from '@/components/home/why-choose';
 import { Cities, pickHomeCities } from '@/components/home/cities';
@@ -51,46 +50,59 @@ export async function generateMetadata(): Promise<Metadata> {
  * city count comes from Supabase and is hidden when it is missing.
  */
 export default async function HomePage() {
-  const [content, categories, cities, topRated, stats, rating, places, testimonials] =
-    await Promise.all([
-      getPageContent('home'),
-      getCategories(),
-      getCities(),
-      searchListings({ sort: 'rating', limit: 3 }),
-      getDirectoryStats(),
-      getSiteRating(),
-      getReviewPlaces(),
-      getTestimonials(),
-    ]);
+  const [
+    content,
+    categories,
+    cities,
+    countryNames,
+    stats,
+    countries,
+    rating,
+    trustpilot,
+    testimonials,
+  ] = await Promise.all([
+    getPageContent('home'),
+    getCategories(),
+    getCities(),
+    getCountryNames(),
+    getDirectoryStats(),
+    getCountryCounts(),
+    getSiteRating(),
+    getTrustpilotUrl(),
+    getTestimonials(),
+  ]);
 
   const cityMarkets = pickHomeCities(cities);
-  const [highlights, logos, countryNames, cityCounts] = await Promise.all([
-    getListingHighlights(topRated.map((l) => l.id)),
-    getCardLogos(topRated.map((l) => l.id)),
-    getCountryNames(),
+  const [listings, cityCounts] = await Promise.all([
+    content.top_rated.visible
+      ? getHomeListings(
+          {
+            categories: new Map(categories.map((c) => [c.id, c.name])),
+            cities: new Map(cities.map((c) => [c.id, c.name])),
+            countries: countryNames,
+          },
+          {
+            featured: Number(content.top_rated.featured_count),
+            verified: Number(content.top_rated.verified_count),
+          },
+        )
+      : null,
     getCityListingCounts(cityMarkets.flatMap((m) => m.cities.map((c) => c.id))),
   ]);
 
   const categorySlugs = new Set(categories.map((c) => c.slug));
-  const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
-  const cityNames = new Map(cities.map((c) => [c.id, c.name]));
 
   return (
     <>
       <Hero content={content.hero} categories={categories} cities={cities} />
       {content.stats.visible ? (
-        <HeroStats content={content.stats} stats={stats} rating={rating} places={places} />
+        <HeroStats content={content.stats} stats={stats} rating={rating} trustpilot={trustpilot} />
       ) : null}
       {content.top_rated.visible ? (
-        <TopRated
-          content={content.top_rated}
-          listings={topRated}
-          highlights={highlights}
-          categoryNames={categoryNames}
-          cityNames={cityNames}
-          countryNames={countryNames}
-          logos={logos}
-        />
+        <TopRated content={content.top_rated} listings={listings} stats={stats} />
+      ) : null}
+      {content.countries.visible ? (
+        <Countries content={content.countries} countries={countries} />
       ) : null}
       {content.story.visible ? <Story content={content.story} stats={stats} /> : null}
       {content.why_choose.visible ? <WhyChoose content={content.why_choose} /> : null}

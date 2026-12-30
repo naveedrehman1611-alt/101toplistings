@@ -44,11 +44,7 @@ export async function getSiteRating(): Promise<ReviewSummary | null> {
   return count > 0 ? { average: Number(row!.average), count } : null;
 }
 
-/** Where a visitor can review the website: our Trustpilot page, the listing form, or nowhere. */
-export async function getReviewPlaces(): Promise<{ trustpilot: string; inListingForm: boolean }> {
-  const settings = await getSettings();
-  return {
-    trustpilot: settingText(settings, TRUSTPILOT_KEY).trim(),
-    inListingForm: settings[ASK_KEY] === true,
-  };
+/** The address of our Trustpilot page from Admin → Website reviews; blank when it is not set. */
+export async function getTrustpilotUrl(): Promise<string> {
+  return settingText(await getSettings(), TRUSTPILOT_KEY).trim();
 }

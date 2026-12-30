@@ -4,6 +4,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { SiteLogo } from '@/components/site-logo';
 import { BackToTopLink } from '@/components/back-to-top';
+import { TrustpilotWidget } from '@/components/trustpilot-widget';
 import { whatsappHref } from '@/lib/whatsapp';
 import type { SiteContent } from '@/lib/content/pages/global';
 
@@ -179,6 +180,7 @@ export function Footer({
   whatsapp,
   address,
   social,
+  trustpilot,
   content,
 }: {
   brand: string;
@@ -193,6 +195,8 @@ export function Footer({
   whatsapp: string;
   address: string;
   social: FooterSocial[];
+  /** Our Trustpilot page; blank hides the button. */
+  trustpilot: string;
   content: FooterContent;
 }) {
   const c = content.footer;
@@ -274,6 +278,10 @@ export function Footer({
                   </li>
                 ))}
               </ul>
+            ) : null}
+
+            {trustpilot ? (
+              <TrustpilotWidget href={trustpilot} className="mt-6 max-w-64 rounded-lg bg-white" />
             ) : null}
           </div>
 

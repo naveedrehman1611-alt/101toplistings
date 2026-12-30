@@ -3,9 +3,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { findSection, getPageSections } from '@/lib/queries';
 import { getDirectoryStats, type DirectoryStats } from '@/lib/directory-stats';
+import { statFigures, type StatFigure } from '@/lib/stat-boxes';
+import { getTrustpilotUrl } from '@/lib/site-reviews';
 import { Breadcrumbs } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
 import { CountUp } from '@/components/home/count-up';
+import { TrustpilotWidget } from '@/components/trustpilot-widget';
 import { HubCtaBand } from '@/components/services-hub/hub-cta-band';
 import { InlineMarkdown } from '@/components/markdown';
 import { HighlightedHeading } from '@/components/company/highlighted';
@@ -99,11 +102,15 @@ function ButtonRow({
 }
 
 export default async function AboutPage() {
-  const [content, sections, stats] = await Promise.all([
+  const [content, home, sections, stats, trustpilot] = await Promise.all([
     getPageContent('about'),
+    getPageContent('home'),
     getPageSections('about'),
     getDirectoryStats(),
+    getTrustpilotUrl(),
   ]);
+  // The homepage's own boxes, so one change in the admin changes both pages.
+  const boxes = home.stats.visible ? statFigures(home.stats.boxes, { stats, trustpilot }) : [];
   // A header kept in Admin → Pages (the older page sections) is shown until the hero
   // is saved in Admin → Content; from then on the Content copy wins.
   const header = content.hero.edited ? undefined : findSection(sections, 'header');
@@ -111,7 +118,9 @@ export default async function AboutPage() {
   return (
     <>
       <Hero c={content.hero} heading={header?.heading} subheading={header?.subheading} />
-      {content.positioning.visible ? <Positioning c={content.positioning} stats={stats} /> : null}
+      {content.positioning.visible ? (
+        <Positioning c={content.positioning} stats={stats} boxes={boxes} />
+      ) : null}
       {content.story.visible || content.values.visible ? (
         <StoryAndValues story={content.story} values={content.values} />
       ) : null}
@@ -221,14 +230,28 @@ function Hero({
 }
 
 /** Navy band: positioning statement left, headline card and live stats right. */
-function Positioning({ c, stats }: { c: Content['positioning']; stats: DirectoryStats }) {
-  // Live directory figures; a count that failed is left out rather than shown as 0.
-  const statTiles = [
-    { value: stats.businessesListed, label: c.stat_businesses_listed },
-    { value: stats.citiesWithListings, label: c.stat_cities_with_listings },
+function Positioning({
+  c,
+  stats,
+  boxes,
+}: {
+  c: Content['positioning'];
+  stats: DirectoryStats;
+  /** The homepage's stats boxes; its star rating is not repeated here. */
+  boxes: StatFigure[];
+}) {
+  // A count that failed is left out rather than shown as 0.
+  const categories = [
     { value: stats.categoriesWithListings, label: c.stat_categories_with_listings },
     { value: stats.categoriesAvailable, label: c.stat_categories_available },
-  ].filter((s): s is { value: number; label: string } => s.value !== null && s.value > 0);
+  ];
+  const statTiles = [
+    ...boxes.flatMap((b) => (b.kind === 'figure' ? [{ value: b.value, label: b.label }] : [])),
+    ...categories.flatMap(({ value, label }) =>
+      value && label ? [{ value: { to: value, format: 'compact' as const }, label }] : [],
+    ),
+  ];
+  const trustpilot = boxes.find((b) => b.kind === 'trustpilot');
 
   return (
     <section
@@ -284,12 +307,12 @@ function Positioning({ c, stats }: { c: Content['positioning']; stats: Directory
             </div>
           ) : null}
           {statTiles.length > 0 ? (
-            <dl className="mt-4 grid grid-cols-2 gap-4">
+            <dl className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
               {statTiles.map((s, i) => (
                 <div key={i} className="rounded-[10px] border border-white/10 bg-white/5 p-5">
                   <dt className="sr-only">{s.label}</dt>
                   <dd className="font-display text-hero-green-light text-[28px] font-extrabold">
-                    <CountUp to={s.value} format="compact" />
+                    {typeof s.value === 'string' ? s.value : <CountUp {...s.value} />}
                   </dd>
                   <dd aria-hidden="true" className="mt-1 text-xs leading-snug text-white/60">
                     {s.label}
@@ -297,6 +320,13 @@ function Positioning({ c, stats }: { c: Content['positioning']; stats: Directory
                 </div>
               ))}
             </dl>
+          ) : null}
+          {trustpilot ? (
+            <TrustpilotWidget
+              href={trustpilot.href}
+              label={trustpilot.label}
+              className="mt-4 max-w-72 rounded-[10px] bg-white"
+            />
           ) : null}
           {c.badges.length ? (
             <ul className="mt-4 flex flex-wrap gap-2">

@@ -1,48 +1,23 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Icon, type IconName } from '@/components/icon';
+import { Icon } from '@/components/icon';
+import { TrustpilotWidget } from '@/components/trustpilot-widget';
 import type { ReviewSummary } from '@/lib/queries';
 import type { DirectoryStats } from '@/lib/directory-stats';
+import { statFigures, type StatFigure } from '@/lib/stat-boxes';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 import { CountUp } from './count-up';
-import { ReviewBadge, type ReviewPlaces } from './review-badge';
+import { ReviewBadge } from './review-badge';
 import { Stars } from './stars';
 
 export type HeroStatsContent = SectionValues<(typeof HOME_PAGE)['sections']['stats']>;
-type Box = HeroStatsContent['boxes'][number];
 
 // Bobs up and down; each cell sets --float-delay so the icons move out of step.
 const FLOAT = 'inline-flex motion-safe:animate-float';
 
 const TONES = ['text-brand-600', 'text-accent-500'];
 
-function Figure({
-  icon,
-  tone,
-  value,
-  label,
-}: {
-  icon: IconName;
-  tone: string;
-  value: ReactNode;
-  label: string;
-}) {
-  return (
-    <>
-      <span className={`${FLOAT} ${tone}`}>
-        <Icon name={icon} size={40} />
-      </span>
-      <div className="min-w-0">
-        <p className="font-display text-on-surface text-[22px] leading-tight font-extrabold break-words">
-          {value}
-        </p>
-        <p className="text-secondary text-sm">{label}</p>
-      </div>
-    </>
-  );
-}
-
-function Rating({ average, count, label }: { average: number; count?: number; label: string }) {
+function Rating({ average, count, label }: Extract<StatFigure, { kind: 'rating' }>) {
   return (
     // Below sm the cell is half of a 320px screen: stars, score and label stack.
     <div className="grid justify-items-center gap-y-1.5 sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-3">
@@ -66,46 +41,23 @@ function Rating({ average, count, label }: { average: number; count?: number; la
   );
 }
 
-/** One box, or null when it is hidden or has no figure to show. */
-function boxContent(
-  box: Box,
-  tone: string,
-  stats: DirectoryStats,
-  rating: ReviewSummary | null,
-): ReactNode {
-  if (!box.show) return null;
-  const own = box.value.trim();
-  if (box.source === 'rating') {
-    const typed = own ? Number(own.replace(/\s*\/\s*5$/, '')) : NaN;
-    if (own && Number.isFinite(typed)) {
-      return <Rating average={Math.min(Math.max(typed, 0), 5)} label={box.label} />;
-    }
-    if (!own) {
-      return rating ? (
-        <Rating average={Math.min(rating.average, 5)} count={rating.count} label={box.label} />
-      ) : null;
-    }
+function Cell({ box, tone }: { box: StatFigure; tone: string }): ReactNode {
+  if (box.kind === 'rating') return <Rating {...box} />;
+  if (box.kind === 'trustpilot') {
+    return <TrustpilotWidget href={box.href} label={box.label} className="max-w-72" />;
   }
-  const live = {
-    custom: null,
-    listings: stats.businessesListed,
-    countries: stats.countriesWithListings,
-    cities: stats.citiesWithListings,
-    reviewed: stats.businessesListed ? 100 : null,
-    verified: stats.verifiedListings,
-    recent: stats.recentListings,
-    rating: null,
-  }[box.source];
-  if (!own && !live) return null;
   return (
-    <Figure
-      icon={box.icon}
-      tone={tone}
-      value={
-        own || <CountUp to={live!} format={box.source === 'reviewed' ? 'percent' : 'compact'} />
-      }
-      label={box.label}
-    />
+    <>
+      <span className={`${FLOAT} ${tone}`}>
+        <Icon name={box.icon} size={40} />
+      </span>
+      <div className="min-w-0">
+        <p className="font-display text-on-surface text-[22px] leading-tight font-extrabold break-words">
+          {typeof box.value === 'string' ? box.value : <CountUp {...box.value} />}
+        </p>
+        <p className="text-secondary text-sm">{box.label}</p>
+      </div>
+    </>
   );
 }
 
@@ -135,19 +87,21 @@ export function HeroStats({
   content: c,
   stats,
   rating,
-  places,
+  trustpilot,
 }: {
   content: HeroStatsContent;
   stats: DirectoryStats;
   rating: ReviewSummary | null;
-  places: ReviewPlaces;
+  /** Our Trustpilot page; blank when it is not set. */
+  trustpilot: string;
 }) {
-  const cells = c.boxes.flatMap((box, i) => {
-    const node = boxContent(box, TONES[i % TONES.length]!, stats, rating);
-    return node ? [node] : [];
-  });
-  const n = cells.length;
+  const boxes = statFigures(c.boxes, { stats, rating, trustpilot });
+  const n = boxes.length;
   if (n === 0) return null;
+  // In two columns the Trustpilot button takes the last row to itself, and so
+  // does the last of the other boxes when their number is odd.
+  const plain = boxes.filter((b) => b.kind !== 'trustpilot');
+  const lone = plain.length % 2 && n > 1 ? plain.at(-1) : undefined;
 
   return (
     <div className="bg-hero-strip">
@@ -163,7 +117,7 @@ export function HeroStats({
               : ''
         } ${COLUMNS[n]}`}
       >
-        {cells.map((cell, i) => (
+        {boxes.map((box, i) => (
           <li
             key={i}
             // Cells rise in one after another, then their icons float out of step.
@@ -174,14 +128,25 @@ export function HeroStats({
               } as CSSProperties
             }
             className={`${CELL} motion-safe:animate-rise ${
-              n > 1 && n % 2 && i === n - 1 ? 'col-span-2 lg:col-span-1' : ''
+              box.kind === 'trustpilot'
+                ? `order-last lg:order-none ${n > 1 ? 'col-span-2 lg:col-span-1' : ''}`
+                : box === lone
+                  ? 'col-span-2 lg:col-span-1'
+                  : ''
             }`}
           >
-            {cell}
+            <Cell box={box} tone={TONES[i % TONES.length]!} />
           </li>
         ))}
       </ul>
-      {c.badge_show ? <ReviewBadge content={c} rating={rating} places={places} /> : null}
+      {c.badge_show && rating ? (
+        <ReviewBadge
+          content={c}
+          rating={rating}
+          // One link to Trustpilot is enough: the box above has it when it is shown.
+          trustpilot={boxes.some((b) => b.kind === 'trustpilot') ? '' : trustpilot}
+        />
+      ) : null}
     </div>
   );
 }

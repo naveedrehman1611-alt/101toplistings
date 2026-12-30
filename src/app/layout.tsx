@@ -16,6 +16,7 @@ import { ErrorContentProvider } from '@/components/error-content';
 import { SiteChrome } from '@/components/site-chrome';
 import { toolsWithCopy } from '@/components/tools/tool-page';
 import { FOUNDER_ID } from '@/lib/founder';
+import { TRUSTPILOT_KEY } from '@/lib/site-reviews';
 import GoogleAnalytics from './google-analytics';
 
 // Criterion 36: critical fonts preloaded.
@@ -83,7 +84,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const social: FooterSocial[] = (['facebook', 'instagram', 'linkedin', 'x', 'youtube'] as const)
     .map((network) => ({ network, href: settingText(settings, `social.${network}`).trim() }))
     .filter((s) => /^https?:\/\//.test(s.href));
-  const sameAs = social.map((s) => s.href);
+  // Our Trustpilot page is set beside the website reviews, not with the social links.
+  const trustpilot = settingText(settings, TRUSTPILOT_KEY).trim();
+  const sameAs = [...social.map((s) => s.href), ...(trustpilot ? [trustpilot] : [])];
   const phone = settingText(settings, 'contact.phone').trim();
   const whatsapp = whatsappNumber(settings);
   // The phone in Settings, else the WhatsApp number the site already shows.
@@ -182,6 +185,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             whatsapp={whatsapp}
             address={address}
             social={social}
+            trustpilot={trustpilot}
             content={{
               footer: site.footer,
               footer_quick_links: site.footer_quick_links,

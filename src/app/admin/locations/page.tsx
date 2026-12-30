@@ -21,6 +21,7 @@ import {
   rowAct,
   selectCls,
 } from '@/components/admin/kit';
+import { CountryFlag } from '@/components/country-flag';
 import { MarkdownEditor } from '@/components/admin/markdown-editor';
 import { DataTable, type TableRow } from '@/components/admin/data-table';
 import { ConfirmButton, ModalForm } from '@/components/admin/dialog';
@@ -99,14 +100,23 @@ function CountryFields({ c }: { c?: Country }) {
   return (
     <>
       <Common loc={c} k={k} />
-      <FormField label="ISO code" htmlFor={`iso-${k}`}>
-        <input
-          id={`iso-${k}`}
-          name="iso2"
-          defaultValue={c?.iso2 ?? ''}
-          placeholder="GB"
-          className={inputCls}
-        />
+      <FormField
+        label="ISO code"
+        htmlFor={`iso-${k}`}
+        help="Two letters, such as GB. The flag on the homepage comes from it."
+      >
+        <span className="flex items-center gap-3">
+          <input
+            id={`iso-${k}`}
+            name="iso2"
+            defaultValue={c?.iso2 ?? ''}
+            placeholder="GB"
+            maxLength={2}
+            className={inputCls}
+          />
+          {/* The flag the homepage draws from the saved code, so a wrong one shows at once. */}
+          {c ? <CountryFlag iso2={c.iso2} name={c.name} className="h-8 w-12" /> : null}
+        </span>
       </FormField>
       <Coords loc={c} k={k} />
     </>

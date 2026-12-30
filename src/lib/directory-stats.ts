@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
-import { SEARCH_TAG, tableTag } from './supabase';
+import { SEARCH_TAG, supabase, tableTag } from './supabase';
 import { reportError } from './queries';
 
 /**
@@ -31,6 +31,8 @@ export type DirectoryStats = {
   recentListings: number | null;
   /** Distinct categories that have at least one live listing (listings.category_id). */
   categoriesWithListings: number | null;
+  /** Live listings per country id. */
+  listingsByCountry: Record<string, number> | null;
   /** Every row of cities, with or without listings. */
   citiesAvailable: number | null;
   /** Every row of categories, subcategories included. */
@@ -100,9 +102,10 @@ async function countLive(): Promise<{
   categories: number;
   verified: number;
   recent: number;
+  byCountry: Record<string, number>;
 } | null> {
   const cities = new Set<string>();
-  const countries = new Set<string>();
+  const byCountry: Record<string, number> = {};
   const categories = new Set<string>();
   const since = Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000;
   let listings = 0;
@@ -123,7 +126,7 @@ async function countLive(): Promise<{
     for (const row of rows) {
       listings++;
       if (row.city_id) cities.add(row.city_id);
-      if (row.country_id) countries.add(row.country_id);
+      if (row.country_id) byCountry[row.country_id] = (byCountry[row.country_id] ?? 0) + 1;
       if (row.category_id) categories.add(row.category_id);
       if (row.verification === 'verified') verified++;
       if (Date.parse(row.published_at ?? row.created_at) >= since) recent++;
@@ -133,10 +136,11 @@ async function countLive(): Promise<{
   return {
     listings,
     cities: cities.size,
-    countries: countries.size,
+    countries: Object.keys(byCountry).length,
     categories: categories.size,
     verified,
     recent,
+    byCountry,
   };
 }
 
@@ -153,6 +157,7 @@ async function loadDirectoryStats(): Promise<DirectoryStats> {
     verifiedListings: live?.verified ?? null,
     recentListings: live?.recent ?? null,
     categoriesWithListings: live?.categories ?? null,
+    listingsByCountry: live?.byCountry ?? null,
     citiesAvailable,
     categoriesAvailable,
   };
@@ -168,7 +173,7 @@ class PartialStats extends Error {
   }
 }
 
-const cachedDirectoryStats = unstable_cache(loadDirectoryStats, ['directory-stats-2'], {
+const cachedDirectoryStats = unstable_cache(loadDirectoryStats, ['directory-stats-3'], {
   revalidate: DIRECTORY_STATS_REVALIDATE_SECONDS,
   tags: STATS_TAGS,
 });
@@ -187,8 +192,39 @@ export const getDirectoryStats = cache(async function getDirectoryStats(): Promi
       verifiedListings: null,
       recentListings: null,
       categoriesWithListings: null,
+      listingsByCountry: null,
       citiesAvailable: null,
       categoriesAvailable: null,
     };
   }
+});
+
+export type CountryCount = {
+  slug: string;
+  name: string;
+  /** Two-letter ISO code, for the flag; null until an admin fills it in. */
+  iso2: string | null;
+  listings: number;
+};
+
+/**
+ * Every country with a live listing, most listings first. The counts are the
+ * ones behind getDirectoryStats(), so they always add up to the figures the
+ * rest of the site prints. Null when either read failed.
+ */
+export const getCountryCounts = cache(async function getCountryCounts(): Promise<
+  CountryCount[] | null
+> {
+  const [{ listingsByCountry: counts }, { data, error }] = await Promise.all([
+    getDirectoryStats(),
+    supabase.from('countries').select('id, slug, name, iso2'),
+  ]);
+  reportError('countries.counts', error);
+  if (error || !counts) return null;
+  return data
+    .flatMap(({ id, slug, name, iso2 }) => {
+      const listings = counts[id as string] ?? 0;
+      return listings > 0 ? [{ slug, name, iso2: iso2?.trim() || null, listings }] : [];
+    })
+    .sort((a, b) => b.listings - a.listings || a.name.localeCompare(b.name));
 });

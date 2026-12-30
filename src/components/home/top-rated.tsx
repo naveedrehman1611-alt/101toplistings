@@ -1,90 +1,113 @@
 import Link from 'next/link';
-import { Icon } from '@/components/icon';
-import { ListingCard } from '@/components/listing-card';
+import { Icon, type IconName } from '@/components/icon';
 import { EmptyState } from '@/components/ui';
-import type { ListingCard as Card, ListingHighlight } from '@/lib/queries';
-import type { SectionValues } from '@/lib/content/schema';
+import type { DirectoryStats } from '@/lib/directory-stats';
+import type { HomeListings } from '@/lib/home-listings';
+import type { LinkValue, SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
+import { ListingTabs, type ListingTab } from './listing-tabs';
 
 export type TopRatedContent = SectionValues<(typeof HOME_PAGE)['sections']['top_rated']>;
 
+/** Puts a live number into "View all {count} businesses"; without one the words stand alone. */
+function counted(label: string, count: number | null): string | null {
+  const text = label
+    .replace('{count}', count ? count.toLocaleString('en-US') : '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return text || null;
+}
+
+function MoreButton({ link, icon }: { link: LinkValue; icon?: IconName }) {
+  if (!link.label || !link.href) return undefined;
+  return (
+    <Link
+      href={link.href}
+      className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex items-center gap-2 rounded-lg px-5 py-2.5 shadow-xs transition-all hover:shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+    >
+      {icon ? <Icon name={icon} size={18} /> : null}
+      <span>{link.label}</span>
+    </Link>
+  );
+}
+
+/** New, featured and verified listings, with filters; the cards come from getHomeListings(). */
 export function TopRated({
   content: c,
   listings,
-  highlights,
-  categoryNames,
-  cityNames,
-  countryNames,
-  logos,
+  stats,
 }: {
   content: TopRatedContent;
-  listings: Card[];
-  highlights: Map<string, ListingHighlight>;
-  categoryNames: Map<string, string>;
-  cityNames: Map<string, string>;
-  countryNames: Map<string, string>;
-  logos: Map<string, string>;
+  /** Null when the directory could not be read: the section is then left out. */
+  listings: HomeListings | null;
+  stats: DirectoryStats;
 }) {
-  // The "Live Verified Registry" chip is a verification claim, so it only shows
-  // when a card below is actually verified.
-  const anyVerified = listings.some((l) => highlights.get(l.id)?.verified);
+  if (!listings) return null;
+
+  const tabs: ListingTab[] = [
+    {
+      list: 'all',
+      label: c.tab_all,
+      href: '/business-directory',
+      viewAll: counted(c.view_all, stats.businessesListed),
+    },
+    {
+      list: 'featured',
+      label: c.tab_featured,
+      href: '/featured-businesses',
+      viewAll: counted(c.view_featured, null),
+    },
+    {
+      list: 'verified',
+      label: c.tab_verified,
+      href: '/business-directory?verified=1',
+      viewAll: counted(c.view_verified, stats.verifiedListings),
+    },
+    {
+      list: 'recent',
+      label: c.tab_new,
+      href: '/business-directory?sort=newest',
+      viewAll: counted(c.view_new, null),
+    },
+  ];
 
   return (
-    <section className="container-page py-20">
-      <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-        <div className="max-w-2xl">
+    <section className="container-page py-20" aria-labelledby="home-listings">
+      <div className="mb-6 max-w-2xl">
+        {c.eyebrow ? (
           <span className="font-label-sm text-label-sm text-primary-container font-semibold tracking-wider uppercase">
             {c.eyebrow}
           </span>
-          <h2 className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-1">
-            {c.heading}
-          </h2>
+        ) : null}
+        <h2
+          id="home-listings"
+          className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-1"
+        >
+          {c.heading}
+        </h2>
+        {c.intro ? (
           <p className="font-body-md text-body-md text-on-surface-variant mt-2">{c.intro}</p>
-        </div>
-        {anyVerified && c.verified_badge ? (
-          <div className="flex shrink-0 items-center gap-3">
-            <span className="bg-surface-container font-label-sm text-label-sm text-on-surface inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5">
-              <span
-                aria-hidden
-                className="bg-primary-container h-2 w-2 animate-pulse rounded-full"
-              />
-              <span>{c.verified_badge}</span>
-            </span>
-          </div>
         ) : null}
       </div>
 
-      {listings.length > 0 ? (
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {listings.slice(0, 3).map((l) => (
-            <ListingCard
-              key={l.id}
-              variant="featured"
-              listing={l}
-              highlight={highlights.get(l.id)}
-              categoryName={l.category_id ? categoryNames.get(l.category_id) : undefined}
-              cityName={l.city_id ? cityNames.get(l.city_id) : undefined}
-              countryName={l.city_id ? countryNames.get(l.city_id) : undefined}
-              logoUrl={logos.get(l.id)}
-              website={highlights.get(l.id)?.website}
+      {listings.lists.all.length > 0 ? (
+        <ListingTabs
+          tabs={tabs}
+          cards={listings.cards}
+          lists={listings.lists}
+          featuredEmpty={
+            <EmptyState
+              title={c.featured_empty_title}
+              body={c.featured_empty_body}
+              action={<MoreButton link={c.featured_empty_button} />}
             />
-          ))}
-        </div>
+          }
+        />
       ) : (
         <EmptyState
           title={c.empty_title}
           body={c.empty_body}
-          action={
-            c.empty_button.label && c.empty_button.href ? (
-              <Link
-                href={c.empty_button.href}
-                className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex items-center gap-2 rounded-lg px-5 py-2.5 shadow-xs transition-all hover:shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-              >
-                <Icon name={c.empty_button_icon} size={18} />
-                <span>{c.empty_button.label}</span>
-              </Link>
-            ) : undefined
-          }
+          action={<MoreButton link={c.empty_button} icon={c.empty_button_icon} />}
         />
       )}
     </section>
