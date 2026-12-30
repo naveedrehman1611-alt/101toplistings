@@ -429,7 +429,7 @@ const CATEGORY_PAGE = definePage({
     hero: defineSection({
       label: 'Hero',
       description:
-        'Copy shared by every category page. The heading and description are the category’s own (Admin → Categories).',
+        'Copy shared by every category page. The description is the category’s own (Admin → Categories): its first two sentences are shown here and the rest under the listings.',
       hideable: false,
       fields: {
         crumb: text('Breadcrumb: categories', 'Categories', {
@@ -437,8 +437,33 @@ const CATEGORY_PAGE = definePage({
           hint: 'Links to the business categories page.',
         }),
         eyebrow: text('Eyebrow', 'Business category', { max: 60 }),
+        heading: text('Heading', '{category} Directory', {
+          max: 120,
+          hint: 'The page H1. {category} is replaced by the category name.',
+        }),
+        data_line: text(
+          'Line with the live figures',
+          '{count} businesses are listed under {category}, with the most in {cities}.',
+          {
+            max: 200,
+            hint: 'Added when the description names no cities. {cities} becomes the three cities with the most listings. Leave it blank to hide the line.',
+          },
+        ),
         stat_listings: text('Figure label: listings', 'Listings', { max: 30 }),
         stat_subcategories: text('Figure label: subcategories', 'Subcategories', { max: 30 }),
+      },
+    }),
+    more: defineSection({
+      label: 'Under the listings',
+      description:
+        'The rest of the category’s description (page 1 only) and links to categories close to it.',
+      hideable: false,
+      fields: {
+        about_heading: text('Heading over the description', 'About {category}', { max: 100 }),
+        related_heading: text('Heading over the links', 'Related categories', {
+          max: 80,
+          hint: 'Leave it blank to hide the links.',
+        }),
       },
     }),
     empty: defineSection({
@@ -476,15 +501,23 @@ const CITY_PAGE = definePage({
     hero: defineSection({
       label: 'Hero',
       description:
-        'Copy shared by every city page. The intro under the heading is the city’s own (Admin → Cities).',
+        'Copy shared by every city page. The intro is the city’s own (Admin → Cities): its first two sentences are shown here and the rest under the listings.',
       hideable: false,
       fields: {
         eyebrow: text('Eyebrow', 'Local business directory', { max: 60 }),
-        heading: text('Heading', 'Businesses in {city}', {
+        heading: text('Heading', '{city} Business Directory', {
           max: 120,
           hint: 'The page H1. {city} is replaced by the city name, drawn in green.',
         }),
         stat_listings: text('Figure label: listings', 'Listings', { max: 30 }),
+      },
+    }),
+    more: defineSection({
+      label: 'Under the listings',
+      description: 'The rest of the city’s intro, on page 1 only.',
+      hideable: false,
+      fields: {
+        about_heading: text('Heading over the text', 'Businesses in {city}', { max: 100 }),
       },
     }),
     empty: defineSection({
@@ -1051,7 +1084,7 @@ const BLOG_CLUSTERS = definePage({
       name: 'SEO guides',
       heading: 'SEO guides',
       intro:
-        'SEO (search engine optimisation) is the work of making a website easier for search engines to understand and more worth recommending, so it earns more organic traffic. These guides cover how to rank a website, from technical and on-page fixes to local citations, backlinks and guest posting.',
+        'SEO (search engine optimisation) is the work of making a website easier for search engines to understand and more worth recommending, so it earns more organic traffic. These guides cover how to rank a website, from technical and on-page fixes to local citations and earned backlinks.',
       cta: { label: 'Get SEO Help', href: '/seo-services' },
       links: [
         { label: 'SEO services', href: '/seo-services' },

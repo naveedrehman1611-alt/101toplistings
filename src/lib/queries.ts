@@ -913,6 +913,33 @@ const countCategoryListings = cache(async function countCategoryListings(
   );
 });
 
+/**
+ * The cities with the most live listings in a category, most first, from the
+ * same rows as countCategoryListings. Empty when the read failed.
+ */
+export const getCategoryTopCities = cache(async function getCategoryTopCities(
+  categoryId: string,
+  max: number,
+): Promise<string[]> {
+  const all = await getCategories();
+  const ids = [categoryId, ...all.filter((c) => c.parent_id === categoryId).map((c) => c.id)];
+  const rows = (await readList(
+    'public_listings.citiesByCategory',
+    supabase
+      .from('public_listings')
+      .select('city_id')
+      .or(`category_id.in.(${ids.join(',')}),subcategory_id.eq.${categoryId}`)
+      .not('city_id', 'is', null)
+      .limit(1000),
+  )) as { city_id: string }[];
+  const counts = new Map<string, number>();
+  for (const { city_id } of rows) counts.set(city_id, (counts.get(city_id) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([id]) => id);
+});
+
 /** Published listings per category. A category whose count failed is left out of the map. */
 export async function getCategoryListingCounts(
   categoryIds: string[],

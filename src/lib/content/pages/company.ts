@@ -277,10 +277,14 @@ export const ABOUT_PAGE = definePage({
           'Naveed ur Rehman founded {brand} after more than ten years working in search engine optimisation. He leads every client campaign personally, from the first audit to the monthly report, so the person who plans your strategy is the person who does the work.\n\nHis focus today is helping small and growing businesses be found in both classic search results and AI answers from Google, ChatGPT and Perplexity, using [technical SEO](/seo-services/technical-seo), useful content and white-hat [link building](/seo-services/link-building).',
           { max: 2000, hint: `${PARAGRAPHS_HINT} ${MARKDOWN_HINT}`, markdown: 'inline' },
         ),
-        profile_url: text('LinkedIn or profile URL', '', {
-          max: 300,
-          hint: 'Full https:// address of a public profile, such as LinkedIn. Leave blank until you have one.',
-        }),
+        profile_url: text(
+          'LinkedIn or profile URL',
+          'https://www.linkedin.com/in/naveed-ur-rehman-seo/',
+          {
+            max: 300,
+            hint: 'Full https:// address of a public profile, such as LinkedIn. Leave blank until you have one.',
+          },
+        ),
       },
     }),
     why: defineSection({
@@ -525,7 +529,6 @@ export const CONTACT_PAGE = definePage({
             { subject: 'SEO services' },
             { subject: 'Digital marketing' },
             { subject: 'Web development' },
-            { subject: 'Guest posting' },
             { subject: 'Link building' },
             { subject: 'Other' },
           ],

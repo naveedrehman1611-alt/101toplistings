@@ -28,6 +28,7 @@ import { paragraphs } from '@/lib/content/schema';
 import { JsonLd } from '@/components/json-ld';
 import { InlineMarkdown } from '@/components/markdown';
 import { Icon } from '@/components/icon';
+import { stripMarkdown } from '@/lib/markdown-links';
 
 export const revalidate = 3600;
 
@@ -157,7 +158,7 @@ export default async function ListingsPage({
             mainEntity: faqs.map((f) => ({
               '@type': 'Question',
               name: f.question,
-              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+              acceptedAnswer: { '@type': 'Answer', text: stripMarkdown(f.answer) },
             })),
           }}
         />
@@ -305,7 +306,7 @@ export default async function ListingsPage({
                     />
                   </summary>
                   <p className="font-body-md text-body-md text-on-surface-variant mt-3">
-                    {f.answer}
+                    <InlineMarkdown text={f.answer} />
                   </p>
                 </details>
               ))}

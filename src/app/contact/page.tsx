@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { findSection, getPageSections, getSettings, settingText } from '@/lib/queries';
+import { InlineMarkdown } from '@/components/markdown';
 import { PageHero } from '@/components/page-hero';
 import { submitContact } from '@/lib/public-actions';
 import { seoMetadata } from '@/lib/seo';
@@ -389,7 +390,9 @@ function HelpCard({ c }: { c: Content['help'] }) {
               {item.question}
               <ChevronIcon className="size-4 shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
             </summary>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{item.answer}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+              <InlineMarkdown text={item.answer} />
+            </p>
             {item.link.label && item.link.href ? (
               <ArrowLink href={item.link.href}>{item.link.label}</ArrowLink>
             ) : null}

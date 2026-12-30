@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { getSettings } from '@/lib/queries';
 import { Icon } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
+import { InlineMarkdown } from '@/components/markdown';
 import { PageHero } from '@/components/page-hero';
 import { HubSectionHeader } from '@/components/services-hub/hub-section-header';
 import { HubCtaBand, HUB_BUTTON } from '@/components/services-hub/hub-cta-band';
@@ -182,7 +183,7 @@ export async function ServicePageView({
                         {item.title}
                       </h3>
                       <p className="text-[13px] leading-[1.65] text-[var(--text-muted)]">
-                        {item.body}
+                        <InlineMarkdown text={item.body} />
                       </p>
                     </li>
                   ))}
@@ -225,7 +226,9 @@ export async function ServicePageView({
                     <span className="sr-only">Step {i + 1}: </span>
                     {s.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{s.body}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+                    <InlineMarkdown text={s.body} />
+                  </p>
                 </li>
               ))}
             </ol>
@@ -261,7 +264,7 @@ export async function ServicePageView({
                     />
                   </summary>
                   <p className="px-5 pb-5 text-sm leading-relaxed text-[var(--text-muted)]">
-                    {item.a}
+                    <InlineMarkdown text={item.a} />
                   </p>
                 </details>
               ))}

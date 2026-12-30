@@ -1,3 +1,4 @@
+import { MIN_CITY_LISTINGS_TO_INDEX } from '@/lib/seo';
 import { FormField, inputCls, selectCls, textareaCls } from './kit';
 
 export type SettingRow = { key: string; value: unknown };
@@ -103,7 +104,7 @@ const HELP: Record<string, string> = {
   'seo.default_title': 'Fallback title, and the homepage title.',
   'seo.default_description': 'Fallback meta description.',
   'seo.location_page_min_listings':
-    'A city page below this many listings is served noindex, so thin pages stay out of search.',
+    'A city page below this many live listings is served noindex, so thin pages stay out of search, and the homepage does not link to it. Fixed in the code.',
 };
 
 const asText = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
@@ -122,6 +123,19 @@ export function SettingField({
   const name = `s:${row.key}`;
   const label = LABEL[row.key] ?? row.key;
   const help = HELP[row.key];
+  // The site uses the number in the code, so that is the one to show.
+  if (row.key === 'seo.location_page_min_listings') {
+    return (
+      <FormField label={label} htmlFor={id} help={help}>
+        <input
+          id={id}
+          readOnly
+          value={MIN_CITY_LISTINGS_TO_INDEX}
+          className={`${inputCls} bg-[#F8FAFC] text-[#64748B]`}
+        />
+      </FormField>
+    );
+  }
   if (isBlob(row.value)) {
     return (
       <FormField

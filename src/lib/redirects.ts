@@ -1,5 +1,6 @@
 import 'server-only';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
+import { reportError } from './queries';
 import { supabase } from './supabase';
 
 /**
@@ -51,6 +52,25 @@ export async function redirectToLowercase(
   permanentRedirect(`${base}/${encodeURIComponent(lower)}${query ? `?${query}` : ''}`);
 }
 
+// Addresses only scanners and browsers' own requests ask for. They would bury the
+// broken links a person can do something about.
+const NOISE = [
+  /\.(?:php\d?|phtml|aspx?|jsp|cgi|env|git|sql|bak|old|zip|t?gz|tar|rar|7z|ini|ya?ml|conf(?:ig)?|log|pem|key)(?:[./~]|$)/i,
+  /\/(?:\.|wp-|wordpress(?:\/|$)|cgi-bin|phpmyadmin|xmlrpc|vendor\/|node_modules|_next\/|_profiler)/i,
+  /\/(?:apple-touch-icon|browserconfig|favicon)/i,
+];
+
+/** Counts a broken URL for Admin → 404 log. A failure is only reported: the visitor gets the 404 page either way. */
+async function logNotFound(path: string): Promise<void> {
+  if (path.length > MAX_SOURCE_LENGTH || NOISE.some((re) => re.test(path))) return;
+  try {
+    const { error } = await supabase.rpc('log_not_found', { p_path: path });
+    reportError('log_not_found', error);
+  } catch (e) {
+    reportError('log_not_found', { message: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /**
  * Follows a stored redirect for `path`, or renders the 404 page.
  *
@@ -62,7 +82,10 @@ export async function redirectOrNotFound(path: string): Promise<never> {
   // Bots probe very long junk URLs; no stored source is that long (the admin
   // form caps it), so skip the round trip.
   const hit = path.length <= MAX_SOURCE_LENGTH ? await findRedirect(path) : null;
-  if (!hit) notFound();
+  if (!hit) {
+    await logNotFound(path);
+    notFound();
+  }
   if (hit.status_code === 301 || hit.status_code === 308) permanentRedirect(hit.destination);
   redirect(hit.destination);
 }

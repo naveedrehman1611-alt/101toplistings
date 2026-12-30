@@ -93,6 +93,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const telephone = phone || `+${whatsapp}`;
   // Only a real stored address; without one the footer shows its no-address line.
   const address = settingText(settings, 'contact.address').trim();
+  // Where the business is based. contact.address is a sentence for visitors, not a
+  // street, so it stays out of the structured data.
+  const postalAddress = {
+    '@type': 'PostalAddress',
+    addressLocality: settingText(settings, 'contact.city', 'Lahore').trim() || 'Lahore',
+    addressCountry: settingText(settings, 'contact.country', 'PK').trim() || 'PK',
+  };
   // The site's default meta description also describes the brand entity.
   const description = settingText(settings, 'seo.default_description').trim();
 
@@ -122,7 +129,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           telephone,
           ...(email ? { email } : {}),
         },
-        ...(address ? { address } : {}),
+        address: postalAddress,
         ...(sameAs.length ? { sameAs } : {}),
         founder: { '@id': FOUNDER_ID },
       },

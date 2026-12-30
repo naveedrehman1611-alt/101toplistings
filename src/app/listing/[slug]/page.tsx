@@ -17,7 +17,7 @@ import {
   type ListingDetail,
 } from '@/lib/queries';
 import { SITE_URL } from '@/lib/supabase';
-import { SHARE_IMAGE, pageMetadata } from '@/lib/seo';
+import { SHARE_IMAGE, pageMetadata, titleWithBrand, withoutBrandSuffix } from '@/lib/seo';
 import { redirectOrNotFound, redirectToLowercase } from '@/lib/redirects';
 import { DAYS } from '@/lib/hours';
 import { ListingHero } from '@/components/listing/listing-hero';
@@ -80,7 +80,7 @@ function clip(text: string, max: number): string {
  * reviews." A template rather than a raw cut of the description, which can
  * start anywhere and read as nothing in a search result.
  */
-function metaDescription(listing: ListingDetail, category?: string, city?: string): string {
+function listingDescription(listing: ListingDetail, category?: string, city?: string): string {
   if (listing.seo_description) return listing.seo_description;
   const what = [category, city ? `in ${city}` : null].filter(Boolean).join(' ');
   const tagline = listing.tagline?.trim();
@@ -106,8 +106,10 @@ export async function generateMetadata({
     getSettings(),
   ]);
 
-  const title = listing.seo_title ?? listing.name;
-  const description = metaDescription(listing, category?.name, city?.name);
+  const brand = settingText(settings, 'brand.name', 'RankYouSite');
+  // An SEO title typed with the brand must not get it a second time from the layout.
+  const title = withoutBrandSuffix(listing.seo_title?.trim() || listing.name, brand);
+  const description = listingDescription(listing, category?.name, city?.name);
   const url = `${SITE_URL}/listing/${listing.slug}`;
   const image = images.cover ?? images.logo ?? images.gallery[0] ?? null;
   const ogImage = image
@@ -121,7 +123,7 @@ export async function generateMetadata({
   // pageMetadata fills in the rest of the share tags (the Twitter card copies
   // these Open Graph values, image alt and size included, and adds the X account).
   return pageMetadata(url, {
-    title,
+    title: titleWithBrand(title, brand),
     description,
     alternates: { canonical: url },
     robots: {
@@ -136,7 +138,7 @@ export async function generateMetadata({
       title,
       description,
       url,
-      siteName: settingText(settings, 'brand.name', 'RankYouSite'),
+      siteName: brand,
       locale: 'en_US',
       // No listing photo: fall back to the site-wide share image.
       images: [ogImage ?? SHARE_IMAGE],

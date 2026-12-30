@@ -1,15 +1,7 @@
 import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
 import { saveRedirect } from '@/lib/seo-actions';
-import {
-  CellText,
-  ErrorNotice,
-  PageHeader,
-  Pill,
-  PreviewNotice,
-  ago,
-  rowAct,
-} from '@/components/admin/kit';
+import { CellText, ErrorNotice, PageHeader, Pill, ago, rowAct } from '@/components/admin/kit';
 import { DataTable, type TableRow } from '@/components/admin/data-table';
 import { ModalForm } from '@/components/admin/dialog';
 import { RedirectFields } from '@/components/admin/redirect-fields';
@@ -83,16 +75,8 @@ export default async function Admin404Log() {
     <>
       <PageHeader
         title="404 log"
-        isNew
-        description="Broken URLs visitors hit, most-hit first. Turn them into redirects; the saved redirect then appears under Redirects."
+        description="Broken URLs visitors hit, most-hit first. Turn them into redirects; the saved redirect then appears under Redirects. Addresses that only bots try, such as /wp-login.php, are left out."
       />
-      {rows.length === 0 && !error ? (
-        <PreviewNotice>
-          Nothing records broken URLs into this log yet (migration 0016 leaves it out on purpose),
-          so it stays empty until 404 logging is switched on. Create redirect works as soon as rows
-          appear.
-        </PreviewNotice>
-      ) : null}
       {error ? <ErrorNotice>Could not load the 404 log: {error.message}</ErrorNotice> : null}
       <DataTable
         columns={[

@@ -4,7 +4,7 @@ import { Icon } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { PageHero } from '@/components/page-hero';
 import { SITE_URL } from '@/lib/supabase';
-import { pageMetadata } from '@/lib/seo';
+import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import { categoryField } from '@/lib/content/pages/tools';
 import { toolsWithCopy, type HubContent } from '@/components/tools/tool-page';
@@ -14,10 +14,8 @@ const TITLE = 'Free SEO Tools — No Signup';
 const DESCRIPTION =
   'Free SEO tools that run in your browser: speed and mobile tests, keyword density, meta tag and SERP preview, schema, robots.txt and slug generators. No signup.';
 
-// Not seoMetadata(), which would add a seo_meta read to this page's metadata;
-// pageMetadata() only adds the cached Settings read the root layout already makes.
 export function generateMetadata(): Promise<Metadata> {
-  return pageMetadata(TOOLS_BASE, {
+  return seoMetadata(TOOLS_BASE, {
     title: TITLE,
     description: DESCRIPTION,
     openGraph: { title: TITLE, description: DESCRIPTION },

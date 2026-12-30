@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { SITE_URL, supabase } from './supabase';
 import { getSettings, settingText } from './queries';
+import { stripMarkdown } from './markdown-links';
+import { sentenceEnds } from './sentences';
 
 /**
  * Per-route SEO overrides for the static public routes (§9.5.4), stored in
@@ -23,6 +25,24 @@ export const SEO_ROUTES = [
   { route: '/seo-services/on-page-seo', label: 'On-page SEO' },
   { route: '/seo-services/link-building', label: 'Link building' },
   { route: '/seo-services/content-marketing', label: 'Content marketing' },
+  { route: '/seo-services/international-seo', label: 'International SEO' },
+  { route: '/seo-services/seo-consulting', label: 'SEO Consulting' },
+  { route: '/seo-services/multi-location-seo', label: 'Multi-Location SEO' },
+  { route: '/seo-services/seo-audit-services', label: 'SEO Audit Services' },
+  { route: '/seo-services/seo-migration', label: 'SEO Migration' },
+  { route: '/seo-services/seo-penalty-removal', label: 'SEO Penalty Removal' },
+  { route: '/seo-services/white-label-seo', label: 'White Label SEO' },
+  { route: '/seo-services/aeo-services', label: 'AEO Services' },
+  { route: '/seo-services/geo-services', label: 'GEO Services' },
+  { route: '/seo-services/wordpress-seo', label: 'WordPress SEO' },
+  { route: '/seo-services/shopify-seo', label: 'Shopify SEO' },
+  { route: '/seo-services/google-business-profile', label: 'Google Business Profile Optimization' },
+  { route: '/seo-services/ecommerce-seo', label: 'Ecommerce SEO' },
+  { route: '/seo-services/saas-seo', label: 'SaaS SEO' },
+  { route: '/seo-services/seo-for-dentists', label: 'SEO for Dentists' },
+  { route: '/seo-services/home-services-seo', label: 'Home Services SEO' },
+  { route: '/seo-services/professional-firms-seo', label: 'Professional Firms SEO' },
+  { route: '/seo-services/small-business-seo', label: 'Small Business SEO' },
   { route: '/digital-marketing', label: 'Digital marketing' },
   { route: '/web-development-services', label: 'Web development' },
   {
@@ -39,6 +59,14 @@ export const SEO_ROUTES = [
   },
   { route: '/seo-audit', label: 'SEO audit' },
   { route: '/pricing', label: 'Pricing' },
+  { route: '/free-tools', label: 'Free SEO tools' },
+  { route: '/free-tools/website-speed-test', label: 'Free tool: Website Speed Test' },
+  { route: '/free-tools/mobile-friendly-test', label: 'Free tool: Mobile-Friendly Test' },
+  { route: '/free-tools/keyword-density-checker', label: 'Free tool: Keyword Density Checker' },
+  { route: '/free-tools/meta-tag-generator', label: 'Free tool: Meta Tags & SERP Preview' },
+  { route: '/free-tools/schema-markup-generator', label: 'Free tool: Schema Markup Generator' },
+  { route: '/free-tools/robots-txt-generator', label: 'Free tool: Robots.txt Generator' },
+  { route: '/free-tools/url-slug-generator', label: 'Free tool: URL Slug Generator' },
   { route: '/blog', label: 'Blog' },
   { route: '/blog/business-directory', label: 'Blog: directory guides' },
   { route: '/blog/seo', label: 'Blog: SEO guides' },
@@ -264,6 +292,37 @@ export function withoutBrandSuffix(title: string, brand: string): string {
   return stripped || title;
 }
 
+/** About what a search result shows of a description before cutting it. */
+export const MAX_DESCRIPTION = 160;
+
+/**
+ * A meta description from page copy: as many whole sentences as fit in
+ * MAX_DESCRIPTION. When even the first is longer, it is cut after a whole word.
+ * `fallback` is used as it is when there is no copy.
+ */
+export function metaDescription(copy: string | null | undefined, fallback: string): string {
+  const text = stripMarkdown(copy ?? '');
+  if (!text) return fallback;
+  if (text.length <= MAX_DESCRIPTION) return text;
+  const end = sentenceEnds(text).findLast((e) => e <= MAX_DESCRIPTION);
+  if (end) return text.slice(0, end);
+  const cut = text.slice(0, MAX_DESCRIPTION - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:–—-]+$/, '')}…`;
+}
+
+/** The longest title search results show in full, brand included. */
+const MAX_TITLE = 60;
+
+/**
+ * A title for the layout's "%s | {brand}" template, or the title alone when
+ * the brand would push it past what search results show.
+ */
+export function titleWithBrand(title: string, brand: string): Metadata['title'] {
+  const plain = withoutBrandSuffix(title, brand);
+  return `${plain} | ${brand}`.length > MAX_TITLE ? { absolute: plain } : plain;
+}
+
 /** The stored robots value for the "hide from search engines" toggle. */
 export const NOINDEX_ROBOTS = 'noindex, follow';
 
@@ -297,20 +356,21 @@ export async function seoMetadata(route: SeoRoute, base: Metadata): Promise<Meta
   const o = await getSeoOverride(route);
   const merged: Metadata = { ...base };
   if (o) {
+    const brand = settingText(await getSettings(), 'brand.name', 'RankYouSite') || 'RankYouSite';
     const text: { title?: string; description?: string } = {};
     if (o.title) {
-      text.title =
-        route === '/'
-          ? o.title
-          : withoutBrandSuffix(
-              o.title,
-              settingText(await getSettings(), 'brand.name', 'RankYouSite'),
-            );
+      text.title = route === '/' ? o.title : withoutBrandSuffix(o.title, brand);
     }
     if (o.description) text.description = o.description;
     // The home page's default title is the full site title, not "x · Brand",
     // so its override escapes the layout's template the same way.
-    if (text.title) merged.title = route === '/' ? { absolute: text.title } : text.title;
+    // So does a title that names the brand itself ("About RankYouSite | …").
+    if (text.title) {
+      merged.title =
+        route === '/' || text.title.toLowerCase().includes(brand.toLowerCase())
+          ? { absolute: text.title }
+          : text.title;
+    }
     if (text.description) merged.description = text.description;
     if (text.title || text.description) {
       merged.openGraph = { ...base.openGraph, ...text };

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 import type { SectionValues } from '@/lib/content/schema';
 import { paragraphs } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
@@ -20,7 +21,9 @@ export function GrowVisibility({ content: c }: { content: GrowVisibilityContent 
           <h2 className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-2">
             {c.heading}
           </h2>
-          <p className="font-body-md text-body-md text-on-surface-variant mt-2">{c.intro}</p>
+          <p className="font-body-md text-body-md text-on-surface-variant mt-2">
+            <InlineMarkdown text={c.intro} />
+          </p>
         </div>
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           <div className="bg-surface-bg flex flex-col justify-between rounded-2xl p-5 sm:p-8">

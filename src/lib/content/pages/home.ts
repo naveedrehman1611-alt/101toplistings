@@ -374,13 +374,13 @@ const why_choose = defineSection({
 const cities = defineSection({
   label: 'Browse by city',
   description:
-    'City tiles grouped in country tabs. The cities, their counts and photos come from the directory; the text around them is edited here.',
+    'City tiles grouped in country tabs. The cities, their counts and photos come from the directory: a city is shown while it has 5 or more live listings, and a country with no such city has no tab. The text around them is edited here.',
   fields: {
     eyebrow: text('Small heading above', 'Metro Hubs', { max: 60 }),
     heading: text('Heading', 'Browse Businesses by City', { max: 120 }),
     intro: textarea(
       'Intro text',
-      'Find local businesses and service providers in top cities across Pakistan, the UK, the USA, the UAE and Europe. Select a city to explore available categories and business listings.',
+      'Find local businesses and service providers in top cities across Pakistan, the UK, the USA, the UAE and India. Select a city to explore available categories and business listings.',
       { max: 500 },
     ),
     all_tab: text('"All" tab', 'All', { max: 30 }),
@@ -392,7 +392,6 @@ const cities = defineSection({
       max: 30,
       hint: 'As in "12 Listings".',
     }),
-    no_count: text('Tile text when a city has no listings yet', 'Explore businesses', { max: 40 }),
     credit_text: text('Photo credit text', 'City photos:', { max: 60 }),
     credit_link: link(
       'Photo credit link',
@@ -487,6 +486,31 @@ const services = defineSection({
         },
       ],
     }),
+    more_heading: text('Heading of the links under the cards', 'More popular categories', {
+      max: 80,
+    }),
+    more: list('Category links under the cards', {
+      noun: 'link',
+      max: 24,
+      hint: 'Plain links to category pages, with the category’s own name. A category that does not exist is left out; empty the list to hide the row.',
+      item: {
+        category: text('Category slug', '', { max: 80, hint: 'The part after /category/.' }),
+      },
+      default: [
+        { category: 'software-houses' },
+        { category: 'contractors' },
+        { category: 'law-legal-services' },
+        { category: 'clinics' },
+        { category: 'beauty-spa' },
+        { category: 'plumbers' },
+        { category: 'digital-marketing' },
+        { category: 'seo-agencies' },
+        { category: 'web-development' },
+        { category: 'dental-clinics' },
+        { category: 'finance-banking' },
+        { category: 'travel-agencies' },
+      ],
+    }),
   },
 });
 
@@ -540,8 +564,8 @@ const grow_visibility = defineSection({
     heading: text('Heading', 'Grow your local visibility with a business listing', { max: 120 }),
     intro: textarea(
       'Intro text',
-      'Customers search online before choosing a local service provider. A complete profile helps them find you first.',
-      { max: 500 },
+      'Customers search online before choosing a local service provider. You can [add free listing](/add-business) details in a few minutes, and a complete profile helps them find you first.',
+      { max: 500, hint: 'A link is written as [text](/page).' },
     ),
     why_icon: icon('Left panel heading icon', 'visibility'),
     why_heading: text('Left panel heading', 'Why a Complete Profile Matters', { max: 100 }),

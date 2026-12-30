@@ -5,7 +5,7 @@ import { Icon } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { PageHero } from '@/components/page-hero';
 import { SITE_URL } from '@/lib/supabase';
-import { pageMetadata } from '@/lib/seo';
+import { seoMetadata, type SeoRoute } from '@/lib/seo';
 import type { SectionValues } from '@/lib/content/schema';
 import type { TOOLS_PAGES } from '@/lib/content/pages/tools';
 import {
@@ -22,13 +22,11 @@ import {
 import { RichBlocks, type RichClasses } from './rich-text';
 
 /**
- * Metadata for a tool page. Deliberately not seoMetadata(): that reads seo_meta
- * from Supabase. pageMetadata() only adds the cached Settings read the root
- * layout already makes, for the site name and X account, and fills in the
- * self canonical and the rest of the share tags (SHARE_IMAGE included).
+ * Metadata for a tool page: the title and description in Admin → SEO when one
+ * is saved, otherwise the ones given here.
  */
 export function toolMetadata(slug: string, title: string, description: string): Promise<Metadata> {
-  return pageMetadata(toolHref(getTool(slug)), {
+  return seoMetadata(toolHref(getTool(slug)) as SeoRoute, {
     title,
     description,
     openGraph: { title, description },

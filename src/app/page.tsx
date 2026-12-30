@@ -1,11 +1,5 @@
 import type { Metadata } from 'next';
-import {
-  getCategories,
-  getCities,
-  getCityListingCounts,
-  getSettings,
-  settingText,
-} from '@/lib/queries';
+import { getCategories, getCities, getSettings, settingText } from '@/lib/queries';
 import { getCountryNames } from '@/lib/locations';
 import { getCountryCounts, getDirectoryStats } from '@/lib/directory-stats';
 import { getHomeListings } from '@/lib/home-listings';
@@ -72,25 +66,20 @@ export default async function HomePage() {
     getTestimonials(),
   ]);
 
-  const cityMarkets = pickHomeCities(cities);
-  const [listings, cityCounts] = await Promise.all([
-    content.top_rated.visible
-      ? getHomeListings(
-          {
-            categories: new Map(categories.map((c) => [c.id, c.name])),
-            cities: new Map(cities.map((c) => [c.id, c.name])),
-            countries: countryNames,
-          },
-          {
-            featured: Number(content.top_rated.featured_count),
-            verified: Number(content.top_rated.verified_count),
-          },
-        )
-      : null,
-    getCityListingCounts(cityMarkets.flatMap((m) => m.cities.map((c) => c.id))),
-  ]);
-
-  const categorySlugs = new Set(categories.map((c) => c.slug));
+  const cityMarkets = pickHomeCities(cities, stats.listingsByCity);
+  const listings = content.top_rated.visible
+    ? await getHomeListings(
+        {
+          categories: new Map(categories.map((c) => [c.id, c.name])),
+          cities: new Map(cities.map((c) => [c.id, c.name])),
+          countries: countryNames,
+        },
+        {
+          featured: Number(content.top_rated.featured_count),
+          verified: Number(content.top_rated.verified_count),
+        },
+      )
+    : null;
 
   return (
     <>
@@ -107,10 +96,10 @@ export default async function HomePage() {
       {content.story.visible ? <Story content={content.story} stats={stats} /> : null}
       {content.why_choose.visible ? <WhyChoose content={content.why_choose} /> : null}
       {content.cities.visible ? (
-        <Cities content={content.cities} markets={cityMarkets} counts={cityCounts} />
+        <Cities content={content.cities} markets={cityMarkets} counts={stats.listingsByCity} />
       ) : null}
       {content.services.visible ? (
-        <Services content={content.services} categorySlugs={categorySlugs} />
+        <Services content={content.services} categories={categories} />
       ) : null}
       {content.how_it_works.visible ? <HowItWorks content={content.how_it_works} /> : null}
       {content.grow_visibility.visible ? (

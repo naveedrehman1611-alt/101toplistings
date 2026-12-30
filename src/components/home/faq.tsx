@@ -1,4 +1,6 @@
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
+import { stripMarkdown } from '@/lib/markdown-links';
 import { jsonLdHtml } from '@/lib/json-ld';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
@@ -20,7 +22,7 @@ export function Faq({ content: c }: { content: FaqContent }) {
     mainEntity: faqs.map((item) => ({
       '@type': 'Question',
       name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      acceptedAnswer: { '@type': 'Answer', text: stripMarkdown(item.answer) },
     })),
   };
 
@@ -53,7 +55,7 @@ export function Faq({ content: c }: { content: FaqContent }) {
               />
             </summary>
             <div className="font-body-md text-body-md text-on-surface-variant px-6 pt-1 pb-5">
-              {item.answer}
+              <InlineMarkdown text={item.answer} />
             </div>
           </details>
         ))}
