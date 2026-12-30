@@ -11,8 +11,8 @@ import {
 } from '../schema';
 
 /*
- * Company pages: about, contact, pricing, add / claim a business, featured
- * businesses and the two legal pages. Every default is the copy the page
+ * Company pages: about, contact, pricing, add / claim a business and featured
+ * businesses. Every default is the copy the page
  * shipped with, so an empty site_content table renders the original pages.
  *
  * Coloured words in a heading are split into "before", "coloured" and "after"
@@ -371,7 +371,7 @@ export const ABOUT_PAGE = definePage({
             {
               icon: 'link',
               title: 'Links Earned, Never Bought',
-              body: 'Digital PR, genuine outreach and relevant directories. No link farms, no packages, no penalties.',
+              body: 'Digital PR, genuine outreach and relevant directories. No link farms, no bought links.',
             },
             {
               icon: 'smart_toy',
@@ -561,22 +561,28 @@ export const PRICING_PAGE = definePage({
         ...headingFields('Business listing and', 'SEO pricing', '', 'Headline'),
         intro: textarea(
           'Intro text',
-          'Listing your business in the directory is free. Featured placement and SEO services are priced by quote, because the right scope depends on your business and website. There are no fixed prices published here.',
+          'Listing your business is free. SEO, marketing and website packages have their price on the card, and you get the final price in writing before you pay anything.',
           { max: 600 },
         ),
-        stat_plans: text('Stat label: number of plans', 'Plans', {
+        stat_value: text('First tile, value', 'Free', { max: 14 }),
+        stat_label: text('First tile, label', 'Business listing', { max: 40 }),
+        stat_from: text('Second tile, label', 'Packages start at', {
           max: 40,
-          hint: 'The figure is the number of plans below.',
+          hint: 'The figure is the lowest price in Service prices. Leave blank to hide the tile.',
         }),
-        stat_value: text('Second stat, value', 'Free', { max: 20 }),
-        stat_label: text('Second stat, label', 'Business Listing', { max: 40 }),
+        stat3_value: text('Third tile, value', 'None', { max: 14 }),
+        stat3_label: text('Third tile, label', 'Contract', { max: 40 }),
       },
     }),
     plans: defineSection({
-      label: 'Plans',
-      description: 'The plan cards.',
+      label: 'Part 1: business listing',
+      description: 'The free and featured listing cards.',
       fields: {
-        heading: text('Heading', 'Choose a plan', { max: 80 }),
+        jump: text('Link at the top of the page', 'Business listing', { max: 40 }),
+        heading: text('Heading', 'Business listing', { max: 80 }),
+        intro: textarea('Short text', 'Get found in the directory by category, city and search.', {
+          max: 300,
+        }),
         plans: list('Plans', {
           noun: 'plan',
           max: 6,
@@ -608,25 +614,63 @@ export const PRICING_PAGE = definePage({
               icon: 'star',
               name: 'Featured listing',
               price: 'Quote on request',
-              body: 'Extra visibility: featured listings are shown first in the business directory.',
-              points: 'Shown ahead of standard listings\nListed on the featured businesses page',
+              body: 'Extra visibility: featured listings are shown first and are always labelled.',
+              points:
+                'Shown first in the directory, and on city, category and search pages\nListed on the featured businesses page\nA Featured label on your listing',
               primary: {
                 label: 'Request a quote',
                 href: '/contact?subject=partnership%20or%20advertising',
               },
               secondary: { label: '', href: '' },
             },
-            {
-              icon: 'monitoring',
-              name: 'SEO & marketing services',
-              price: 'Custom quote',
-              body: 'Hands-on work on your own website: audits, technical and on-page SEO, content and link building.',
-              points: 'Start with an SEO audit\nA plan scoped to your site and goals',
-              primary: { label: 'Get SEO audit', href: '/seo-audit' },
-              secondary: { label: 'View SEO services', href: '/seo-services' },
-            },
           ],
         }),
+      },
+    }),
+    seo: defineSection({
+      label: 'Part 2: SEO and marketing',
+      description:
+        'A card for each service with prices. The prices come from Content → Service prices; the texts here go around them.',
+      fields: {
+        jump: text('Link at the top of the page', 'SEO and marketing', { max: 40 }),
+        heading: text('Heading', 'SEO and marketing', { max: 80 }),
+        intro: textarea(
+          'Short text',
+          'Pick a package, or start with the free audit. No contract, and no payment before you see the final price.',
+          { max: 300 },
+        ),
+        from_label: text('Word before a price', 'From', { max: 20 }),
+        packages_button: text('Button on a service with prices', 'See packages', { max: 40 }),
+        ask_price: text('Shown when a service’s prices are hidden', 'Ask for a price', { max: 40 }),
+        other_name: text('Last card, name', 'Every other SEO service', { max: 60 }),
+        other_price: text('Last card, price', 'Free audit, then a written price', { max: 60 }),
+        other_body: textarea(
+          'Last card, text',
+          'Local, technical, on-page and ecommerce SEO depend on the state of your website. We check it first, then send you the price in writing.',
+          { max: 400 },
+        ),
+        other_primary: link('Last card, main button', {
+          label: 'Get a free audit',
+          href: '/seo-audit',
+        }),
+        other_secondary: link('Last card, second button', {
+          label: 'View SEO services',
+          href: '/seo-services',
+        }),
+      },
+    }),
+    web: defineSection({
+      label: 'Part 3: websites',
+      description:
+        'A card for each website service. The prices come from Content → Service prices; the button and “From” words are shared with part 2.',
+      fields: {
+        jump: text('Link at the top of the page', 'Websites', { max: 40 }),
+        heading: text('Heading', 'Websites', { max: 80 }),
+        intro: textarea(
+          'Short text',
+          'A new website, or help with the one you have. The site and the domain are yours.',
+          { max: 300 },
+        ),
       },
     }),
     factors: defineSection({
@@ -905,144 +949,6 @@ export const FEATURED_BUSINESSES_PAGE = definePage({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Legal pages
-// ---------------------------------------------------------------------------
-
-const clauseItem = {
-  heading: text('Heading', '', { max: 120 }),
-  body: textarea('Text', '', {
-    max: 5000,
-    hint: `${PARAGRAPHS_HINT} ${MARKDOWN_HINT}`,
-    markdown: 'inline',
-  }),
-};
-
-export const PRIVACY_PAGE = definePage({
-  label: 'Privacy policy',
-  path: '/privacy',
-  sections: {
-    header: defineSection({
-      label: 'Top of the page',
-      hideable: false,
-      fields: {
-        eyebrow: text('Eyebrow', 'Legal & policies', { max: 60 }),
-        title: text('Title', 'Privacy policy', { max: 80, hint: 'The page H1 and breadcrumb.' }),
-        updated: text('Last updated line', 'Last updated 29 September 2026', {
-          max: 80,
-          hint: 'Change the date whenever the policy changes.',
-        }),
-        intro: textarea(
-          'Intro text',
-          'This policy explains what information {brand} collects when you browse the directory, create an account, list a business or contact us, and what we do with it.',
-          { max: 800 },
-        ),
-      },
-    }),
-    policy: defineSection({
-      label: 'Policy sections',
-      description:
-        'Each section of the policy. Write {contact} where the reader should be told how to reach you: it becomes "email <address> or use the contact page" (or "use the contact page" when no email is set in Settings).',
-      hideable: false,
-      fields: {
-        clauses: list('Sections', {
-          noun: 'section',
-          max: 30,
-          item: clauseItem,
-          default: [
-            {
-              heading: 'What we collect',
-              body: 'Account details: your email address and password when you register. Passwords are handled by our authentication provider and are never visible to us.\n\nGoogle sign-in: if you continue with Google, Google shares your name, email address and profile picture with us. We never receive your Google password or access to anything else in your Google account.\n\nBusiness listings: the details you submit for a business, such as its name, address, phone number, opening hours, photos and website. Once approved, these are shown publicly.\n\nReviews, reports and claims: what you write, and the name you choose to show with a review.\n\nMessages: what you send through the contact form or newsletter sign-up, including your name and email address.',
-            },
-            {
-              heading: 'How we use it',
-              body: 'To run the directory: publishing listings and reviews, letting owners manage their own listings, and moderating submissions before they go live.\n\nTo reply to your messages and, if you asked for it, send you updates. We do not sell your personal information.',
-            },
-            {
-              heading: 'Cookies',
-              body: 'We use cookies that are needed to keep you signed in. We do not use advertising cookies.',
-            },
-            {
-              heading: 'Where it is stored',
-              body: 'Data is stored with our hosting and database providers, who process it only to provide their service to us.',
-            },
-            {
-              heading: 'Your choices',
-              body: 'You can edit your listings from your dashboard at any time. To have your account, a listing or a review corrected or deleted, {contact}.',
-            },
-            {
-              heading: 'Changes',
-              body: 'If this policy changes, the new version will be posted here with a new date at the top.',
-            },
-          ],
-        }),
-      },
-    }),
-  },
-});
-
-export const TERMS_PAGE = definePage({
-  label: 'Terms of use',
-  path: '/terms',
-  sections: {
-    header: defineSection({
-      label: 'Top of the page',
-      hideable: false,
-      fields: {
-        eyebrow: text('Eyebrow', 'Legal & policies', { max: 60 }),
-        title: text('Title', 'Terms of use', { max: 80, hint: 'The page H1 and breadcrumb.' }),
-        updated: text('Last updated line', 'Last updated 29 September 2026', {
-          max: 80,
-          hint: 'Change the date whenever the terms change.',
-        }),
-        intro: textarea(
-          'Intro text',
-          'By using {brand} you agree to these terms. If you do not agree, please do not use the site.',
-          { max: 800 },
-        ),
-      },
-    }),
-    terms: defineSection({
-      label: 'Terms sections',
-      description: 'Each section of the terms.',
-      hideable: false,
-      fields: {
-        clauses: list('Sections', {
-          noun: 'section',
-          max: 30,
-          item: clauseItem,
-          default: [
-            {
-              heading: 'Using the directory',
-              body: '{brand} lists local businesses to help people find and contact them. Details are provided by business owners and checked before publication, but they can change, so confirm prices, hours and availability with the business before you rely on them.\n\nWe are not a party to any agreement between you and a business listed here, and are not responsible for the goods or services they provide.',
-            },
-            {
-              heading: 'Listing a business',
-              body: 'Only list a business you own or are authorised to represent, and keep its details accurate. Every listing is reviewed before it is published, and we may edit, decline or remove a listing that is inaccurate, misleading, duplicated or breaks the law.',
-            },
-            {
-              heading: 'Reviews',
-              body: 'Reviews must describe a real experience. Do not post fake, paid-for, abusive or off-topic reviews, or reviews of your own business or a competitor. We may remove reviews that break these rules.',
-            },
-            {
-              heading: 'Your content',
-              body: 'You keep ownership of what you submit. By submitting it, you allow us to display it on the site and use it to promote the directory.',
-            },
-            {
-              heading: 'Accounts',
-              body: 'Keep your login details secure. We may suspend accounts used to spam, impersonate others or misuse the site.',
-            },
-            {
-              heading: 'Changes',
-              body: 'We may update these terms. The new version will be posted here with a new date at the top, and continuing to use the site means you accept it.',
-            },
-          ],
-        }),
-      },
-    }),
-  },
-});
-
 export const COMPANY_PAGES = {
   about: ABOUT_PAGE,
   contact: CONTACT_PAGE,
@@ -1050,6 +956,4 @@ export const COMPANY_PAGES = {
   add_business: ADD_BUSINESS_PAGE,
   claim_business: CLAIM_BUSINESS_PAGE,
   featured_businesses: FEATURED_BUSINESSES_PAGE,
-  privacy: PRIVACY_PAGE,
-  terms: TERMS_PAGE,
 } satisfies Record<string, PageSpec>;

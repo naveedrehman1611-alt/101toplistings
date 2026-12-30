@@ -201,7 +201,8 @@ export function checkListingForm(
     const raw = value(fd, `social_${s.key}`);
     const url = raw ? webAddress(raw) : null;
     if (raw && (!url || !onHost(url, s.hosts))) {
-      e[`social_${s.key}`] = `Paste the address of a ${s.label} page (${s.hosts[0]}).`;
+      e[`social_${s.key}`] =
+        `Paste the address of ${/^[ix]/i.test(s.label) ? 'an' : 'a'} ${s.label} page (${s.hosts[0]}).`;
     }
     max(`social_${s.key}`, 300);
   }

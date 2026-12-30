@@ -4,13 +4,19 @@ import { Icon, type IconName } from '@/components/icon';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { SiteLogo } from '@/components/site-logo';
 import { BackToTopLink } from '@/components/back-to-top';
+import { CookieSettingsButton } from '@/components/cookie-banner';
 import { TrustpilotWidget } from '@/components/trustpilot-widget';
 import { whatsappHref } from '@/lib/whatsapp';
 import type { SiteContent } from '@/lib/content/pages/global';
 
 export type FooterContent = Pick<
   SiteContent,
-  'footer' | 'footer_quick_links' | 'footer_core_services' | 'footer_ai_services' | 'footer_extra'
+  | 'footer'
+  | 'footer_quick_links'
+  | 'footer_core_services'
+  | 'footer_ai_services'
+  | 'footer_extra'
+  | 'cookies'
 >;
 
 type FooterLink = { label: string; href: string; external?: boolean; highlight?: boolean };
@@ -181,6 +187,7 @@ export function Footer({
   address,
   social,
   trustpilot,
+  policies,
   content,
 }: {
   brand: string;
@@ -197,6 +204,8 @@ export function Footer({
   social: FooterSocial[];
   /** Our Trustpilot page; blank hides the button. */
   trustpilot: string;
+  /** The policy pages on show. */
+  policies: { path: string; label: string }[];
   content: FooterContent;
 }) {
   const c = content.footer;
@@ -320,20 +329,33 @@ export function Footer({
           ))}
         </div>
 
-        <div className="mt-16 flex flex-col items-center justify-center gap-4 border-t border-white/10 pt-8 text-center sm:flex-row sm:gap-8">
+        <nav aria-label="Policies" className="mt-16 border-t border-white/10 pt-8">
+          <ul className="grid grid-cols-2 gap-x-5 gap-y-3 text-[14px] text-slate-300 sm:flex sm:flex-wrap sm:justify-center sm:gap-x-7">
+            {policies.map((p) => (
+              <li key={p.path}>
+                <Link href={p.path} className={`hover:text-white ${textLink}`}>
+                  {p.label}
+                </Link>
+              </li>
+            ))}
+            {content.cookies.settings_label ? (
+              <li>
+                <CookieSettingsButton
+                  label={content.cookies.settings_label}
+                  className={`cursor-pointer text-left hover:text-white ${textLink}`}
+                />
+              </li>
+            ) : null}
+          </ul>
+        </nav>
+
+        <div className="mt-8 flex flex-col items-center justify-center gap-4 text-center sm:flex-row sm:gap-8">
           <p className="text-[14px] text-slate-400">
             © {new Date().getFullYear()}{' '}
             <Link href="/" className={`font-semibold text-slate-200 hover:text-white ${textLink}`}>
               {copyright.replace(/\.+$/, '')}
             </Link>
-            . {c.rights}{' '}
-            <Link href={c.privacy.href} className={`hover:text-white ${textLink}`}>
-              {c.privacy.label}
-            </Link>{' '}
-            ·{' '}
-            <Link href={c.terms.href} className={`hover:text-white ${textLink}`}>
-              {c.terms.label}
-            </Link>
+            . {c.rights}
           </p>
           <BackToTopLink
             label={c.back_to_top}

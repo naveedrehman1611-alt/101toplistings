@@ -37,7 +37,14 @@ function pick<T extends readonly string[]>(
 /** What the form page does next: the listing is saved, or this is what is wrong. */
 export type SaveResult =
   | { ok: true; id: string; status: string; message: string }
-  | { ok: false; error: string; fields?: FieldErrors; signedOut?: true };
+  | {
+      ok: false;
+      error: string;
+      fields?: FieldErrors;
+      signedOut?: true;
+      /** The owner's own listing this one repeats; they can open it or say it is another branch. */
+      duplicate?: { id: string; name: string; error: string };
+    };
 
 const SIGNED_OUT: SaveResult = {
   ok: false,
@@ -55,6 +62,37 @@ async function report(save: () => Promise<SaveResult>): Promise<SaveResult> {
     if (!(e instanceof FormError)) console.error('[listings] save failed:', e);
     return { ok: false, error: errorMessage(e) };
   }
+}
+
+const plain = (v: unknown) =>
+  typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').toLowerCase() : '';
+
+/** This owner's other listing with the same name in the same city, if there is one. */
+async function sameListing(
+  supabase: Supabase,
+  userId: string,
+  id: string,
+  row: { name: string; city_id?: unknown; requested_city?: unknown },
+) {
+  const name = plain(row.name);
+  const typed = plain(row.requested_city);
+  if (!row.city_id && !typed) return null;
+  const own = check(
+    await supabase
+      .from('listings')
+      .select('id, name, status, city_id, requested_city')
+      .eq('owner_user_id', userId)
+      .neq('id', id)
+      .order('created_at', { ascending: false })
+      .limit(1000),
+  );
+  return (
+    own?.find(
+      (l) =>
+        plain(l.name) === name &&
+        (row.city_id ? l.city_id === row.city_id : plain(l.requested_city) === typed),
+    ) ?? null
+  );
 }
 
 /** Public pages show listings almost everywhere, so a change refreshes them all. */
@@ -143,6 +181,7 @@ export async function saveListingAsStaff(fd: FormData): Promise<SaveResult> {
       rejection_note: rejectionNote,
       verification: pick(text(fd, 'verification', 20), VERIFICATIONS, 'verification'),
       is_featured: bool(fd, 'is_featured'),
+      show_social: bool(fd, 'show_social'),
       seo_title: text(fd, 'seo_title', 200),
       seo_description: text(fd, 'seo_description', 300),
       slug: await freeSlug(supabase, text(fd, 'slug', 120) ?? base.name, id),
@@ -254,6 +293,24 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
       terms: !inReview,
       siteReview,
     });
+    // The same business sent twice from two forms. Another branch may share the name.
+    if ((!own || own.status === 'draft') && !bool(fd, 'another_branch')) {
+      const same = await sameListing(supabase, user.id, id, base);
+      if (same) {
+        const unsent = same.status === 'draft';
+        return {
+          ok: false,
+          error: '',
+          duplicate: {
+            id: same.id as string,
+            name: same.name as string,
+            error: unsent
+              ? 'You already have a draft of this business.'
+              : 'You already sent this business.',
+          },
+        };
+      }
+    }
     // A listing already in review keeps the address it was accepted with.
     const email = base.email as string | null;
     if (submit && email && !(inReview && own.email === email)) {
@@ -334,7 +391,7 @@ export async function saveOwnListing(fd: FormData): Promise<SaveResult> {
       status: 'pending',
       message: resubmitted
         ? `${base.name} was resubmitted and is under review again.`
-        : `Thanks — ${base.name} was submitted and is now under review. We will email you when it is approved.`,
+        : `${base.name} has been sent. Please wait for approval.`,
     };
   });
 }

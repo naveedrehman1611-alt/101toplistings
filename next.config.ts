@@ -37,7 +37,7 @@ if (isProductionDeploy() && siteIsLocal) {
       '',
       `⚠️  NEXT_PUBLIC_SITE_URL is ${raw ? `"${raw}"` : 'not set'} in this production build.`,
       `    The sitemap, canonical URLs and JSON-LD will be built from ${raw ? `"${raw}"` : 'http://localhost:3000'}.`,
-      '    Fix: in the host\'s environment variables (Netlify, Vercel or the VPS env file), set',
+      "    Fix: in the host's environment variables (Netlify, Vercel or the VPS env file), set",
       '    NEXT_PUBLIC_SITE_URL to the live domain (e.g. https://www.rankyousite.com)',
       '    for the Production environment, then redeploy.',
       '',
@@ -59,9 +59,12 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // Location is for "Near me" on our own pages; nothing here uses the rest.
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // Next streams generateMetadata into <body> for any user agent missing from
   // its bot list, so SEO crawlers that are not on it (site auditors, smaller
   // search engines) saw no <title>, and canonical and robots tags outside

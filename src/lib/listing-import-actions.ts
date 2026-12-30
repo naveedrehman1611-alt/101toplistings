@@ -215,12 +215,20 @@ export async function importListingsCsv(fd: FormData) {
           } else values.verification = verification;
         }
 
-        const featured = cell(row, 'is_featured');
-        if (featured !== null) {
-          const f = featured.toLowerCase();
-          if (['', 'false', 'no', '0'].includes(f)) values.is_featured = false;
-          else if (['true', 'yes', '1'].includes(f)) values.is_featured = true;
-          else fail(line, 'is_featured must be yes or no.');
+        for (const col of ['is_featured', 'show_social'] as const) {
+          const v = cell(row, col)?.toLowerCase();
+          if (v === undefined) continue;
+          if (['', 'false', 'no', '0'].includes(v)) values[col] = false;
+          else if (['true', 'yes', '1'].includes(v)) values[col] = true;
+          else fail(line, `${col} must be yes or no.`);
+        }
+        // As in the editor: a change of plan switches the social links with it.
+        if (
+          values.is_featured !== undefined &&
+          !has('show_social') &&
+          values.is_featured !== (id ? existing.get(id)!.is_featured : false)
+        ) {
+          values.show_social = values.is_featured;
         }
 
         const category = cell(row, 'category');

@@ -45,7 +45,11 @@ export async function GET() {
       line('About', '/about', 'who runs the business and how it works'),
       line('SEO services', '/seo-services', 'every service, grouped by type'),
       line('Web development', WEB_DEVELOPMENT_BASE, 'websites built for search'),
-      line('Pricing', '/pricing'),
+      line(
+        'Pricing',
+        '/pricing',
+        'free business listing, and package prices for SEO, content, link building and websites',
+      ),
       line('Free SEO audit', '/seo-audit'),
       line('Contact', '/contact'),
       line('Business directory', '/business-directory', 'search listed businesses'),

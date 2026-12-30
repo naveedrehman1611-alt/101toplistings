@@ -75,7 +75,7 @@ export const WEB_DEVELOPMENT_PAGES: ServicePage[] = [
     faq: [
       {
         q: 'How much does a website cost?',
-        a: 'It depends on scope: the number of pages and templates, features such as booking or ecommerce, content and integrations all change the price. We do not publish fixed packages, because they rarely match real projects. After a short call we send a written quote that sets out what is and is not included.',
+        a: 'The packages on this page show what each price includes. Your own price depends on the number of pages, features such as booking or ecommerce, content and integrations. Send us your request, and we reply with a written price that sets out what is and is not included, before you pay anything.',
       },
       {
         q: 'How long does it take to build a website?',

@@ -9,6 +9,7 @@ import { usePhotos } from '@/components/listing-form/photos';
 import { ListingSections } from '@/components/listing-form/sections';
 import { ErrorsContext, Field } from '@/components/listing-form/ui';
 import { useListingSave } from '@/components/listing-form/use-save';
+import { socialLinks } from '@/components/listing/place';
 import { FormShell } from './form-shell';
 import { FormField, Section, SwitchField, inputCls, selectCls, textareaCls } from './kit';
 import { OgPicker, type OgOption } from './og-picker';
@@ -43,6 +44,74 @@ export function ListingEditor(props: {
   // Discard starts the whole editor again from what is saved, pictures included.
   const [generation, setGeneration] = useState(0);
   return <Editor key={generation} {...props} onDiscard={() => setGeneration((n) => n + 1)} />;
+}
+
+/** What a paid plan adds. Switching Featured moves the social links with it. */
+function PaidPlan({ listing: l }: { listing?: ListingToEdit['listing'] }) {
+  const [featured, setFeatured] = useState(l?.is_featured ?? false);
+  const [social, setSocial] = useState(l?.show_social ?? false);
+  const links = socialLinks(l?.social_links);
+  return (
+    <Section title="Paid plan">
+      <SwitchField
+        name="is_featured"
+        label="Featured"
+        checked={featured}
+        onChange={(on) => {
+          setFeatured(on);
+          setSocial(on);
+        }}
+        help="Puts the listing first in its category, city and search results, with a gold badge."
+      />
+      <FormField
+        label="Verified badge"
+        htmlFor="l-ver"
+        required
+        help="Verified shows the teal badge on the listing."
+      >
+        <select
+          id="l-ver"
+          name="verification"
+          required
+          defaultValue={l?.verification ?? 'unverified'}
+          className={selectCls}
+        >
+          {['unverified', 'pending', 'verified', 'rejected'].map((s) => (
+            <option key={s} value={s}>
+              {s.charAt(0).toUpperCase() + s.slice(1)}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <SwitchField
+        name="show_social"
+        label="Show social links on the page"
+        checked={social}
+        onChange={setSocial}
+        help="Off: the links stay here for you and are not in the public page at all."
+      />
+      <div className="text-[13px] text-[#475569] sm:col-span-2">
+        {links.length ? (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {links.map((s, i) => (
+              <li key={i}>
+                <a
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="font-semibold text-[#1884E7] hover:underline"
+                >
+                  {s.label} ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          'No social links have been given for this business.'
+        )}
+      </div>
+    </Section>
+  );
 }
 
 function Editor({
@@ -124,26 +193,6 @@ function Editor({
             ))}
           </select>
         </FormField>
-        <FormField
-          label="Verification"
-          htmlFor="l-ver"
-          required
-          help="Verified shows the teal badge on the listing."
-        >
-          <select
-            id="l-ver"
-            name="verification"
-            required
-            defaultValue={l?.verification ?? 'unverified'}
-            className={selectCls}
-          >
-            {['unverified', 'pending', 'verified', 'rejected'].map((s) => (
-              <option key={s} value={s}>
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </option>
-            ))}
-          </select>
-        </FormField>
         <Field
           name="rejection_note"
           id="l-reject"
@@ -172,13 +221,8 @@ function Editor({
             </div>
           </FormField>
         ) : null}
-        <SwitchField
-          name="is_featured"
-          label="Featured"
-          defaultChecked={l?.is_featured}
-          help="Pins the listing at the top of its category and city pages."
-        />
       </Section>
+      <PaidPlan listing={l} />
       <Section title="URL & SEO">
         <FormField label="Slug" htmlFor="l-slug" full help="Blank = from the name.">
           <div className="flex items-center overflow-hidden rounded-lg border border-[#E2E8F0] bg-white focus-within:border-[#1884E7]">

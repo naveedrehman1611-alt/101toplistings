@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from './supabase-server';
 import { requireRole } from './auth';
 import { writeAudit } from './audit';
-import { FormError, errorMessage } from './form-data';
+import { FormError, errorMessage, slugify } from './form-data';
 import { checkLink } from './link-rules';
 import { tableTag } from './supabase';
 import { isIconName } from '@/components/icon';
@@ -57,8 +57,11 @@ function str(raw: unknown, label: string, max: number): string {
  */
 function cleanScalar(field: ScalarField, raw: unknown, label: string, media: Set<string>): unknown {
   switch (field.kind) {
-    case 'text':
-      return str(raw, label, field.max ?? TEXT_MAX);
+    case 'text': {
+      const v = str(raw, label, field.max ?? TEXT_MAX);
+      if (field.required && !v) throw new FormError(`${label} is empty. Write it, then save.`);
+      return v;
+    }
     case 'textarea':
       return str(raw, label, field.max ?? TEXTAREA_MAX);
     case 'icon': {
@@ -101,7 +104,7 @@ function cleanField(field: Field, raw: unknown, label: string, media: Set<string
   if (raw.length > field.max) {
     throw new FormError(`${label}: at most ${field.max} ${field.noun}s.`);
   }
-  return raw.map((item, i) => {
+  const items = raw.map((item, i) => {
     const o = obj(item, `${label} ${i + 1}`);
     const out: Record<string, unknown> = {};
     for (const [key, sub] of Object.entries(field.item)) {
@@ -109,6 +112,31 @@ function cleanField(field: Field, raw: unknown, label: string, media: Set<string
     }
     return out;
   });
+  for (const [key, sub] of Object.entries(field.item)) {
+    if (sub.kind === 'text' && sub.slugOf) fillSlugs(items, key, sub.slugOf);
+  }
+  return items;
+}
+
+/**
+ * Turns each item's address part into a slug. Ones that were typed keep their
+ * address; blank ones get one from the sibling field, with a number added when
+ * another item already has it.
+ */
+function fillSlugs(items: Record<string, unknown>[], key: string, from: string) {
+  // "help" is the order page for someone who has not picked a package.
+  const taken = new Set<string>(['help']);
+  const claim = (item: Record<string, unknown>, base: string) => {
+    let slug = base || 'item';
+    for (let n = 2; taken.has(slug); n++) slug = `${base || 'item'}-${n}`;
+    taken.add(slug);
+    item[key] = slug;
+  };
+  const typed = items.filter((item) => slugify(String(item[key] ?? '')));
+  for (const item of typed) claim(item, slugify(String(item[key])));
+  for (const item of items) {
+    if (!typed.includes(item)) claim(item, slugify(String(item[from] ?? '')));
+  }
 }
 
 function cleanSection(spec: SectionSpec, raw: unknown, media: Set<string>) {

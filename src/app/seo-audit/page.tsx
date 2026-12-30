@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
+import { ActionForm, SubmitButton } from '@/components/action-form';
 import { PageHero } from '@/components/page-hero';
 import { getPageContent } from '@/lib/content/get';
 import { LIVE_TOOLS, toolHref } from '@/lib/free-tools';
-import { submitContact } from '@/lib/public-actions';
+import { submitContact, type FormState } from '@/lib/public-actions';
 import { seoMetadata } from '@/lib/seo';
 
 export const revalidate = 3600;
@@ -38,7 +39,7 @@ const FIELD =
   'block w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3 text-sm outline-hidden transition-colors hover:border-brand-300 focus:border-primary-container focus:bg-[var(--surface)] focus:ring-4 focus:ring-primary-container/20';
 
 /** Folds the website URL into the message, then hands off to the contact action. */
-async function submitAudit(fd: FormData) {
+async function submitAudit(prev: FormState, fd: FormData): Promise<FormState> {
   'use server';
   const site = String(fd.get('site_url') ?? '').trim();
   const message = String(fd.get('message') ?? '').trim();
@@ -46,7 +47,7 @@ async function submitAudit(fd: FormData) {
   fd.set('message', `SEO audit request\nWebsite: ${site || 'not given'}\n\n${message}`);
   fd.delete('site_url');
   fd.set('source', 'audit');
-  await submitContact(fd);
+  return submitContact(prev, fd);
 }
 
 export default async function SeoAuditPage() {
@@ -164,7 +165,7 @@ export default async function SeoAuditPage() {
             {form.intro ? (
               <p className="mt-2 text-sm text-[var(--text-muted)]">{form.intro}</p>
             ) : null}
-            <form action={submitAudit} className="mt-6 space-y-5">
+            <ActionForm action={submitAudit} className="mt-6 space-y-5">
               <input type="hidden" name="subject" value="SEO services" />
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
@@ -222,21 +223,11 @@ export default async function SeoAuditPage() {
                   className={`${FIELD} resize-y`}
                 />
               </div>
-              {/* Honeypot: hidden from people and assistive tech, filled in by bots. */}
-              <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-                <label>
-                  Website
-                  <input name="website" tabIndex={-1} autoComplete="off" />
-                </label>
-              </div>
-              <button
-                type="submit"
-                className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 shadow-xs transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-              >
+              <SubmitButton className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 shadow-xs transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden">
                 {form.submit}
                 <Icon name={form.submit_icon} size={18} />
-              </button>
-            </form>
+              </SubmitButton>
+            </ActionForm>
           </section>
         ) : null}
       </div>

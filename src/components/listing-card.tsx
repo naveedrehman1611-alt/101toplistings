@@ -89,8 +89,14 @@ export function ListingCard({
             <Icon name="storefront" size={48} className="text-white/60" />
           </div>
         )}
-        {highlight?.verified || status ? (
-          <div className="absolute top-4 left-4 flex flex-wrap gap-2">
+        {listing.is_featured || highlight?.verified || status ? (
+          <div className="absolute top-4 left-4 flex flex-wrap gap-2 pr-24">
+            {listing.is_featured ? (
+              <span className="bg-badge-gold font-badge text-badge text-on-secondary-fixed inline-flex items-center gap-1 rounded-full px-3 py-1 tracking-wider uppercase shadow-xs">
+                <Icon name="star" size={14} />
+                <span>Featured</span>
+              </span>
+            ) : null}
             {status}
             {highlight?.verified ? (
               <span className="bg-verified-teal font-badge text-badge inline-flex items-center gap-1 rounded-full px-3 py-1 tracking-wider text-white uppercase shadow-xs">

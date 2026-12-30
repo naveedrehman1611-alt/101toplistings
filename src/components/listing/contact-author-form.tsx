@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { sendListingMessage, type ListingMessageState } from '@/lib/listing-message-actions';
+import { FormGuard } from '@/components/form-guard';
 import { fill } from '@/components/browse/fill';
 import type { ListingContent } from '@/lib/content/pages/directory';
 import { BOX, BOX_HEADING } from './styles';
@@ -122,15 +123,7 @@ export function ContactAuthorForm({
             <span>{fill(t.consent, { name })}</span>
           </label>
 
-          {/* Honeypot: hidden from people, filled in by bots. */}
-          <input
-            type="text"
-            name="website"
-            className="hidden"
-            tabIndex={-1}
-            autoComplete="off"
-            aria-hidden
-          />
+          <FormGuard />
 
           <button
             type="submit"

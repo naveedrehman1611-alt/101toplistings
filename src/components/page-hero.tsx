@@ -21,6 +21,7 @@ export function PageHero({
   heading,
   subheading,
   stats,
+  aside,
   children,
 }: {
   trail: { label: string; href?: string }[];
@@ -30,6 +31,8 @@ export function PageHero({
   heading: ReactNode;
   subheading?: ReactNode;
   stats?: HeroStat[];
+  /** A box on the right in place of the stat tiles. */
+  aside?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -90,7 +93,9 @@ export function PageHero({
           ) : null}
           {children ? <div className="mt-6">{children}</div> : null}
         </div>
-        {stats?.length ? (
+        {aside ? (
+          aside
+        ) : stats?.length ? (
           <dl className="grid grid-cols-3 gap-3 lg:grid-cols-1">
             {stats.map((s) => (
               <div

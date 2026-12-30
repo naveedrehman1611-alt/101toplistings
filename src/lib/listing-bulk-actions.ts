@@ -20,8 +20,9 @@ const OPS = {
   suspend: { label: 'Suspended', patch: { status: 'suspended' } },
   pending: { label: 'Moved back to pending', patch: { status: 'pending' } },
   draft: { label: 'Moved to draft', patch: { status: 'draft' } },
-  feature: { label: 'Featured', patch: { is_featured: true } },
-  unfeature: { label: 'Unfeatured', patch: { is_featured: false } },
+  // Social links are part of the paid plan, so they follow the badge.
+  feature: { label: 'Featured', patch: { is_featured: true, show_social: true } },
+  unfeature: { label: 'Unfeatured', patch: { is_featured: false, show_social: false } },
   verify: { label: 'Verified', patch: { verification: 'verified' } },
   unverify: { label: 'Unverified', patch: { verification: 'unverified' } },
   delete: { label: 'Deleted', patch: null },

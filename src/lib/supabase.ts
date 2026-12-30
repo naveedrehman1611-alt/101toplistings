@@ -16,6 +16,9 @@ if (!url || !anonKey) {
  */
 export const READ_REVALIDATE_SECONDS = 86400;
 
+/** Set by Vercel at build time and at run time; empty everywhere else. */
+const DEPLOYMENT = process.env.VERCEL_DEPLOYMENT_ID ?? '';
+
 /** Cache tag for one table/view. Admin writes revalidate by this name. */
 export function tableTag(table: string): string {
   return `pg:${table}`;
@@ -59,8 +62,16 @@ const cachedFetch: typeof fetch = (input, init) => {
   // render. Next.js does not cache a POST in the first place.
   if (!table) return fetch(input, init);
 
+  // Request headers are part of Next's cache key. Vercel keeps its data cache
+  // from one deployment to the next, so without this a new version would go on
+  // showing what the previous one had stored, for up to a day. Server only: in a
+  // browser an extra header would need a CORS preflight.
+  const headers = new Headers(init?.headers);
+  if (DEPLOYMENT && typeof window === 'undefined') headers.set('x-deployment', DEPLOYMENT);
+
   return fetch(input, {
     ...init,
+    headers,
     cache: 'force-cache',
     next: { revalidate: READ_REVALIDATE_SECONDS, tags: [tableTag(table)] },
   });

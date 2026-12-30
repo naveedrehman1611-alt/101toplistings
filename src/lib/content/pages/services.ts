@@ -359,7 +359,8 @@ const SERVICE_TEMPLATE_PAGE = definePage({
   sections: {
     hero: defineSection({
       label: 'Hero',
-      description: 'Breadcrumb, figure labels and second button, on every service page.',
+      description:
+        'Breadcrumb, promise tiles and buttons, on every service page. A service with prices has its own tiles: Content → Service prices.',
       hideable: false,
       fields: {
         crumb_home: text('Breadcrumb: home', 'Home', { max: 40 }),
@@ -368,11 +369,20 @@ const SERVICE_TEMPLATE_PAGE = definePage({
           max: 60,
         }),
         crumb_web: text('Breadcrumb: web development page', 'Web development', { max: 60 }),
-        stat_includes: text('Figure 1 label (number of included items)', 'Deliverables', {
-          max: 40,
+        tile1_value: text('Tile 1, big text', 'Free', {
+          max: 14,
+          hint: 'The three tiles show on services without prices. Only promise what you can keep.',
         }),
-        stat_steps: text('Figure 2 label (number of steps)', 'Step process', { max: 40 }),
-        stat_faq: text('Figure 3 label (number of questions)', 'FAQs answered', { max: 40 }),
+        tile1_label: text('Tile 1, label', 'SEO audit first', { max: 40 }),
+        tile1_label_web: text('Tile 1, label on website pages', 'Round of changes', { max: 40 }),
+        tile2_value: text('Tile 2, big text', 'Written', { max: 14 }),
+        tile2_label: text('Tile 2, label', 'Price before you pay', { max: 40 }),
+        tile3_value: text('Tile 3, big text', 'Direct', { max: 14 }),
+        tile3_label: text('Tile 3, label', 'WhatsApp contact', { max: 40 }),
+        prices_button: text('Button to the price cards', 'See prices from {price}', {
+          max: 40,
+          hint: 'Only on services with prices. {price} becomes the “from” price.',
+        }),
         quote_button: text('Second button, quote', 'Request a quote', {
           max: 40,
           hint: 'Shown when the main button is the SEO audit. It opens the contact form with the service named.',

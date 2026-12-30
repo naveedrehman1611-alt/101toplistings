@@ -27,6 +27,13 @@ export type TextField = Base & {
   default: string;
   max?: number;
   markdown?: MarkdownMode;
+  /** The admin cannot save it blank. */
+  required?: boolean;
+  /**
+   * List items only: a web address part. Saved as a slug, made from this
+   * sibling field when left blank, and kept different from the other items'.
+   */
+  slugOf?: string;
 };
 /** Multi-line. Components split it into paragraphs on blank lines (see paragraphs()). */
 export type TextareaField = Base & {
@@ -106,7 +113,9 @@ type ScalarValue<F> = F extends IconField
             ? V
             : never;
 
-type ItemDefault<I> = { [K in keyof I]: I[K] extends ImageField ? StoredImage : ScalarValue<I[K]> };
+export type ItemDefault<I> = {
+  [K in keyof I]: I[K] extends ImageField ? StoredImage : ScalarValue<I[K]>;
+};
 
 type FieldValue<F> =
   F extends ListField<infer I> ? { [K in keyof I]: ScalarValue<I[K]> }[] : ScalarValue<F>;
@@ -132,8 +141,11 @@ export function definePage<const S extends Record<string, SectionSpec>>(
 
 // Field constructors, so page specs stay short and readable.
 type TextOpts = { max?: number; hint?: string; markdown?: MarkdownMode };
-export const text = (label: string, def: string, opts: TextOpts = {}) =>
-  ({ kind: 'text', label, default: def, ...opts }) as const satisfies TextField;
+export const text = (
+  label: string,
+  def: string,
+  opts: TextOpts & { required?: boolean; slugOf?: string } = {},
+) => ({ kind: 'text', label, default: def, ...opts }) as const satisfies TextField;
 export const textarea = (label: string, def: string, opts: TextOpts = {}) =>
   ({ kind: 'textarea', label, default: def, ...opts }) as const satisfies TextareaField;
 export const link = (label: string, def: LinkValue, hint?: string) =>

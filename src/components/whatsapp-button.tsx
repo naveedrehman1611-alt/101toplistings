@@ -17,8 +17,9 @@ export function WhatsAppButton({
   number: string;
 }) {
   const pathname = usePathname();
-  // Not inside the admin panel or the user dashboard, only on the public site.
-  const hidden = ['/admin', '/dashboard'].some(
+  // Only on the public site. An order page has WhatsApp buttons of its own, which
+  // carry the order; this one would cover them and open an empty chat.
+  const hidden = ['/admin', '/dashboard', '/order'].some(
     (base) => pathname === base || pathname.startsWith(`${base}/`),
   );
   if (hidden) return null;

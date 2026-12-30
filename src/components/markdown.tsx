@@ -165,7 +165,7 @@ function inline(text: string, linkCls = LINK_CLS): ReactNode[] {
 }
 
 /**
- * Only http(s) and same-site relative links. Anything with a scheme
+ * Only http(s), a plain mailto: address and same-site relative links. Anything with a scheme
  * (javascript:, data:, vbscript:...) or a protocol-relative "//host" is refused.
  * Control characters and whitespace are rejected outright because browsers
  * strip them, which is how "java\tscript:" sneaks past naive checks.
@@ -175,6 +175,8 @@ export function safeHref(href: string): string | null {
   // Browsers read a backslash as a slash, so "/\evil.com" is protocol-relative.
   if (href.includes('\\') || href.startsWith('//')) return null;
   if (/^https?:\/\/[^/]/i.test(href)) return href;
+  // An address on its own: no ?subject= or other headers.
+  if (/^mailto:[^@?&]+@[^@?&]+$/i.test(href)) return href;
   if (/^[^/?#]*:/.test(href)) return null;
   // A post written before a route change can link to a URL that now redirects.
   return canonicalHref(href);

@@ -7,6 +7,7 @@ import type { ListingFormOptions } from '@/lib/listing-options';
 import type { Photos } from './photos';
 
 export type Saved = Extract<SaveResult, { ok: true }>;
+type Duplicate = NonNullable<Extract<SaveResult, { ok: false }>['duplicate']>;
 
 /**
  * Sends a listing form: check it here, save it, send its images, and for a new
@@ -38,6 +39,9 @@ export function useListingSave({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [jump, setJump] = useState(0);
+  const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
+  // Said once, it holds for every later save of this form.
+  const branch = useRef(false);
   const running = useRef(false);
 
   // After the messages are on the page: go to the first, in reading order.
@@ -73,18 +77,23 @@ export function useListingSave({
       complete,
       terms,
       siteReview,
+      anotherBranch,
     }: {
       intent: 'draft' | 'submit';
       complete: boolean;
       terms: boolean;
       siteReview?: SiteReviewStep | null;
+      /** The owner said this is not the listing they already have. */
+      anotherBranch?: boolean;
     },
   ): Promise<Saved | null> {
     if (running.current) return null;
+    if (anotherBranch) branch.current = true;
     const data = () => {
       const fd = new FormData(form);
       fd.set('id', id);
       fd.set('intent', intent);
+      if (branch.current) fd.set('another_branch', 'on');
       return fd;
     };
     const problems = {
@@ -109,6 +118,12 @@ export function useListingSave({
     running.current = true;
     setErrors({});
     setMessage(null);
+    setDuplicate(null);
+    const refused = (r: Extract<SaveResult, { ok: false }>) => {
+      if (!r.duplicate) return fail(r.error, r.fields);
+      setDuplicate(r.duplicate);
+      return null;
+    };
     const send = async (): Promise<SaveResult> => {
       try {
         return await action(data());
@@ -126,7 +141,7 @@ export function useListingSave({
       let result: SaveResult | null = null;
       if (!isStored) {
         result = await send();
-        if (!result.ok) return fail(result.error, result.fields);
+        if (!result.ok) return refused(result);
         isStored = true;
         setStored(true);
         // From here a reload opens the saved draft instead of an empty form.
@@ -144,7 +159,7 @@ export function useListingSave({
       if (!result?.ok || intent !== 'draft') {
         setBusy('Finishing…');
         result = await send();
-        if (!result.ok) return fail(result.error, result.fields);
+        if (!result.ok) return refused(result);
       }
       return result;
     } finally {
@@ -153,5 +168,5 @@ export function useListingSave({
     }
   }
 
-  return { save, busy, errors, message, clearError, listingId: stored ? id : null };
+  return { save, busy, errors, message, duplicate, clearError, listingId: stored ? id : null };
 }

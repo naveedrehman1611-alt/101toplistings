@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { useEffect } from 'react';
+import { useConsent } from '@/lib/consent';
 
 const SCRIPT = 'https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js';
 
@@ -27,7 +28,7 @@ function drawAll() {
 /**
  * Trustpilot's own "Review us on Trustpilot" button (their Review Collector
  * widget). The link inside is in the page's HTML, and it is what stays when the
- * script is blocked or has not arrived yet. next/script loads the script once
+ * script is blocked, has not arrived yet, or the visitor has not accepted cookies. next/script loads the script once
  * for the whole site, also after moving to another page without a reload. The
  * height is reserved, so nothing jumps.
  */
@@ -41,8 +42,11 @@ export function TrustpilotWidget({
   label?: string;
   className?: string;
 }) {
+  const allowed = useConsent() === 'accept';
   // The script may have arrived with an earlier page.
-  useEffect(drawAll, []);
+  useEffect(() => {
+    if (allowed) drawAll();
+  }, [allowed]);
 
   return (
     <div className={`relative h-[52px] w-full max-w-full overflow-hidden ${className}`}>
@@ -64,7 +68,9 @@ export function TrustpilotWidget({
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </div>
-      <Script id="trustpilot" src={SCRIPT} strategy="lazyOnload" onLoad={drawAll} />
+      {allowed ? (
+        <Script id="trustpilot" src={SCRIPT} strategy="lazyOnload" onLoad={drawAll} />
+      ) : null}
     </div>
   );
 }

@@ -148,6 +148,7 @@ function ScalarInput({
             id={id}
             value={value as string}
             maxLength={field.max ?? 300}
+            required={field.required}
             onChange={(e) => onChange(e.target.value)}
             className={`${inputCls} h-10`}
           />

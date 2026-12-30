@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Button } from '@/components/ui';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { PageHero } from '@/components/page-hero';
 import { seoMetadata } from '@/lib/seo';
@@ -9,12 +9,15 @@ import { lines, type SectionValues } from '@/lib/content/schema';
 import type { PRICING_PAGE } from '@/lib/content/pages/company';
 import { InlineMarkdown } from '@/components/markdown';
 import { HighlightedHeading } from '@/components/company/highlighted';
+import { dollars } from '@/lib/order';
+import { quoteHref, servicePage, type ServicePage } from '@/lib/service-pages';
+import { PRICES_ID, getServicePrices, type ServicePrices } from '@/lib/service-pricing';
 
 export const revalidate = 3600;
 
-const TITLE = 'Business Listing & SEO Pricing | Choose a Plan';
+const TITLE = 'Pricing for Listings, SEO & Websites';
 const DESCRIPTION =
-  'Business listing and SEO pricing: list your business free, ask for a quote on a featured listing, or get a custom quote for SEO and marketing services.';
+  'List your business free, or see package prices for SEO, content, link building and websites. You get the final price in writing before you pay.';
 
 export async function generateMetadata(): Promise<Metadata> {
   return seoMetadata('/pricing', {
@@ -27,10 +30,35 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Sections = (typeof PRICING_PAGE)['sections'];
 type Content = { [K in keyof Sections]: SectionValues<Sections[K]> };
+type Priced = { service: ServicePage; prices: ServicePrices | null };
+
+const SEO = ['content-marketing', 'digital-marketing', 'link-building'];
+const WEB = ['web-development', 'wordpress-development'];
+
+const priced = (slugs: string[]): Promise<Priced[]> =>
+  Promise.all(
+    slugs.map(async (slug) => ({
+      service: servicePage(slug)!,
+      prices: await getServicePrices(slug),
+    })),
+  );
 
 export default async function PricingPage() {
-  const { hero, plans, factors } = await getPageContent('pricing');
+  const [{ hero, plans, seo, web, factors }, seoServices, webServices] = await Promise.all([
+    getPageContent('pricing'),
+    priced(SEO),
+    priced(WEB),
+  ]);
   const trail = [{ label: 'Home', href: '/' }, { label: 'Pricing' }];
+  const parts = [
+    { id: 'business-listing', c: plans },
+    { id: 'seo-and-marketing', c: seo },
+    { id: 'websites', c: web },
+  ].filter((p) => p.c.visible);
+  const lowest = [...seoServices, ...webServices]
+    .map((s) => s.prices?.from ?? '')
+    .filter((p) => dollars(p) !== null)
+    .sort((a, b) => dollars(a)! - dollars(b)!)[0];
 
   return (
     <>
@@ -41,72 +69,171 @@ export default async function PricingPage() {
         heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
         subheading={hero.intro}
         stats={[
-          { value: plans.plans.length, label: hero.stat_plans },
           { value: hero.stat_value, label: hero.stat_label },
-        ].filter((s) => s.label)}
-      />
-
-      <div className="container-page py-12">
-        {plans.visible ? <PlansSection c={plans} /> : null}
-        {factors.visible ? <FactorsSection c={factors} first={!plans.visible} /> : null}
-      </div>
-    </>
-  );
-}
-
-function PlansSection({ c }: { c: Content['plans'] }) {
-  return (
-    <>
-      <h2 className="font-headline-md text-headline-md">{c.heading}</h2>
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {c.plans.map((p, i) => {
-          const actions = [
-            { ...p.primary, ghost: false },
-            { ...p.secondary, ghost: true },
-          ].filter((a) => a.label && a.href);
-          return (
-            <div key={i} className="surface-card flex flex-col p-6">
-              <div className="bg-surface-container-low text-primary-container mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
-                <Icon name={p.icon} size={26} />
-              </div>
-              <h3 className="font-title-md text-title-md">{p.name}</h3>
-              <p className="font-headline-sm text-headline-sm mt-1">{p.price}</p>
-              <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">{p.body}</p>
-              <ul className="mt-4 space-y-2 text-sm">
-                {lines(p.points).map((pt, j) => (
-                  <li key={j} className="flex items-start gap-2">
-                    <Icon
-                      name="check_circle"
-                      size={18}
-                      className="text-primary-container mt-0.5 shrink-0"
-                    />
-                    <span>{pt}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex flex-wrap gap-3 pt-2 lg:mt-auto">
-                {actions.map((a, j) => (
-                  <Button key={j} href={a.href} variant={a.ghost ? 'ghost' : 'primary'}>
-                    {a.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function FactorsSection({ c, first }: { c: Content['factors']; first: boolean }) {
-  return (
-    <>
-      <h2
-        className={
-          first ? 'font-headline-md text-headline-md' : 'font-headline-md text-headline-md mt-16'
-        }
+          { value: lowest, label: hero.stat_from },
+          { value: hero.stat3_value, label: hero.stat3_label },
+        ].filter((s) => s.value && s.label)}
       >
+        {parts.length > 1 ? (
+          <nav aria-label="On this page" className="flex flex-wrap gap-2.5">
+            {parts.map((p) => (
+              <a
+                key={p.id}
+                href={`#${p.id}`}
+                className="rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {p.c.jump}
+              </a>
+            ))}
+          </nav>
+        ) : null}
+      </PageHero>
+
+      <div className="container-page grid gap-16 py-12 lg:py-16">
+        {plans.visible ? <ListingPart c={plans} /> : null}
+        {seo.visible ? (
+          <Part id="seo-and-marketing" heading={seo.heading} intro={seo.intro}>
+            {seoServices.map((s) => (
+              <ServiceSummary key={s.service.slug} {...s} t={seo} />
+            ))}
+            <PlanCard
+              icon="monitoring"
+              name={seo.other_name}
+              price={seo.other_price}
+              body={seo.other_body}
+              actions={[seo.other_primary, seo.other_secondary]}
+            />
+          </Part>
+        ) : null}
+        {web.visible ? (
+          <Part id="websites" heading={web.heading} intro={web.intro}>
+            {webServices.map((s) => (
+              <ServiceSummary key={s.service.slug} {...s} t={seo} />
+            ))}
+          </Part>
+        ) : null}
+        {factors.visible ? <FactorsSection c={factors} /> : null}
+      </div>
+    </>
+  );
+}
+
+function Part({
+  id,
+  heading,
+  intro,
+  children,
+}: {
+  id: string;
+  heading: string;
+  intro: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24">
+      <h2 id={`${id}-heading`} className="font-headline-md text-headline-md">
+        {heading}
+      </h2>
+      {intro ? (
+        <p className="mt-2 max-w-2xl leading-relaxed text-[var(--text-muted)]">{intro}</p>
+      ) : null}
+      <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function PlanCard({
+  icon,
+  name,
+  price,
+  body,
+  points = [],
+  actions,
+}: {
+  icon: IconName;
+  name: string;
+  price: string;
+  body: string;
+  points?: string[];
+  /** The first is the main button; one without a label or an address is left out. */
+  actions: { label: string; href: string }[];
+}) {
+  const shown = actions.filter((a) => a.label && a.href);
+  return (
+    <div className="surface-card flex min-w-0 flex-col p-6">
+      <div className="bg-surface-container-low text-primary-container mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
+        <Icon name={icon} size={26} />
+      </div>
+      <h3 className="font-title-md text-title-md">{name}</h3>
+      <p className="font-headline-sm text-headline-sm mt-1 wrap-break-word">{price}</p>
+      <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">{body}</p>
+      {points.length ? (
+        <ul className="mt-4 space-y-2 text-sm">
+          {points.map((pt, j) => (
+            <li key={j} className="flex items-start gap-2">
+              <Icon
+                name="check_circle"
+                size={18}
+                className="text-primary-container mt-0.5 shrink-0"
+              />
+              <span>{pt}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {shown.length ? (
+        <div className="mt-auto flex flex-wrap gap-3 pt-6">
+          {shown.map((a, j) => (
+            <Button key={j} href={a.href} variant={j ? 'ghost' : 'primary'}>
+              {a.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ListingPart({ c }: { c: Content['plans'] }) {
+  return (
+    <Part id="business-listing" heading={c.heading} intro={c.intro}>
+      {c.plans.map((p, i) => (
+        <PlanCard
+          key={i}
+          icon={p.icon}
+          name={p.name}
+          price={p.price}
+          body={p.body}
+          points={lines(p.points)}
+          actions={[p.primary, p.secondary]}
+        />
+      ))}
+    </Part>
+  );
+}
+
+/** One service's packages in short: the names and prices are the cards on its page. */
+function ServiceSummary({ service, prices, t }: Priced & { t: Content['seo'] }) {
+  return (
+    <PlanCard
+      icon={service.icon}
+      name={service.name}
+      price={prices ? `${t.from_label} ${prices.from}`.trim() : t.ask_price}
+      body={prices?.intro ?? service.intro}
+      points={prices?.cards.map((c) => `${c.name}: ${c.price} ${c.per}`)}
+      actions={
+        prices
+          ? [{ label: t.packages_button, href: `${service.path}#${PRICES_ID}` }]
+          : [{ label: t.ask_price, href: quoteHref(service.slug) }]
+      }
+    />
+  );
+}
+
+function FactorsSection({ c }: { c: Content['factors'] }) {
+  return (
+    <section aria-labelledby="pricing-factors">
+      <h2 id="pricing-factors" className="font-headline-md text-headline-md">
         {c.heading}
       </h2>
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -122,6 +249,6 @@ function FactorsSection({ c, first }: { c: Content['factors']; first: boolean })
           <InlineMarkdown text={c.note} linkClassName="text-brand-700 hover:underline" />
         </p>
       ) : null}
-    </>
+    </section>
   );
 }

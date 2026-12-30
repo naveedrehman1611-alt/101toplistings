@@ -11,6 +11,8 @@ import type { PageSpec } from './schema';
 import { HOME_PAGE } from './pages/home';
 import { COMPANY_PAGES } from './pages/company';
 import { SERVICES_PAGES } from './pages/services';
+import { POLICY_PAGES } from './pages/policies';
+import { SERVICE_PRICING_PAGE } from './pages/pricing';
 import { DIRECTORY_PAGES } from './pages/directory';
 import { TOOLS_PAGES } from './pages/tools';
 import { GLOBAL_PAGES } from './pages/global';
@@ -18,7 +20,9 @@ import { GLOBAL_PAGES } from './pages/global';
 export const CONTENT_PAGES = {
   home: HOME_PAGE,
   ...COMPANY_PAGES,
+  service_pricing: SERVICE_PRICING_PAGE,
   ...SERVICES_PAGES,
+  ...POLICY_PAGES,
   ...DIRECTORY_PAGES,
   ...TOOLS_PAGES,
   ...GLOBAL_PAGES,

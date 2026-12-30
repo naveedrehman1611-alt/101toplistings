@@ -60,7 +60,7 @@ export default async function EditOwnListing({
       <div className="mt-6">
         <OwnerListingForm
           // A fresh form after each save, so it starts from what was stored.
-          key={JSON.stringify(value)}
+          formKey={JSON.stringify(value)}
           id={l.id}
           value={value}
           options={options}

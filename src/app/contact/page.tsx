@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { findSection, getPageSections, getSettings, settingText } from '@/lib/queries';
 import { InlineMarkdown } from '@/components/markdown';
+import { ActionForm, SubmitButton } from '@/components/action-form';
 import { PageHero } from '@/components/page-hero';
 import { submitContact } from '@/lib/public-actions';
 import { seoMetadata } from '@/lib/seo';
@@ -142,12 +143,11 @@ export default async function ContactPage({
   searchParams: Promise<{
     sent?: string;
     form?: string;
-    error?: string;
     subject?: string | string[];
     service?: string | string[];
   }>;
 }) {
-  // Reading ?sent / ?error / ?subject makes this page render per request.
+  // Reading ?sent / ?subject makes this page render per request.
   const sp = await searchParams;
   const [content, sections, settings] = await Promise.all([
     getPageContent('contact'),
@@ -226,15 +226,7 @@ export default async function ContactPage({
               ) : null}
             </div>
           ) : (
-            <form action={submitContact} className="mt-8 space-y-5">
-              {sp.error ? (
-                <p
-                  role="alert"
-                  className="border-error/30 bg-error-container/40 text-on-error-container rounded-xl border px-4 py-3 text-sm"
-                >
-                  {sp.error}
-                </p>
-              ) : null}
+            <ActionForm action={submitContact} className="mt-8 space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="relative">
                   <input
@@ -315,21 +307,11 @@ export default async function ContactPage({
                   <Required />
                 </label>
               </div>
-              {/* Honeypot: hidden from people and assistive tech, filled in by bots. */}
-              <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-                <label>
-                  Website
-                  <input name="website" tabIndex={-1} autoComplete="off" />
-                </label>
-              </div>
-              <button
-                type="submit"
-                className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 shadow-xs transition hover:shadow-[0_4px_12px_rgba(12,130,38,0.25)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-              >
+              <SubmitButton className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 shadow-xs transition hover:shadow-[0_4px_12px_rgba(12,130,38,0.25)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden">
                 {form.button}
                 <SendIcon className="size-4" />
-              </button>
-            </form>
+              </SubmitButton>
+            </ActionForm>
           )}
         </section>
       </div>

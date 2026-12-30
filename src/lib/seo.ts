@@ -75,6 +75,11 @@ export const SEO_ROUTES = [
   { route: '/contact', label: 'Contact' },
   { route: '/privacy', label: 'Privacy policy' },
   { route: '/terms', label: 'Terms of use' },
+  { route: '/cookie-policy', label: 'Cookie policy' },
+  { route: '/service-terms', label: 'Service terms' },
+  { route: '/refund-policy', label: 'Refund policy' },
+  { route: '/listing-policy', label: 'Listing and review policy' },
+  { route: '/advertising-policy', label: 'Advertising and content policy' },
   // Always noindex: result pages are thin and endless. Not disallowed in
   // robots.ts, so crawlers can read that noindex. Its title and description
   // can still be changed.

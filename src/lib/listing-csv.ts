@@ -12,6 +12,7 @@ export const LISTING_CSV_COLUMNS = [
   'status',
   'verification',
   'is_featured',
+  'show_social',
   'category',
   'city',
   'tagline',

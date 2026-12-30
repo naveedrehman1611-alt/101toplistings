@@ -163,7 +163,11 @@ export function ListingSections({
         <AmenitiesField amenities={options.amenities} chosen={value?.amenities ?? []} />
       </FormCard>
 
-      <FormCard number={6} title="Social profiles" description="Optional.">
+      <FormCard
+        number={6}
+        title="Social profiles"
+        description="Optional. Shown on your page with a Featured plan. We may also use these to contact you about your listing."
+      >
         {SOCIALS.map((s) => (
           <TextField
             key={s.key}

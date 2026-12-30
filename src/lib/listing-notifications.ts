@@ -5,7 +5,9 @@ import { getSettings, settingText } from './queries';
 import { TRUSTPILOT_KEY } from './site-reviews';
 import { whatsappHref, whatsappNumber } from './whatsapp';
 import {
+  BRAND_COLOR,
   adminEmails,
+  emailLayout as layout,
   escapeHtml,
   escapeSlack,
   postToSlack,
@@ -26,8 +28,6 @@ import type { createClient } from './supabase-server';
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-const BRAND_COLOR = '#0c8226';
-
 async function siteInfo() {
   const settings = await getSettings().catch(() => ({}) as Record<string, unknown>);
   const brand = settingText(settings, 'brand.name', 'RankYouSite').trim() || 'RankYouSite';
@@ -38,24 +38,6 @@ async function siteInfo() {
     whatsapp: whatsappNumber(settings),
     trustpilot: settingText(settings, TRUSTPILOT_KEY).trim(),
   };
-}
-
-/** A plain, table-based layout: the one HTML structure every mail client renders. */
-function layout(brand: string, heading: string, bodyHtml: string): string {
-  return `<!doctype html><html><body style="margin:0;background:#f4f6f5;font-family:Arial,Helvetica,sans-serif;color:#12212b">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f5;padding:24px 12px">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:${BRAND_COLOR};color:#ffffff;padding:18px 24px;font-size:18px;font-weight:bold">${escapeHtml(brand)}</td></tr>
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">${heading}</h1>
-${bodyHtml}
-</td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid #e3e8e5;font-size:12px;color:#5b6b66">
-${escapeHtml(brand)} · <a href="${SITE_URL}" style="color:#5b6b66">${escapeHtml(SITE_URL.replace(/^https?:\/\//, ''))}</a>
-</td></tr>
-</table>
-</td></tr></table></body></html>`;
 }
 
 function button(href: string, label: string): string {
@@ -178,13 +160,13 @@ export function notifyListingSubmitted(s: Submission): void {
         sendEmail(brand, {
           to: s.submitter.email,
           replyTo,
-          subject: `We received ${s.name}, and it is now under review`,
-          text: `Thanks for submitting ${s.name} to ${brand}.\n\n1. Submitted - done\n2. Under review - now. Our team checks every listing, usually within 24 to 48 hours.\n3. Live - we will email you as soon as it is approved.\n\nTrack the status any time: ${dashboard}`,
+          subject: `${s.name} has been sent for approval`,
+          text: `Your listing ${s.name} has been sent. Please wait for approval.\n\n1. Submitted - done\n2. Under review - now. Our team checks every listing, usually within 24 to 48 hours.\n3. Live - we will email you as soon as it is approved.\n\nTrack the status any time: ${dashboard}`,
           html: layout(
             brand,
-            'Your listing is under review',
+            'Your listing has been sent',
             p(
-              `Thanks for submitting <strong>${escapeHtml(s.name)}</strong> to ${escapeHtml(brand)}.`,
+              `<strong>${escapeHtml(s.name)}</strong> has been sent to ${escapeHtml(brand)}. Please wait for approval.`,
             ) +
               stepsHtml(2) +
               p(

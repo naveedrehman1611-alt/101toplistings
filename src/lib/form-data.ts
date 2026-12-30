@@ -57,6 +57,17 @@ export function slugFrom(fd: FormData, nameKey = 'name'): string {
   return s;
 }
 
+/**
+ * A bot filled in the honeypot, or sent the form faster than anyone can write.
+ * Caught submissions are kept and flagged rather than dropped, so admin can see
+ * them; nobody is emailed about them.
+ */
+export function isBot(fd: FormData): boolean {
+  if (text(fd, 'website', 200)) return true;
+  const took = Number(text(fd, 'took', 20) ?? NaN);
+  return Number.isFinite(took) && took < 2000;
+}
+
 /** A validation failure whose message is safe to show the user. */
 export class FormError extends Error {}
 

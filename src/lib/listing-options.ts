@@ -110,6 +110,8 @@ export type EditableListing = {
   status: string;
   verification: string;
   is_featured: boolean;
+  /** Added by migration 0040: the links are on the public page. Staff only. */
+  show_social?: boolean;
   seo_title: string | null;
   seo_description: string | null;
   owner_user_id: string | null;
@@ -135,9 +137,9 @@ export type ListingToEdit = {
 
 const COLUMNS =
   'id, name, slug, tagline, description, category_id, phone_primary, phone_secondary, email, website, address, postal_code, country_id, region_id, city_id, area_id, latitude, longitude, social_links, status, verification, is_featured, seo_title, seo_description, owner_user_id, rejection_note';
-/** Added by migration 0030. */
+/** Added by migrations 0030 and 0040. */
 const NEW_COLUMNS =
-  'whatsapp, services, google_maps_url, requested_country, requested_region, requested_city';
+  'whatsapp, services, google_maps_url, requested_country, requested_region, requested_city, show_social';
 
 /** One listing with everything its form shows; null when there is none the reader may see. */
 export async function getListingToEdit(

@@ -107,8 +107,6 @@ const footer = defineSection({
       hint: 'Leave it blank to hide the line.',
     }),
     rights: text('Text after the copyright name', 'All rights reserved.', { max: 80 }),
-    privacy: link('Privacy link', { label: 'Privacy Policy', href: '/privacy' }),
-    terms: link('Terms link', { label: 'Terms of Service', href: '/terms' }),
     back_to_top: text('"Back to Top" button', 'Back to Top', { max: 30 }),
     newsletter: text('Newsletter email box', 'Your email: monthly tips for local businesses', {
       max: 80,
@@ -225,6 +223,24 @@ const whatsapp = defineSection({
   },
 });
 
+const cookies = defineSection({
+  label: 'Cookie bar',
+  description:
+    'Asks visitors before Google Analytics and the Trustpilot button load. It cannot be hidden: without an answer neither of them ever loads.',
+  hideable: false,
+  fields: {
+    text: textarea(
+      'Text',
+      'We would like to use cookies to count visits and see which pages need work. Nothing is loaded until you accept.',
+      { max: 300 },
+    ),
+    policy_label: text('Link to the cookie policy', 'Cookie policy', { max: 40 }),
+    accept: text('Accept button', 'Accept', { max: 20, required: true }),
+    decline: text('Decline button', 'Decline', { max: 20, required: true }),
+    settings_label: text('Footer link that opens it again', 'Cookie settings', { max: 40 }),
+  },
+});
+
 const SITE = definePage({
   label: 'Site-wide: header, footer and buttons',
   path: '/',
@@ -237,6 +253,7 @@ const SITE = definePage({
     footer_ai_services,
     footer_extra,
     whatsapp,
+    cookies,
   },
 });
 

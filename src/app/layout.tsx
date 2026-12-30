@@ -4,6 +4,7 @@ import './globals.css';
 import { Header } from '@/components/header';
 import { Footer, type FooterSocial } from '@/components/footer';
 import { BackToTop } from '@/components/back-to-top';
+import { CookieBanner } from '@/components/cookie-banner';
 import { WhatsAppButton } from '@/components/whatsapp-button';
 import { whatsappNumber } from '@/lib/whatsapp';
 import { getMenu, getSettings, settingText } from '@/lib/queries';
@@ -16,6 +17,7 @@ import { ErrorContentProvider } from '@/components/error-content';
 import { SiteChrome } from '@/components/site-chrome';
 import { toolsWithCopy } from '@/components/tools/tool-page';
 import { FOUNDER_ID } from '@/lib/founder';
+import { visiblePolicies } from '@/lib/policies';
 import { TRUSTPILOT_KEY } from '@/lib/site-reviews';
 import GoogleAnalytics from './google-analytics';
 
@@ -69,13 +71,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Content reads go through the cached anon client, like settings and menus,
   // so every public route stays statically cacheable.
-  const [settings, nav, mobileNav, site, errors, toolsHub] = await Promise.all([
+  const [settings, nav, mobileNav, site, errors, toolsHub, policies] = await Promise.all([
     getSettings(),
     getMenu('header', 'Primary'),
     getMenu('mobile', 'Mobile'),
     getPageContent('site'),
     getPageContent('errors'),
     getPageContent('free_tools'),
+    visiblePolicies(),
   ]);
 
   const brand = settingText(settings, 'brand.name', 'RankYouSite');
@@ -193,18 +196,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             address={address}
             social={social}
             trustpilot={trustpilot}
+            policies={policies}
             content={{
               footer: site.footer,
               footer_quick_links: site.footer_quick_links,
               footer_core_services: site.footer_core_services,
               footer_ai_services: site.footer_ai_services,
               footer_extra: site.footer_extra,
+              cookies: site.cookies,
             }}
           />
           <BackToTop />
           {site.whatsapp.visible ? (
             <WhatsAppButton content={site.whatsapp} number={whatsapp} />
           ) : null}
+          <CookieBanner
+            content={site.cookies}
+            policy={policies.some((p) => p.id === 'cookie_policy')}
+          />
         </SiteChrome>
         <GoogleAnalytics />
       </body>

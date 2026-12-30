@@ -5,6 +5,7 @@ import { Icon } from '@/components/icon';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { InlineMarkdown } from '@/components/markdown';
 import { PageHero } from '@/components/page-hero';
+import { PriceCards } from '@/components/pricing/price-cards';
 import { HubSectionHeader } from '@/components/services-hub/hub-section-header';
 import { HubCtaBand, HUB_BUTTON } from '@/components/services-hub/hub-cta-band';
 import { ServiceCard } from '@/components/services-hub/service-card';
@@ -18,11 +19,35 @@ import {
   servicePage,
   type ServicePage,
 } from '@/lib/service-pages';
+import { PRICES_ID, getServicePrices, type ServicePrices } from '@/lib/service-pricing';
+import { dollars, isMonthly } from '@/lib/order';
 import { hubTitle } from '@/lib/services-hub';
 import { SITE_URL } from '@/lib/supabase';
 import { whatsappHref, whatsappNumber } from '@/lib/whatsapp';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Offers for the Service schema: the same names and prices as the cards on the page. */
+function priceSchema(prices: ServicePrices, url: string) {
+  const offers = prices.cards.flatMap((c) => {
+    const price = dollars(c.price);
+    if (price === null) return [];
+    const spec = isMonthly(c.per)
+      ? { '@type': 'UnitPriceSpecification', price, priceCurrency: 'USD', unitCode: 'MON' }
+      : /\band up\b/i.test(c.per)
+        ? { '@type': 'PriceSpecification', minPrice: price, priceCurrency: 'USD' }
+        : null;
+    return [
+      {
+        '@type': 'Offer',
+        name: c.name,
+        url: `${url}#${PRICES_ID}`,
+        ...(spec ? { priceSpecification: spec } : { price, priceCurrency: 'USD' }),
+      },
+    ];
+  });
+  return offers.length ? { offers } : {};
+}
 
 /**
  * Shared layout for the SEO service pages, /digital-marketing and the web
@@ -54,11 +79,12 @@ export async function ServicePageView({
   /** Matching directory categories, for industry pages (src/lib/service-directory.ts). */
   directory?: { label: string; href: string }[];
 }) {
-  const [pages, t, hub, settings] = await Promise.all([
+  const [pages, t, hub, settings, prices] = await Promise.all([
     getPageContent('service'),
     getPageContent('service_template'),
     getPageContent('seo_services'),
     getSettings(),
+    getServicePrices(page.slug),
   ]);
   // Every service has a section; the fallbacks only cover a slug added without one.
   const c = pages[serviceKey(page.slug)] as (typeof pages)[string] | undefined;
@@ -93,6 +119,7 @@ export async function ServicePageView({
     url: `${SITE_URL}${page.path}`,
     provider: { '@id': `${SITE_URL}/#organization` },
     areaServed: page.areaServed ?? DEFAULT_AREA_SERVED,
+    ...(prices ? priceSchema(prices, `${SITE_URL}${page.path}`) : {}),
   };
   const related = page.related.flatMap((slug) =>
     extraSlugs.includes(slug) ? [] : (servicePage(slug) ?? []),
@@ -107,12 +134,19 @@ export async function ServicePageView({
         t.hero.whatsapp_message.replaceAll('{service}', page.name).trim() || undefined,
       )
     : '';
-  // A list emptied in the admin drops its figure and its block.
-  const stats = [
-    { value: includes.length, label: t.hero.stat_includes },
-    { value: steps.length, label: t.hero.stat_steps },
-    { value: faq.length, label: t.hero.stat_faq },
-  ].filter((s) => s.value > 0);
+  // What we promise, never a count of what is on the page.
+  const stats = (
+    prices?.promises.length
+      ? prices.promises
+      : [
+          {
+            value: t.hero.tile1_value,
+            label: isWeb ? t.hero.tile1_label_web : t.hero.tile1_label,
+          },
+          { value: t.hero.tile2_value, label: t.hero.tile2_label },
+          { value: t.hero.tile3_value, label: t.hero.tile3_label },
+        ]
+  ).filter((s) => s.value && s.label);
   const showIncluded = t.included.visible && includes.length > 0;
   const showRelated = t.related.visible && related.length > 0;
   const links = [...directory, ...guides];
@@ -124,6 +158,15 @@ export async function ServicePageView({
       <JsonLd data={service} />
       <PageHero trail={trail} eyebrow={eyebrow} heading={h1} subheading={intro} stats={stats}>
         <div className="mt-2 flex flex-wrap gap-3">
+          {prices && t.hero.prices_button ? (
+            <a
+              href={`#${PRICES_ID}`}
+              className={`${HUB_BUTTON} bg-hero-green-light text-hero-navy hover:bg-white`}
+            >
+              <Icon name="sell" size={18} />
+              {t.hero.prices_button.replaceAll('{price}', prices.from).trim()}
+            </a>
+          ) : null}
           <Link
             href={cta.href}
             className={`${HUB_BUTTON} bg-primary-container hover:bg-primary text-white`}
@@ -196,8 +239,13 @@ export async function ServicePageView({
         </div>
       ) : null}
 
+      {prices ? <PriceCards prices={prices} /> : null}
+
       {t.steps.visible && steps.length > 0 ? (
-        <section aria-labelledby="sp-steps" className="bg-hero-strip py-16 lg:py-20">
+        <section
+          aria-labelledby="sp-steps"
+          className={`${prices ? 'bg-white' : 'bg-hero-strip'} py-16 lg:py-20`}
+        >
           <div className="container-page">
             <HubSectionHeader
               id="sp-steps"
