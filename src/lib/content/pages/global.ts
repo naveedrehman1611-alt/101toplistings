@@ -7,6 +7,7 @@ import {
   list,
   text,
   textarea,
+  toggle,
   type PageSpec,
   type SectionValues,
 } from '../schema';
@@ -89,8 +90,7 @@ const footerLink = { link: link('Link', { label: '', href: '/' }) };
 
 const footer = defineSection({
   label: 'Footer',
-  description:
-    'The navy block at the bottom of every page. The text about the site, contact details and social links are under Text and contact.',
+  description: 'The logo and the small texts of the navy block at the bottom of every page.',
   hideable: false,
   fields: {
     logo: image(
@@ -116,11 +116,54 @@ const footer = defineSection({
 });
 
 const footer_extra = defineSection({
-  label: 'Footer: extra column',
-  description: 'A fourth column of links. It is not shown until it has a link.',
+  label: 'Footer: Popular Categories column',
+  description:
+    'The fourth column of links in the footer: the categories with the most listings. With no links it is not shown.',
   fields: {
-    heading: text('Column heading', '', { max: 40 }),
-    links: list('Links', { noun: 'link', max: 15, item: footerLink, default: [] }),
+    heading: text('Column heading', 'Popular Categories', { max: 40 }),
+    links: list('Links', {
+      noun: 'link',
+      max: 25,
+      item: footerLink,
+      default: [
+        { link: { label: 'Software Houses', href: '/category/software-houses' } },
+        { link: { label: 'Contractors', href: '/category/contractors' } },
+        { link: { label: 'Law and Legal Services', href: '/category/law-legal-services' } },
+        { link: { label: 'Clinics', href: '/category/clinics' } },
+        { link: { label: 'Beauty and Spa', href: '/category/beauty-spa' } },
+        { link: { label: 'Plumbers', href: '/category/plumbers' } },
+        { link: { label: 'Digital Marketing', href: '/category/digital-marketing' } },
+        { link: { label: 'SEO Agencies', href: '/category/seo-agencies' } },
+      ],
+    }),
+  },
+});
+
+const profiles = defineSection({
+  label: 'Our other profiles',
+  description:
+    'Pages about us on other websites, such as Crunchbase. Google reads them in the page code, where they tell it that these profiles are ours. The social links and Trustpilot are already there, so leave them out.',
+  fields: {
+    items: list('Profiles', {
+      noun: 'profile',
+      max: 20,
+      item: {
+        name: text('Name', '', { max: 40, required: true }),
+        url: text('Address of our page there', '', {
+          max: 500,
+          required: true,
+          hint: 'The full https:// address. A page about a person (…/person/… or …/in/…) goes to the founder, not to the business.',
+        }),
+        in_footer: toggle('Show it in the footer too', false),
+      },
+      default: [
+        {
+          name: 'Crunchbase',
+          url: 'https://www.crunchbase.com/organization/rankyousite',
+          in_footer: false,
+        },
+      ],
+    }),
   },
 });
 
@@ -131,7 +174,7 @@ const footer_quick_links = defineSection({
     heading: text('Column heading', 'Quick Links', { max: 40 }),
     links: list('Links', {
       noun: 'link',
-      max: 15,
+      max: 25,
       item: footerLink,
       default: [
         { link: { label: 'Home', href: '/' } },
@@ -142,13 +185,14 @@ const footer_quick_links = defineSection({
         { link: { label: 'About Us', href: '/about' } },
         { link: { label: 'Contact Us', href: '/contact' } },
         { link: { label: 'Free SEO Audit', href: '/seo-audit' } },
-        { link: { label: 'SEO Consulting', href: '/seo-services/seo-consulting' } },
         { link: { label: 'Free SEO Tools', href: '/free-tools' } },
+        { link: { label: 'Pricing', href: '/pricing' } },
+        { link: { label: 'Our Projects', href: '/projects' } },
       ],
     }),
-    whatsapp_label: text('WhatsApp link (last, in green)', 'WhatsApp Us', {
+    whatsapp_label: text('WhatsApp link (last, in green)', '', {
       max: 40,
-      hint: 'Opens a WhatsApp chat. Leave blank to leave it out of this column.',
+      hint: 'Opens a WhatsApp chat. It is shown only while the WhatsApp line beside the contact details is blank.',
     }),
   },
 });
@@ -160,7 +204,7 @@ const footer_core_services = defineSection({
     heading: text('Column heading', 'Core SEO Services', { max: 40 }),
     links: list('Links', {
       noun: 'link',
-      max: 15,
+      max: 25,
       item: footerLink,
       default: [
         { link: { label: 'Local SEO Services', href: '/seo-services/local-seo' } },
@@ -185,7 +229,7 @@ const footer_ai_services = defineSection({
     heading: text('Column heading', 'AI & Platform SEO', { max: 40 }),
     links: list('Links', {
       noun: 'link',
-      max: 15,
+      max: 25,
       item: footerLink,
       default: [
         { link: { label: 'AEO Services', href: '/seo-services/aeo-services' } },
@@ -252,6 +296,7 @@ const SITE = definePage({
     footer_core_services,
     footer_ai_services,
     footer_extra,
+    profiles,
     whatsapp,
     cookies,
   },

@@ -59,7 +59,7 @@ export function ImageField({
 
   return (
     <div className="flex flex-col gap-2">
-      <input ref={input} type="hidden" name={name} defaultValue={initial?.id ?? ''} />
+      <input ref={input} type="hidden" name={name} value={image?.id ?? ''} readOnly />
       {image && !busy ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

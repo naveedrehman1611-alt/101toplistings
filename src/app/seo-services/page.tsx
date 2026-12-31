@@ -12,7 +12,9 @@ import { HubSectionHeader } from '@/components/services-hub/hub-section-header';
 import { ServiceCard } from '@/components/services-hub/service-card';
 import { IndustryTile } from '@/components/services-hub/industry-tile';
 import { HubCtaBand } from '@/components/services-hub/hub-cta-band';
+import { ProjectsSection } from '@/components/projects/project-card';
 import { chunk } from '@/lib/chunk';
+import { getProjects } from '@/lib/projects';
 
 export const revalidate = 3600;
 
@@ -30,10 +32,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ServicesPage() {
-  const [sections, content, services] = await Promise.all([
+  const [sections, content, services, template, projects, projectWords] = await Promise.all([
     getPageSections('services'),
     getPageContent('seo_services'),
     getPageContent('service'),
+    getPageContent('service_template'),
+    getProjects(),
+    getPageContent('projects'),
   ]);
   const { hero, groups: g, industries: ind, cta } = content;
   // A header kept in Admin → Pages (the older page sections) is shown until the hero
@@ -179,6 +184,17 @@ export default async function ServicesPage() {
             ) : null}
           </div>
         </div>
+      ) : null}
+
+      {template.projects.visible ? (
+        <ProjectsSection
+          id="hub-projects"
+          heading={template.projects.heading_seo}
+          projects={projects.filter((p) => p.on_seo)}
+          labels={projectWords.labels}
+          place="seo"
+          more={template.projects.more}
+        />
       ) : null}
 
       {cta.visible ? (

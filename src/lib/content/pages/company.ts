@@ -287,6 +287,69 @@ export const ABOUT_PAGE = definePage({
         ),
       },
     }),
+    team: defineSection({
+      label: 'Our team',
+      description:
+        'A card for each person, after the founder. Only real people; the section is not shown until it has a name in it.',
+      fields: {
+        heading: text('Heading', 'Meet our team', { max: 80 }),
+        intro: textarea(
+          'Intro text',
+          'The people who plan, build and look after your website and SEO.',
+          { max: 300 },
+        ),
+        members: list('Team members', {
+          noun: 'team member',
+          max: 40,
+          item: {
+            photo: image(
+              'Photo',
+              { src: '', alt: '' },
+              'A square photo of the face, 300×300 or larger. Without one the card shows the first letters of the name.',
+            ),
+            name: text('Name', '', { max: 80, required: true }),
+            role: text('Role', '', { max: 80, hint: 'Such as “Web developer”.' }),
+            body: textarea('About the person', '', { max: 300 }),
+            skills: text('Skills', '', {
+              max: 200,
+              hint: 'With a comma between them, such as “WordPress, Shopify, Next.js”.',
+            }),
+            profile_url: text('LinkedIn or profile address', '', {
+              max: 300,
+              hint: 'The full https:// address, or blank.',
+            }),
+          },
+          default: [],
+        }),
+      },
+    }),
+    projects: defineSection({
+      label: 'Completed projects',
+      description:
+        'The heading over the projects ticked for this page in Admin → Projects. With none ticked the section is not shown.',
+      fields: {
+        heading: text('Heading', 'Projects we have completed', { max: 80 }),
+        intro: textarea('Intro text', 'Real websites we planned, built and optimised.', {
+          max: 300,
+        }),
+        more: text('Link to all projects', 'See all projects', {
+          max: 60,
+          hint: 'Leave it blank for no link.',
+        }),
+      },
+    }),
+    testimonials: defineSection({
+      label: 'Testimonials',
+      description:
+        'The heading over the testimonials, which are the ones on the home page (Admin → Testimonials). With none published the section is not shown.',
+      fields: {
+        eyebrow: text('Small heading above', 'Testimonials', { max: 60 }),
+        heading: text('Heading', 'What Our Clients Say', { max: 120 }),
+        intro: textarea('Intro text', 'Businesses we have worked with, in their own words.', {
+          max: 400,
+        }),
+      },
+    }),
     why: defineSection({
       label: 'Why choose us panel',
       description: 'The rounded navy panel with buttons and the list of reasons.',

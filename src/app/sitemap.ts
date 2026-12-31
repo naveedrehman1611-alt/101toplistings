@@ -14,6 +14,7 @@ import {
   MIN_CITY_LISTINGS_TO_INDEX,
   getSitemapExclusions,
 } from '@/lib/seo';
+import { getProjects } from '@/lib/projects';
 import { visiblePolicies } from '@/lib/policies';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE } from '@/lib/service-pages';
 import { BLOG_CLUSTERS, getClusterPostCounts } from '@/lib/blog-clusters';
@@ -21,13 +22,14 @@ import { BLOG_CLUSTERS, getClusterPostCounts } from '@/lib/blog-clusters';
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [listings, cats, cities, posts, excluded, policies] = await Promise.all([
+  const [listings, cats, cities, posts, excluded, policies, projects] = await Promise.all([
     getSitemapListings(),
     getCategories(),
     getCities(),
     getSitemapPosts(),
     getSitemapExclusions(),
     visiblePolicies(),
+    getProjects(),
   ]);
   // A guide cluster with no published posts is noindex (see blog-clusters.ts),
   // so it joins the sitemap only once it has something to show.
@@ -58,6 +60,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(posts.length > 0 ? ['/blog'] : []),
     ...BLOG_CLUSTERS.filter((c) => (clusterCounts.get(c.slug) ?? 0) > 0).map((c) => c.path),
     '/about',
+    // Noindex while there are no projects.
+    ...(projects.length > 0 ? ['/projects'] : []),
     '/contact',
     TOOLS_BASE,
     ...LIVE_TOOLS.map(toolHref),
@@ -91,6 +95,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             : policies.some((x) => x.path === p)
               ? 0.3
               : 0.7,
+    })),
+    ...projects.map((p) => ({
+      url: `${SITE_URL}/projects/${p.slug}`,
+      lastModified: p.updated_at,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
     })),
     ...indexableCats.map((c) => ({
       url: `${SITE_URL}/category/${c.slug}`,

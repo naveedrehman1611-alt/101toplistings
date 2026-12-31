@@ -72,6 +72,7 @@ export const SEO_ROUTES = [
   { route: '/blog/seo', label: 'Blog: SEO guides' },
   { route: '/blog/digital-marketing', label: 'Blog: digital marketing guides' },
   { route: '/about', label: 'About' },
+  { route: '/projects', label: 'Projects' },
   { route: '/contact', label: 'Contact' },
   { route: '/privacy', label: 'Privacy policy' },
   { route: '/terms', label: 'Terms of use' },

@@ -110,6 +110,17 @@ export async function deleteMedia(fd: FormData) {
       );
     }
 
+    const { data: projects } = await supabase
+      .from('projects')
+      .select('name')
+      .or(`cover_id.eq.${id},logo_id.eq.${id},gallery.cs.{${id}}`)
+      .limit(1);
+    if (projects?.length) {
+      throw new FormError(
+        `This image is used by the project ${projects[0]!.name}. Remove it there first.`,
+      );
+    }
+
     // Before migration 0033 there is no such function, and no article to check.
     const { data: uses } = await supabase.rpc('blog_uses_of_media', { p_media: id });
     const titles = (uses ?? []) as string[];

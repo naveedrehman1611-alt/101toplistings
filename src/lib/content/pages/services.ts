@@ -443,6 +443,21 @@ const SERVICE_TEMPLATE_PAGE = definePage({
         count_many: text('Count label, several', 'Questions', { max: 30 }),
       },
     }),
+    projects: defineSection({
+      label: 'Completed projects',
+      description:
+        'The headings over the projects ticked in Admin → Projects, on /web-development-services and /seo-services. A page with none ticked has no such section.',
+      fields: {
+        heading_web: text('Heading on the web development page', 'Websites we have built', {
+          max: 80,
+        }),
+        heading_seo: text('Heading on the SEO page', 'SEO work we have done', { max: 80 }),
+        more: text('Link to all projects', 'See all projects', {
+          max: 60,
+          hint: 'Leave it blank for no link.',
+        }),
+      },
+    }),
     related: defineSection({
       label: 'Related services',
       description:

@@ -6,6 +6,7 @@ import { SiteLogo } from '@/components/site-logo';
 import { BackToTopLink } from '@/components/back-to-top';
 import { CookieSettingsButton } from '@/components/cookie-banner';
 import { TrustpilotWidget } from '@/components/trustpilot-widget';
+import { pageAddress } from '@/lib/footer-links';
 import { whatsappHref } from '@/lib/whatsapp';
 import type { SiteContent } from '@/lib/content/pages/global';
 
@@ -16,37 +17,46 @@ export type FooterContent = Pick<
   | 'footer_core_services'
   | 'footer_ai_services'
   | 'footer_extra'
+  | 'profiles'
   | 'cookies'
 >;
 
 type FooterLink = { label: string; href: string; external?: boolean; highlight?: boolean };
 
-/** The link columns, in order; each is a section the admin can hide. */
+/**
+ * The link columns, in order; each is a section the admin can hide. A page that
+ * two columns link to is shown once: a service column keeps it before Quick Links.
+ */
 function columns(
   content: FooterContent,
   whatsapp: string,
+  hide: string[],
 ): { title: string; links: FooterLink[] }[] {
-  const links = (items: { link: { label: string; href: string } }[]): FooterLink[] =>
-    items.filter((i) => i.link.label && i.link.href).map((i) => i.link);
-  const quick = content.footer_quick_links;
-  const core = content.footer_core_services;
-  const ai = content.footer_ai_services;
-  const extra = content.footer_extra;
-  return [
-    {
-      visible: quick.visible,
-      title: quick.heading,
-      links: [
-        ...links(quick.links),
-        ...(quick.whatsapp_label
-          ? [{ label: quick.whatsapp_label, href: whatsapp, external: true, highlight: true }]
-          : []),
-      ],
-    },
-    { visible: core.visible, title: core.heading, links: links(core.links) },
-    { visible: ai.visible, title: ai.heading, links: links(ai.links) },
-    { visible: extra.visible, title: extra.heading, links: links(extra.links) },
-  ].filter((column) => column.visible && column.links.length > 0);
+  const c = content;
+  const seen = new Set(hide);
+  const links = (column: {
+    visible: boolean;
+    links: { link: { label: string; href: string } }[];
+  }): FooterLink[] =>
+    column.visible
+      ? column.links
+          .map((i) => i.link)
+          .filter((l) => {
+            if (!l.label || !l.href) return false;
+            const page = pageAddress(l.href);
+            return seen.has(page) ? false : !!seen.add(page);
+          })
+      : [];
+  const core = { title: c.footer_core_services.heading, links: links(c.footer_core_services) };
+  const ai = { title: c.footer_ai_services.heading, links: links(c.footer_ai_services) };
+  const extra = { title: c.footer_extra.heading, links: links(c.footer_extra) };
+  const quick = { title: c.footer_quick_links.heading, links: links(c.footer_quick_links) };
+  const chat = c.footer_quick_links.whatsapp_label;
+  // The contact lines already have it, unless their label is blank.
+  if (c.footer_quick_links.visible && chat && !c.footer.whatsapp_label) {
+    quick.links.push({ label: chat, href: whatsapp, external: true, highlight: true });
+  }
+  return [quick, core, ai, extra].filter((column) => column.links.length > 0);
 }
 
 export type FooterSocial = {
@@ -188,6 +198,7 @@ export function Footer({
   social,
   trustpilot,
   policies,
+  hide = [],
   content,
 }: {
   brand: string;
@@ -206,11 +217,16 @@ export function Footer({
   trustpilot: string;
   /** The policy pages on show. */
   policies: { path: string; label: string }[];
+  /** Pages with nothing on them yet, which no column links to. */
+  hide?: string[];
   content: FooterContent;
 }) {
   const c = content.footer;
   const chat = whatsappHref(whatsapp);
-  const cols = columns(content, chat);
+  const cols = columns(content, chat, [...hide, ...policies.map((p) => p.path)]);
+  const profiles = content.profiles.visible
+    ? content.profiles.items.filter((p) => p.in_footer && p.name && /^https:\/\/\S+$/.test(p.url))
+    : [];
   return (
     <footer id="footer" className="bg-navy-950 w-full text-slate-300">
       {c.newsletter ? (
@@ -249,13 +265,7 @@ export function Footer({
                 </ContactRow>
               ) : null}
               {address ? (
-                <ContactRow
-                  icon="location_on"
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
-                  external
-                >
-                  {address}
-                </ContactRow>
+                <ContactRow icon="location_on">{address}</ContactRow>
               ) : c.no_address ? (
                 <ContactRow icon="public">{c.no_address}</ContactRow>
               ) : null}
@@ -283,6 +293,23 @@ export function Footer({
                       className="hover:border-brand-400 hover:text-brand-400 focus-visible:outline-brand-400 grid size-11 place-items-center rounded-lg border border-white/15 bg-white/5 text-slate-200 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       <SocialGlyph network={s.network} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {profiles.length > 0 ? (
+              <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[15px] font-medium">
+                {profiles.map((p) => (
+                  <li key={p.url}>
+                    <a
+                      href={p.url}
+                      target="_blank"
+                      rel="me noopener noreferrer"
+                      className={`text-slate-300 hover:text-white ${textLink}`}
+                    >
+                      {p.name}
                     </a>
                   </li>
                 ))}
@@ -352,10 +379,8 @@ export function Footer({
         <div className="mt-8 flex flex-col items-center justify-center gap-4 text-center sm:flex-row sm:gap-8">
           <p className="text-[14px] text-slate-400">
             © {new Date().getFullYear()}{' '}
-            <Link href="/" className={`font-semibold text-slate-200 hover:text-white ${textLink}`}>
-              {copyright.replace(/\.+$/, '')}
-            </Link>
-            . {c.rights}
+            <span className="font-semibold text-slate-200">{copyright.replace(/\.+$/, '')}</span>.{' '}
+            {c.rights}
           </p>
           <BackToTopLink
             label={c.back_to_top}

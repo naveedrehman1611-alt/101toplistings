@@ -1,3 +1,4 @@
+import { uniqueLinks } from '@/lib/identity';
 import { SITE_URL } from '@/lib/supabase';
 
 /**
@@ -16,8 +17,12 @@ export type FounderFields = {
   photo?: { src: string };
 };
 
-export function founderPersonSchema(f: FounderFields): Record<string, unknown> {
-  const profile = /^https?:\/\//.test(f.profile_url.trim()) ? f.profile_url.trim() : '';
+/** `profiles` are the founder's own pages elsewhere, added to the one on the About page. */
+export function founderPersonSchema(
+  f: FounderFields,
+  profiles: string[] = [],
+): Record<string, unknown> {
+  const sameAs = uniqueLinks([f.profile_url.trim(), ...profiles]);
   return {
     '@type': 'Person',
     '@id': FOUNDER_ID,
@@ -28,6 +33,6 @@ export function founderPersonSchema(f: FounderFields): Record<string, unknown> {
       ? { image: f.photo.src.startsWith('/') ? `${SITE_URL}${f.photo.src}` : f.photo.src }
       : {}),
     worksFor: { '@id': `${SITE_URL}/#organization` },
-    ...(profile ? { sameAs: [profile] } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
   };
 }

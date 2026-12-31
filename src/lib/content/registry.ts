@@ -10,6 +10,7 @@
 import type { PageSpec } from './schema';
 import { HOME_PAGE } from './pages/home';
 import { COMPANY_PAGES } from './pages/company';
+import { PROJECTS_PAGE } from './pages/projects';
 import { SERVICES_PAGES } from './pages/services';
 import { POLICY_PAGES } from './pages/policies';
 import { SERVICE_PRICING_PAGE } from './pages/pricing';
@@ -20,6 +21,7 @@ import { GLOBAL_PAGES } from './pages/global';
 export const CONTENT_PAGES = {
   home: HOME_PAGE,
   ...COMPANY_PAGES,
+  projects: PROJECTS_PAGE,
   service_pricing: SERVICE_PRICING_PAGE,
   ...SERVICES_PAGES,
   ...POLICY_PAGES,

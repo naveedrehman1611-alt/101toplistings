@@ -1,5 +1,6 @@
 import { getBlogPosts, getSettings, settingText } from '@/lib/queries';
 import { getPageContent } from '@/lib/content/get';
+import { getProjects } from '@/lib/projects';
 import { SITE_URL } from '@/lib/supabase';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE } from '@/lib/service-pages';
 import { LIVE_TOOLS, TOOLS_BASE, toolHref } from '@/lib/free-tools';
@@ -16,10 +17,11 @@ const line = (name: string, path: string, note?: string) =>
   `- [${name}](${SITE_URL}${path})${note ? `: ${note}` : ''}`;
 
 export async function GET() {
-  const [settings, posts, about] = await Promise.all([
+  const [settings, posts, about, projects] = await Promise.all([
     getSettings(),
     getBlogPosts(),
     getPageContent('about'),
+    getProjects(),
   ]);
   const brand = settingText(settings, 'brand.name', 'RankYouSite');
   const summary =
@@ -65,6 +67,14 @@ export async function GET() {
       line('All free tools', TOOLS_BASE),
       ...LIVE_TOOLS.map((t) => line(t.name, toolHref(t), t.summary)),
     ].join('\n'),
+    ...(projects.length > 0
+      ? [
+          [
+            '## Completed projects',
+            ...projects.map((p) => line(p.name, `/projects/${p.slug}`, p.summary)),
+          ].join('\n'),
+        ]
+      : []),
     ...(posts.length > 0
       ? [
           [

@@ -6,6 +6,8 @@ import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { InlineMarkdown } from '@/components/markdown';
 import { PageHero } from '@/components/page-hero';
 import { PriceCards } from '@/components/pricing/price-cards';
+import { ProjectsSection } from '@/components/projects/project-card';
+import { getProjects } from '@/lib/projects';
 import { HubSectionHeader } from '@/components/services-hub/hub-section-header';
 import { HubCtaBand, HUB_BUTTON } from '@/components/services-hub/hub-cta-band';
 import { ServiceCard } from '@/components/services-hub/service-card';
@@ -79,12 +81,14 @@ export async function ServicePageView({
   /** Matching directory categories, for industry pages (src/lib/service-directory.ts). */
   directory?: { label: string; href: string }[];
 }) {
-  const [pages, t, hub, settings, prices] = await Promise.all([
+  const [pages, t, hub, settings, prices, projects, projectWords] = await Promise.all([
     getPageContent('service'),
     getPageContent('service_template'),
     getPageContent('seo_services'),
     getSettings(),
     getServicePrices(page.slug),
+    page.path === WEB_DEVELOPMENT_BASE ? getProjects() : [],
+    getPageContent('projects'),
   ]);
   // Every service has a section; the fallbacks only cover a slug added without one.
   const c = pages[serviceKey(page.slug)] as (typeof pages)[string] | undefined;
@@ -240,6 +244,18 @@ export async function ServicePageView({
       ) : null}
 
       {prices ? <PriceCards prices={prices} /> : null}
+
+      {t.projects.visible ? (
+        <ProjectsSection
+          id="sp-projects"
+          heading={t.projects.heading_web}
+          projects={projects.filter((p) => p.on_web)}
+          labels={projectWords.labels}
+          place="web"
+          more={t.projects.more}
+          className="bg-white"
+        />
+      ) : null}
 
       {t.steps.visible && steps.length > 0 ? (
         <section

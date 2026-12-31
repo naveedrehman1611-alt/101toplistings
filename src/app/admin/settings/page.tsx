@@ -35,8 +35,6 @@ function groupRank(group: string): number {
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 }
 
-const saveSettings = saveSettingsForm.bind(null, '/admin/settings');
-
 export default async function AdminSettings() {
   await requireRole('admin');
   const supabase = await createClient();
@@ -88,7 +86,7 @@ export default async function AdminSettings() {
         description="Brand, header, footer, contact and SEO defaults. These values are what the public site renders, so a change here shows everywhere, including page titles and share cards."
       />
       {panels.length ? (
-        <FormShell action={saveSettings} panels={panels} />
+        <FormShell action={saveSettingsForm} panels={panels} />
       ) : (
         <p className="m-0 text-sm text-[#64748B]">
           No settings rows yet. Run the migrations to create them.

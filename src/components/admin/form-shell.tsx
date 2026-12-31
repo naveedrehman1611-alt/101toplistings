@@ -202,7 +202,9 @@ export function FormShell({
         className="contents"
       >
         {hidden}
-        <Settled onSettled={settle} />
+        {/* A server action called inside onSubmit makes the form pending too, and
+            would clear the flag even when nothing was saved. */}
+        {onSubmit ? null : <Settled onSettled={settle} />}
         {inner.map((p) => (
           <div
             key={`${p.id}-${generation}`}

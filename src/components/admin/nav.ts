@@ -4,7 +4,7 @@ import type { Role } from '@/lib/role-order';
  * The admin sidebar, grouped. `min` is the lowest role that sees the link:
  *   Moderator   Dashboard, Listings, Reviews, Website reviews, Claims, Inbox, Subscribers
  *   Editor      + Categories, Locations, Areas, Amenities, Blog, Media,
- *                 Content, Testimonials, FAQs, Footer, Menus, Pages, Announcement bar, SEO
+ *                 Content, Testimonials, Projects, FAQs, Footer, Menus, Pages, Announcement bar, SEO
  *   Admin       + Redirects, 404 log, Users, Settings, Audit log
  * Each page enforces the same role with requireRole(); hiding a link is only
  * a convenience. `badge` names a count the layout fills in.
@@ -63,6 +63,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/media', label: 'Media', min: 'editor' },
       { href: '/admin/content', label: 'Content', min: 'editor' },
       { href: '/admin/testimonials', label: 'Testimonials', min: 'editor', isNew: true },
+      { href: '/admin/projects', label: 'Projects', min: 'editor', isNew: true },
       { href: '/admin/faqs', label: 'FAQs', min: 'editor', isNew: true },
       { href: '/admin/footer', label: 'Footer', min: 'editor', isNew: true },
       { href: '/admin/menus', label: 'Menus', min: 'editor' },

@@ -31,6 +31,9 @@ const LABEL: Record<string, string> = {
   'contact.phone': 'Phone number',
   'contact.whatsapp': 'WhatsApp number',
   'contact.address': 'Office address',
+  'contact.city': 'City (for Google)',
+  'contact.country': 'Country (for Google)',
+  'site_reviews.trustpilot_url': 'Trustpilot page',
   'social.facebook': 'Facebook',
   'social.instagram': 'Instagram',
   'social.x': 'X (Twitter)',
@@ -95,12 +98,17 @@ const HELP: Record<string, string> = {
   'contact.whatsapp':
     'Every WhatsApp link and the green chat button open a chat with this number. Start with the country code, such as +92.',
   'contact.address':
-    'Location shown in the footer, linked to Google Maps. Only enter a real address; when it is blank the footer shows its no-address line.',
+    'A street address, shown in the footer. Leave it blank without an office: the footer then shows the line under Logo and small texts.',
+  'contact.city':
+    'Where the business is based, such as Lahore. Google reads it in the page code; visitors do not see it.',
+  'contact.country': 'The country as two letters, such as PK, or its name.',
   'social.facebook': `Full https:// address of the Facebook page. ${SOCIAL_HELP}`,
   'social.instagram': `Full https:// address of the Instagram profile. ${SOCIAL_HELP}`,
   'social.x': `Full https:// address of the X (Twitter) profile. ${SOCIAL_HELP}`,
-  'social.linkedin': `Full https:// address of the LinkedIn page. ${SOCIAL_HELP}`,
+  'social.linkedin': `Full https:// address. Your own profile (/in/) or the page of the business (/company/). ${SOCIAL_HELP}`,
   'social.youtube': `Full https:// address of the YouTube channel. ${SOCIAL_HELP}`,
+  'site_reviews.trustpilot_url':
+    'Opens from the “Review us on Trustpilot” button. Leave it blank to remove the button everywhere.',
   'seo.default_title': 'Fallback title, and the homepage title.',
   'seo.default_description': 'Fallback meta description.',
   'seo.location_page_min_listings':

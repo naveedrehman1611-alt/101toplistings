@@ -18,6 +18,8 @@ import { SiteChrome } from '@/components/site-chrome';
 import { toolsWithCopy } from '@/components/tools/tool-page';
 import { FOUNDER_ID } from '@/lib/founder';
 import { visiblePolicies } from '@/lib/policies';
+import { identityLinks } from '@/lib/identity';
+import { getProjects } from '@/lib/projects';
 import { TRUSTPILOT_KEY } from '@/lib/site-reviews';
 import GoogleAnalytics from './google-analytics';
 
@@ -71,7 +73,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Content reads go through the cached anon client, like settings and menus,
   // so every public route stays statically cacheable.
-  const [settings, nav, mobileNav, site, errors, toolsHub, policies] = await Promise.all([
+  const [settings, nav, mobileNav, site, errors, toolsHub, policies, projects] = await Promise.all([
     getSettings(),
     getMenu('header', 'Primary'),
     getMenu('mobile', 'Mobile'),
@@ -79,6 +81,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     getPageContent('errors'),
     getPageContent('free_tools'),
     visiblePolicies(),
+    getProjects(),
   ]);
 
   const brand = settingText(settings, 'brand.name', 'RankYouSite');
@@ -89,19 +92,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     .filter((s) => /^https?:\/\//.test(s.href));
   // Our Trustpilot page is set beside the website reviews, not with the social links.
   const trustpilot = settingText(settings, TRUSTPILOT_KEY).trim();
-  const sameAs = [...social.map((s) => s.href), ...(trustpilot ? [trustpilot] : [])];
+  // Pages about us elsewhere; a person's own go to the founder, on the About page.
+  const { company: sameAs } = identityLinks(settings, site.profiles);
   const phone = settingText(settings, 'contact.phone').trim();
   const whatsapp = whatsappNumber(settings);
   // The phone in Settings, else the WhatsApp number the site already shows.
   const telephone = phone || `+${whatsapp}`;
   // Only a real stored address; without one the footer shows its no-address line.
   const address = settingText(settings, 'contact.address').trim();
-  // Where the business is based. contact.address is a sentence for visitors, not a
-  // street, so it stays out of the structured data.
+  // Where the business is based. contact.address is written for visitors, so it
+  // stays out of the structured data; with city and country blank there is none.
+  const city = settingText(settings, 'contact.city', 'Lahore').trim();
+  const country = settingText(settings, 'contact.country', 'PK').trim();
   const postalAddress = {
     '@type': 'PostalAddress',
-    addressLocality: settingText(settings, 'contact.city', 'Lahore').trim() || 'Lahore',
-    addressCountry: settingText(settings, 'contact.country', 'PK').trim() || 'PK',
+    ...(city ? { addressLocality: city } : {}),
+    ...(country ? { addressCountry: country } : {}),
   };
   // The site's default meta description also describes the brand entity.
   const description = settingText(settings, 'seo.default_description').trim();
@@ -132,7 +138,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           telephone,
           ...(email ? { email } : {}),
         },
-        address: postalAddress,
+        ...(city || country ? { address: postalAddress } : {}),
         ...(sameAs.length ? { sameAs } : {}),
         founder: { '@id': FOUNDER_ID },
       },
@@ -197,12 +203,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             social={social}
             trustpilot={trustpilot}
             policies={policies}
+            hide={projects.length ? [] : ['/projects']}
             content={{
               footer: site.footer,
               footer_quick_links: site.footer_quick_links,
               footer_core_services: site.footer_core_services,
               footer_ai_services: site.footer_ai_services,
               footer_extra: site.footer_extra,
+              profiles: site.profiles,
               cookies: site.cookies,
             }}
           />

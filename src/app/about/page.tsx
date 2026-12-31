@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { findSection, getPageSections } from '@/lib/queries';
+import { findSection, getPageSections, getSettings } from '@/lib/queries';
 import { getDirectoryStats, type DirectoryStats } from '@/lib/directory-stats';
 import { statFigures, type StatFigure } from '@/lib/stat-boxes';
 import { getTrustpilotUrl } from '@/lib/site-reviews';
@@ -12,12 +12,18 @@ import { TrustpilotWidget } from '@/components/trustpilot-widget';
 import { HubCtaBand } from '@/components/services-hub/hub-cta-band';
 import { InlineMarkdown } from '@/components/markdown';
 import { HighlightedHeading } from '@/components/company/highlighted';
+import { TeamSection } from '@/components/company/team';
+import { ClientTestimonials } from '@/components/home/client-testimonials';
+import { ProjectsSection } from '@/components/projects/project-card';
+import { getProjects } from '@/lib/projects';
+import { getTestimonials } from '@/lib/testimonials';
 import { getPageContent } from '@/lib/content/get';
 import { paragraphs, type LinkValue, type SectionValues } from '@/lib/content/schema';
 import type { ABOUT_PAGE } from '@/lib/content/pages/company';
 import { seoMetadata } from '@/lib/seo';
 import { JsonLd } from '@/components/json-ld';
 import { founderPersonSchema } from '@/lib/founder';
+import { identityLinks } from '@/lib/identity';
 import { SITE_URL } from '@/lib/supabase';
 
 export const revalidate = 3600;
@@ -102,12 +108,28 @@ function ButtonRow({
 }
 
 export default async function AboutPage() {
-  const [content, home, sections, stats, trustpilot] = await Promise.all([
+  const [
+    content,
+    site,
+    settings,
+    home,
+    sections,
+    stats,
+    trustpilot,
+    projects,
+    projectWords,
+    testimonials,
+  ] = await Promise.all([
     getPageContent('about'),
+    getPageContent('site'),
+    getSettings(),
     getPageContent('home'),
     getPageSections('about'),
     getDirectoryStats(),
     getTrustpilotUrl(),
+    getProjects(),
+    getPageContent('projects'),
+    getTestimonials(),
   ]);
   // The homepage's own boxes, so one change in the admin changes both pages.
   const boxes = home.stats.visible ? statFigures(home.stats.boxes, { stats, trustpilot }) : [];
@@ -132,11 +154,28 @@ export default async function AboutPage() {
               '@type': 'AboutPage',
               url: `${SITE_URL}/about`,
               about: { '@id': `${SITE_URL}/#organization` },
-              mainEntity: founderPersonSchema(content.founder),
+              mainEntity: founderPersonSchema(
+                content.founder,
+                identityLinks(settings, site.profiles).person,
+              ),
             }}
           />
           <Founder c={content.founder} />
         </>
+      ) : null}
+      {content.team.visible ? <TeamSection c={content.team} /> : null}
+      {content.projects.visible ? (
+        <ProjectsSection
+          id="about-projects"
+          heading={content.projects.heading}
+          intro={content.projects.intro}
+          projects={projects.filter((p) => p.on_about)}
+          labels={projectWords.labels}
+          more={content.projects.more}
+        />
+      ) : null}
+      {content.testimonials.visible ? (
+        <ClientTestimonials content={content.testimonials} items={testimonials} />
       ) : null}
       {content.why.visible ? <Why c={content.why} /> : null}
       {content.approach.visible ? <Approach c={content.approach} /> : null}
