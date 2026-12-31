@@ -168,6 +168,7 @@ export default async function AboutPage() {
                   mainEntity: founderPersonSchema(
                     content.founder,
                     identityLinks(settings, site.profiles).person,
+                    url,
                   ),
                 }}
               />

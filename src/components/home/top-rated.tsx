@@ -3,6 +3,8 @@ import { Icon, type IconName } from '@/components/icon';
 import { EmptyState } from '@/components/ui';
 import type { DirectoryStats } from '@/lib/directory-stats';
 import type { HomeListings } from '@/lib/home-listings';
+import { isRemoved, moved } from '@/lib/moves';
+import { getMoves } from '@/lib/site-settings';
 import type { LinkValue, SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 import { ListingTabs, type ListingTab } from './listing-tabs';
@@ -32,7 +34,7 @@ function MoreButton({ link, icon }: { link: LinkValue; icon?: IconName }) {
 }
 
 /** New, featured and verified listings, with filters; the cards come from getHomeListings(). */
-export function TopRated({
+export async function TopRated({
   content: c,
   listings,
   stats,
@@ -43,6 +45,8 @@ export function TopRated({
   stats: DirectoryStats;
 }) {
   if (!listings) return null;
+  const moves = await getMoves();
+  const featured = '/featured-businesses';
 
   const tabs: ListingTab[] = [
     {
@@ -54,8 +58,8 @@ export function TopRated({
     {
       list: 'featured',
       label: c.tab_featured,
-      href: '/featured-businesses',
-      viewAll: counted(c.view_featured, null),
+      href: moved(featured, moves),
+      viewAll: isRemoved(featured, moves) ? null : counted(c.view_featured, null),
     },
     {
       list: 'verified',

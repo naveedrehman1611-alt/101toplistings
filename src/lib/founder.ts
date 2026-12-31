@@ -21,6 +21,8 @@ export type FounderFields = {
 export function founderPersonSchema(
   f: FounderFields,
   profiles: string[] = [],
+  /** The address of the About page now; the @id stays the same wherever it is. */
+  path = '/about',
 ): Record<string, unknown> {
   const sameAs = uniqueLinks([f.profile_url.trim(), ...profiles]);
   return {
@@ -28,7 +30,7 @@ export function founderPersonSchema(
     '@id': FOUNDER_ID,
     name: f.name,
     ...(f.role ? { jobTitle: f.role } : {}),
-    url: `${SITE_URL}/about`,
+    url: `${SITE_URL}${path}`,
     ...(f.photo?.src
       ? { image: f.photo.src.startsWith('/') ? `${SITE_URL}${f.photo.src}` : f.photo.src }
       : {}),

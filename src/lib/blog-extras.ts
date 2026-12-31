@@ -4,6 +4,8 @@ import type { PostAuthor } from '@/components/blog/author-box';
 import { getPageContent } from './content/get';
 import { stripMarkdown } from './markdown-links';
 import { mediaUrl } from './media';
+import { moved } from './moves';
+import { getMoves } from './site-settings';
 import {
   getCardLogos,
   getCategories,
@@ -34,7 +36,7 @@ export async function postAuthor(
     // Written with links for the About page; here it is plain text.
     bio: stripMarkdown(founder.bio),
     photo: founder.photo.src || null,
-    href: '/about',
+    href: moved('/about', await getMoves()),
     founder: true,
   };
 }
