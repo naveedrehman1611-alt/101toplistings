@@ -18,15 +18,8 @@ import {
   text,
   uuid,
 } from './form-data';
-import {
-  ContentError,
-  contentText,
-  mediaIds,
-  parseContent,
-  unfinished,
-  walk,
-  type Doc,
-} from './blog-content';
+import { ContentError, contentText, parseContent, unfinished, type Doc } from './blog-content';
+import { fillImages } from './doc-images';
 import { canonicalUrl, parseTags, readMinutes, type TagInput } from './blog-input';
 import { notifyIndexNow } from './indexnow';
 
@@ -112,25 +105,6 @@ async function readArticle(supabase: SupabaseClient, fd: FormData): Promise<Doc>
   if (problem) throw new FormError(problem);
   await fillImages(supabase, doc);
   return doc;
-}
-
-async function fillImages(supabase: SupabaseClient, doc: Doc) {
-  const ids = mediaIds(doc);
-  if (!ids.length) return;
-  const rows = check(
-    await supabase.from('media').select('id, path, width, height').in('id', ids),
-  ) as { id: string; path: string; width: number | null; height: number | null }[];
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  for (const b of walk(doc)) {
-    if (b.type !== 'image') continue;
-    const m = byId.get(String(b.attrs?.id));
-    if (!m) {
-      throw new FormError(
-        'An image in the article is no longer in the media library. Remove it or upload it again.',
-      );
-    }
-    b.attrs = { ...b.attrs, path: m.path, width: m.width, height: m.height };
-  }
 }
 
 const MAX_RELATED = 6;

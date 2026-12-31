@@ -11,9 +11,15 @@ export type PageChoices = { group: string; pages: { href: string; label: string 
 export async function getPageChoices(
   supabase: Awaited<ReturnType<typeof createClient>>,
 ): Promise<PageChoices> {
-  const [{ data: categories }, { data: projects }] = await Promise.all([
+  const [{ data: categories }, { data: projects }, { data: mine }] = await Promise.all([
     supabase.from('categories').select('name, slug').order('name').limit(500),
     supabase.from('projects').select('name, slug').eq('is_published', true).order('sort_order'),
+    supabase
+      .from('custom_pages')
+      .select('title, path')
+      .eq('status', 'published')
+      .is('redirect_to', null)
+      .order('title'),
   ]);
   const services = SERVICE_PAGES.map((s) => ({ href: s.path, label: s.name }));
   const tools = LIVE_TOOLS.map((t) => ({ href: toolHref(t), label: t.name }));
@@ -24,6 +30,10 @@ export async function getPageChoices(
     label: r.route === TOOLS_BASE ? 'Free SEO tools' : (r.label as string),
   }));
   return [
+    {
+      group: 'My pages',
+      pages: (mine ?? []).map((p) => ({ href: p.path, label: p.title })),
+    },
     { group: 'Main pages', pages: main },
     { group: 'Services', pages: services },
     { group: 'Free tools', pages: tools },

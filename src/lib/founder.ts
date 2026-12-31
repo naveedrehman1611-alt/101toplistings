@@ -1,5 +1,5 @@
 import { uniqueLinks } from '@/lib/identity';
-import { SITE_URL } from '@/lib/supabase';
+import { SITE_URL } from '@/lib/site-url';
 
 /**
  * The founder as a schema.org Person. The About page publishes the full entity

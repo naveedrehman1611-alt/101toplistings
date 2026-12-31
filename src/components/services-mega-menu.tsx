@@ -4,13 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { MegaMenu, MegaMenuFooter, focusRing } from '@/components/mega-menu';
+import { MegaMenuPages, holds } from '@/components/nav-menu';
+import { SERVICES_BASE, type NavItem } from '@/lib/nav-tree';
 import type { ServiceCategoryId, ServiceNavItem } from '@/lib/service-pages';
 import type { SiteContent } from '@/lib/content/pages/global';
 
-/** The services hub. Kept here, not imported, so the page copy stays out of the client bundle. */
-export const SERVICES_BASE = '/seo-services';
-
-/** WEB_DEVELOPMENT_BASE in service-pages, repeated for the same reason. */
+/** WEB_DEVELOPMENT_BASE in service-pages, not imported, so the page copy stays out of the client bundle. */
 const WEB_DEVELOPMENT_BASE = '/web-development-services';
 
 export type ServicesMenuContent = SiteContent['services_menu'];
@@ -42,11 +41,14 @@ export function ServicesMegaMenu({
   services,
   content,
   label,
+  pages = [],
 }: {
   services: ServiceNavItem[];
   content: ServicesMenuContent;
   /** The admin's label when the menu replaces their link to the hub. */
   label?: string;
+  /** Pages made in the admin that stand under this menu. */
+  pages?: NavItem[];
 }) {
   const pathname = usePathname();
 
@@ -54,7 +56,7 @@ export function ServicesMegaMenu({
     <MegaMenu
       label={label ?? content.label}
       shortLabel={label ?? content.short_label}
-      active={isServicePath(pathname, services)}
+      active={isServicePath(pathname, services) || pages.some((p) => holds(pathname, p))}
       width="max-w-4xl"
     >
       <div className="grid grid-cols-4 gap-6 p-6">
@@ -84,6 +86,7 @@ export function ServicesMegaMenu({
           </div>
         ))}
       </div>
+      <MegaMenuPages items={pages} />
       <MegaMenuFooter>
         <p className="font-body-sm text-body-sm text-on-surface-variant">
           {content.note}{' '}

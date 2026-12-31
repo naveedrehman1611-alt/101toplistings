@@ -1,26 +1,25 @@
 import type { Metadata } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
-import { Header } from '@/components/header';
-import { Footer, type FooterSocial } from '@/components/footer';
+import { SiteFooter, SiteHeader } from '@/components/site-frame';
 import { BackToTop } from '@/components/back-to-top';
 import { CookieBanner } from '@/components/cookie-banner';
 import { WhatsAppButton } from '@/components/whatsapp-button';
 import { whatsappNumber } from '@/lib/whatsapp';
-import { getMenu, getSettings, settingText } from '@/lib/queries';
+import { getSettings, settingText } from '@/lib/queries';
 import { SITE_URL } from '@/lib/supabase';
 import { SHARE_IMAGE, xHandle } from '@/lib/seo';
 import { jsonLdHtml } from '@/lib/json-ld';
-import { serviceNavItems } from '@/lib/service-pages';
 import { getPageContent } from '@/lib/content/get';
 import { ErrorContentProvider } from '@/components/error-content';
 import { SiteChrome } from '@/components/site-chrome';
-import { toolsWithCopy } from '@/components/tools/tool-page';
 import { FOUNDER_ID } from '@/lib/founder';
 import { visiblePolicies } from '@/lib/policies';
 import { identityLinks } from '@/lib/identity';
-import { getProjects } from '@/lib/projects';
-import { TRUSTPILOT_KEY } from '@/lib/site-reviews';
+import { PagesInside, type InsideCards } from '@/components/pages-inside';
+import { cardsInside } from '@/lib/page-tree';
+import { sitePage } from '@/lib/site-pages';
+import { getLivePages } from '@/lib/custom-pages';
 import GoogleAnalytics from './google-analytics';
 
 // Criterion 36: critical fonts preloaded.
@@ -73,33 +72,32 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Content reads go through the cached anon client, like settings and menus,
   // so every public route stays statically cacheable.
-  const [settings, nav, mobileNav, site, errors, toolsHub, policies, projects] = await Promise.all([
+  const [settings, site, errors, policies, pages] = await Promise.all([
     getSettings(),
-    getMenu('header', 'Primary'),
-    getMenu('mobile', 'Mobile'),
     getPageContent('site'),
     getPageContent('errors'),
-    getPageContent('free_tools'),
     visiblePolicies(),
-    getProjects(),
+    getLivePages(),
   ]);
+  // Pages made in the admin whose own settings leave the menu or the footer out.
+  const without = (part: 'menu' | 'footer') =>
+    pages.filter((p) => p.design?.[part] === false).map((p) => p.path);
+
+  // The pages made inside each page of the website's own, as cards on it.
+  const inside: InsideCards = {};
+  for (const route of new Set(pages.flatMap((p) => p.parent_path ?? []))) {
+    const cards = cardsInside({ route }, pages);
+    if (cards.length) inside[route] = { name: sitePage(route)?.name ?? '', cards };
+  }
 
   const brand = settingText(settings, 'brand.name', 'RankYouSite');
   const email = settingText(settings, 'contact.email');
-  // Social profiles from Settings, so the Organization entity links to them.
-  const social: FooterSocial[] = (['facebook', 'instagram', 'linkedin', 'x', 'youtube'] as const)
-    .map((network) => ({ network, href: settingText(settings, `social.${network}`).trim() }))
-    .filter((s) => /^https?:\/\//.test(s.href));
-  // Our Trustpilot page is set beside the website reviews, not with the social links.
-  const trustpilot = settingText(settings, TRUSTPILOT_KEY).trim();
   // Pages about us elsewhere; a person's own go to the founder, on the About page.
   const { company: sameAs } = identityLinks(settings, site.profiles);
   const phone = settingText(settings, 'contact.phone').trim();
   const whatsapp = whatsappNumber(settings);
   // The phone in Settings, else the WhatsApp number the site already shows.
   const telephone = phone || `+${whatsapp}`;
-  // Only a real stored address; without one the footer shows its no-address line.
-  const address = settingText(settings, 'contact.address').trim();
   // Where the business is based. contact.address is written for visitors, so it
   // stays out of the structured data; with city and country blank there is none.
   const city = settingText(settings, 'contact.city', 'Lahore').trim();
@@ -172,48 +170,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to content
         </a>
-        <SiteChrome>
-          <Header
-            nav={nav}
-            mobileNav={mobileNav}
-            services={serviceNavItems()}
-            tools={toolsWithCopy(toolsHub).filter((t) => t.visible)}
-            content={{ header: site.header, services_menu: site.services_menu }}
-          />
+        <SiteChrome hideOn={without('menu')}>
+          <SiteHeader />
         </SiteChrome>
         {/* tabIndex lets the skip link move keyboard focus here, not just scroll. */}
         <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
           {/* error.tsx is a client component, so its copy reaches it through context. */}
           <ErrorContentProvider value={errors.error}>{children}</ErrorContentProvider>
+          <PagesInside pages={inside} />
         </main>
+        <SiteChrome hideOn={without('footer')}>
+          <SiteFooter />
+        </SiteChrome>
         <SiteChrome>
-          <Footer
-            brand={brand}
-            about={settingText(
-              settings,
-              'footer.about',
-              'A business directory and SEO services for businesses worldwide. Connecting customers with trusted local businesses.',
-            )}
-            trustLine={settingText(settings, 'footer.trust_line').trim()}
-            copyright={settingText(settings, 'footer.copyright', brand)}
-            email={email}
-            phone={phone}
-            whatsapp={whatsapp}
-            address={address}
-            social={social}
-            trustpilot={trustpilot}
-            policies={policies}
-            hide={projects.length ? [] : ['/projects']}
-            content={{
-              footer: site.footer,
-              footer_quick_links: site.footer_quick_links,
-              footer_core_services: site.footer_core_services,
-              footer_ai_services: site.footer_ai_services,
-              footer_extra: site.footer_extra,
-              profiles: site.profiles,
-              cookies: site.cookies,
-            }}
-          />
           <BackToTop />
           {site.whatsapp.visible ? (
             <WhatsAppButton content={site.whatsapp} number={whatsapp} />

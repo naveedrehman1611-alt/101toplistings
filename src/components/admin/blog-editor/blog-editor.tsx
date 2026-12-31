@@ -46,7 +46,13 @@ import {
 import { ImageDialog, type PickedImage } from './image-dialog';
 import { errorText, sendImage } from './images';
 import { EmbedDialog, ListingDialog, SnippetDialog } from './insert-dialogs';
-import { BLOCK_NODES, EditorContext, imageAttrs, type Uploads } from './nodes';
+import {
+  BLOCK_NODES,
+  EditorContext,
+  imageAttrs,
+  type PageBlockChoices,
+  type Uploads,
+} from './nodes';
 import { cleanPastedHtml } from './paste';
 
 const lowlight = createLowlight(common);
@@ -74,7 +80,27 @@ export type BlogEditorHandle = {
   read: () => Promise<Doc>;
   /** Puts the cursor on the n-th heading and brings it into view. */
   goToHeading: (n: number) => void;
+  /** Brings the n-th block into view and chooses it. */
+  goToBlock: (n: number) => void;
+  /** Moves the n-th block one place, removes it, or changes its settings. */
+  moveBlock: (n: number, dir: -1 | 1) => void;
+  removeBlock: (n: number) => void;
+  setBlock: (n: number, attrs: Record<string, unknown>) => void;
+  /** Puts a block at the end. */
+  addBlock: (b: Block) => void;
+  /** Puts another article in place of this one; Undo brings this one back. */
+  replace: (doc: Doc) => void;
+  undo: () => void;
 };
+
+/** The n-th block of the article and where it starts. */
+function blockAt(e: Editor, n: number) {
+  const node = e.state.doc.maybeChild(n);
+  if (!node) return null;
+  let pos = 0;
+  for (let i = 0; i < n; i++) pos += e.state.doc.child(i).nodeSize;
+  return { node, pos };
+}
 
 /**
  * The blog's writing screen: the article looks as it will on the site, and
@@ -86,6 +112,7 @@ export function BlogEditor({
   snippets: savedSnippets,
   extras,
   onChange,
+  page,
   ref,
 }: {
   initial: Doc;
@@ -93,6 +120,8 @@ export function BlogEditor({
   extras: BodyExtras;
   /** The article after each change, and the heading the cursor is under (-1 for none). */
   onChange: (doc: Doc, heading: number) => void;
+  /** Set for a page: the blocks only a page has, and what they choose from. */
+  page?: PageBlockChoices;
   ref?: Ref<BlogEditorHandle>;
 }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
@@ -327,6 +356,58 @@ export function BlogEditor({
           });
         });
       },
+      goToBlock(n) {
+        const e = editorRef.current;
+        const at = e && blockAt(e, n);
+        if (!e || !at) return;
+        setPreview(null);
+        if (at.node.isAtom) e.commands.setNodeSelection(at.pos);
+        else e.commands.setTextSelection(at.pos + 1);
+        requestAnimationFrame(() => {
+          const dom = e.view.nodeDOM(at.pos) as HTMLElement | null;
+          dom?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          // A block with fields of its own is typed in there, not in the text.
+          const input = at.node.isAtom ? dom?.querySelector<HTMLElement>('input, textarea') : null;
+          if (input) input.focus({ preventScroll: true });
+          else e.view.focus();
+        });
+      },
+      moveBlock(n, dir) {
+        const e = editorRef.current;
+        const at = e && blockAt(e, n);
+        const other = e && blockAt(e, n + dir);
+        if (!e || !at || !other) return;
+        const to = dir === -1 ? other.pos : at.pos + other.node.nodeSize;
+        e.view.dispatch(e.state.tr.delete(at.pos, at.pos + at.node.nodeSize).insert(to, at.node));
+      },
+      removeBlock(n) {
+        const e = editorRef.current;
+        const at = e && blockAt(e, n);
+        if (e && at) e.view.dispatch(e.state.tr.delete(at.pos, at.pos + at.node.nodeSize));
+      },
+      setBlock(n, attrs) {
+        const e = editorRef.current;
+        const at = e && blockAt(e, n);
+        if (e && at) {
+          e.view.dispatch(e.state.tr.setNodeMarkup(at.pos, null, { ...at.node.attrs, ...attrs }));
+        }
+      },
+      addBlock(b) {
+        const e = editorRef.current;
+        if (!e) return;
+        const node = e.schema.nodeFromJSON(b);
+        const last = e.state.doc.lastChild;
+        // The empty line the editor keeps at the end stays under the new block.
+        const end = e.state.doc.content.size;
+        const at = last?.isTextblock && !last.content.size ? end - last.nodeSize : end;
+        e.view.dispatch(e.state.tr.insert(at, node));
+      },
+      replace(doc) {
+        editorRef.current?.commands.setContent(doc);
+      },
+      undo() {
+        editorRef.current?.commands.undo();
+      },
     }),
     [initial],
   );
@@ -352,7 +433,8 @@ export function BlogEditor({
     };
   }, [slashAt]);
 
-  const items = useMemo(() => blockItems(setDialog, snippets), [snippets]);
+  const forPage = Boolean(page);
+  const items = useMemo(() => blockItems(setDialog, snippets, forPage), [snippets, forPage]);
   const slashQuery = useDeferredValue(slash?.query ?? '');
 
   if (!editor) {
@@ -405,7 +487,7 @@ export function BlogEditor({
   };
 
   return (
-    <EditorContext value={{ uploads: tracked, extras }}>
+    <EditorContext value={{ uploads: tracked, extras, page }}>
       <div
         ref={wrap}
         // Enter in a block's own field would otherwise send the whole form.

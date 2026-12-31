@@ -1,4 +1,4 @@
-import { SITE_URL } from '@/lib/supabase';
+import { SITE_URL } from '@/lib/site-url';
 
 /**
  * A schema.org block. Names come from editors and business owners, so "<" is

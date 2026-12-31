@@ -121,6 +121,32 @@ export async function deleteMedia(fd: FormData) {
       );
     }
 
+    // Pages made in the admin, and the website's own texts such as the team, name
+    // their pictures by id or by file inside their settings.
+    const [{ data: pages }, { data: own }, { data: texts }] = await Promise.all([
+      supabase
+        .from('custom_pages')
+        .select('title, hero_image_id, hero_phone_image_id, og_image_id, content'),
+      supabase.from('site_page_settings').select('route, hero_image_id, hero_phone_image_id'),
+      supabase.from('site_content').select('key, data'),
+    ]);
+    const holds = (v: unknown) => {
+      const s = JSON.stringify(v);
+      return s.includes(`"${id}"`) || s.includes(`"${before.path}"`);
+    };
+    const usedOn = [
+      ...(pages ?? []).filter(holds).map((p) => `the page ${p.title}`),
+      ...(own ?? []).filter(holds).map((p) => `the page ${p.route}`),
+      ...(texts ?? [])
+        .filter((t) => holds(t.data))
+        .map((t) => `Content (${t.key.replace('.', ', ').replaceAll('_', ' ')})`),
+    ];
+    if (usedOn.length) {
+      throw new FormError(
+        `This image is used on ${usedOn.slice(0, 3).join(', ')}. Remove it there first.`,
+      );
+    }
+
     // Before migration 0033 there is no such function, and no article to check.
     const { data: uses } = await supabase.rpc('blog_uses_of_media', { p_media: id });
     const titles = (uses ?? []) as string[];

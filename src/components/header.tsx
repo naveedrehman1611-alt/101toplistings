@@ -4,41 +4,28 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
+import { FitRow } from '@/components/fit-row';
+import { DraftPill, MoreMenu, NavLink, SubLinks, holds, isActive } from '@/components/nav-menu';
 import { SiteLogo } from '@/components/site-logo';
 import { usePresence } from '@/lib/motion';
 import { useSignedIn } from '@/lib/use-signed-in';
 import { TOOLS_BASE, toolHref, toolsByCategory, type FreeTool } from '@/lib/free-tools';
 import { NewPill, SoonPill, ToolsMegaMenu } from '@/components/tools/tools-mega-menu';
-import { SERVICES_BASE, ServicesMegaMenu, isServicePath } from '@/components/services-mega-menu';
-import type { MenuItem } from '@/lib/queries';
+import { ServicesMegaMenu, isServicePath } from '@/components/services-mega-menu';
+import { SERVICES_BASE, type NavItem } from '@/lib/nav-tree';
 import type { ServiceNavItem } from '@/lib/service-pages';
 import type { SiteContent } from '@/lib/content/pages/global';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container';
 
-/** "Home" leads the menu unless the admin has already added a link to "/". */
-function withHome(items: MenuItem[], label: string): MenuItem[] {
-  return items.some((item) => item.url === '/')
-    ? items
-    : [{ label, url: '/', sort_order: 0 }, ...items];
-}
-
-/** "/" matches only the home page; any other path also covers the pages below it. */
-function isActive(pathname: string, url: string): boolean {
-  if (!url.startsWith('/') || url.startsWith('//') || /[?#]/.test(url)) return false;
-  if (url === '/') return pathname === '/';
-  const base = url.replace(/\/+$/, '');
-  return pathname === base || pathname.startsWith(`${base}/`);
-}
-
 /** An admin link to the services hub becomes the Services menu, in its place. */
-function isServicesLink(item: MenuItem): boolean {
+function isServicesLink(item: NavItem): boolean {
   return item.url.replace(/\/+$/, '') === SERVICES_BASE;
 }
 
 /** Likewise, an admin link to the tools hub becomes the Free SEO Tools menu. */
-function isToolsLink(item: MenuItem): boolean {
+function isToolsLink(item: NavItem): boolean {
   return item.url.replace(/\/+$/, '') === TOOLS_BASE;
 }
 
@@ -49,8 +36,9 @@ export function Header({
   tools,
   content,
 }: {
-  nav: MenuItem[];
-  mobileNav: MenuItem[];
+  /** The whole bar, Home and both big menus included (components/site-frame.tsx). */
+  nav: NavItem[];
+  mobileNav: NavItem[];
   services: ServiceNavItem[];
   /** The free tools with their edited card copy (Admin → Content), hidden cards left out. */
   tools: FreeTool[];
@@ -65,8 +53,12 @@ export function Header({
   const [open, setOpen] = useState(false);
   // Kept mounted through the 300ms fade out; the panel slides out in 180ms.
   const drawer = usePresence(open, 300);
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const [servicesOpen, setServicesOpen] = useState(false);
+  /** The drawer's sections that are open, by their address. */
+  const [opened, setOpened] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setOpened((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+  const toolsOpen = opened.includes(TOOLS_BASE);
+  const servicesOpen = opened.includes(SERVICES_BASE);
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
@@ -87,29 +79,20 @@ export function Header({
   }, [open]);
 
   const close = () => setOpen(false);
-  const primary = withHome(nav, c.home_label);
-  // Without an admin link to its hub, the Services menu sits just before the
-  // tools, and the tools menu goes last.
-  const servicesLink = primary.find(isServicesLink);
-  const toolsLink = primary.find(isToolsLink);
   // Login (or the account link) and Add Listing have their own buttons at the
-  // foot of the drawer. The services and tools sections take the place of the
-  // first link to their hub, or follow the links when there is none.
-  const drawerItems = withHome(mobileNav, c.home_label).filter(
+  // foot of the drawer.
+  const drawerItems = mobileNav.filter(
     (item) => item.url !== c.login.href && item.url !== c.add_listing.href,
   );
-  const drawerServicesLink = drawerItems.find(isServicesLink);
-  const drawerToolsLink = drawerItems.find(isToolsLink);
 
-  // Drawer sections for the services and tools hubs, under the admin's label
-  // when they replace a menu link.
-  const servicesSection = (label = servicesMenu.label) => (
-    <li key="mobile-services">
+  // Drawer sections for the services and tools hubs, in the place of their link.
+  const servicesSection = ({ label, children }: NavItem, key: string) => (
+    <li key={key}>
       <button
         type="button"
         aria-expanded={servicesOpen}
         aria-controls="mobile-services"
-        onClick={() => setServicesOpen((v) => !v)}
+        onClick={() => toggle(SERVICES_BASE)}
         className={`font-label-md text-label-md flex w-full items-center justify-between rounded-lg px-3 py-3 transition-colors ${focusRing} ${
           isServicePath(pathname, services)
             ? 'text-primary-container font-semibold'
@@ -139,6 +122,7 @@ export function Header({
             </li>
           ))}
         </ul>
+        <SubLinks items={children} onClick={close} />
         <Link
           href={servicesMenu.view_all.href}
           onClick={close}
@@ -151,13 +135,13 @@ export function Header({
     </li>
   );
 
-  const toolsSection = (label = c.mobile_tools_label) => (
-    <li key="mobile-free-tools">
+  const toolsSection = ({ label, children }: NavItem, key: string) => (
+    <li key={key}>
       <button
         type="button"
         aria-expanded={toolsOpen}
         aria-controls="mobile-free-tools"
-        onClick={() => setToolsOpen((v) => !v)}
+        onClick={() => toggle(TOOLS_BASE)}
         className={`font-label-md text-label-md flex w-full items-center justify-between rounded-lg px-3 py-3 transition-colors ${focusRing} ${
           isActive(pathname, TOOLS_BASE)
             ? 'text-primary-container font-semibold'
@@ -210,6 +194,7 @@ export function Header({
             </ul>
           </div>
         ))}
+        <SubLinks items={children} onClick={close} className="mt-2" />
         <Link
           href={c.mobile_tools_all.href}
           onClick={close}
@@ -231,50 +216,32 @@ export function Header({
               <SiteLogo image={c.logo} eager className="h-9 w-auto sm:h-11 lg:h-10 xl:h-11" />
             </Link>
 
-            {/* gap-4 until xl and gap-6 from xl: with the services and tools triggers, anything
-                wider squeezes the logo once the admin adds a fifth or sixth menu link. */}
-            <nav aria-label="Primary" className="hidden items-center gap-4 lg:flex xl:gap-6">
-              {primary.map((item, i) => {
-                if (item === servicesLink) {
-                  return (
-                    <ServicesMegaMenu
-                      key={`nav-${i}`}
-                      services={services}
-                      content={servicesMenu}
-                      label={item.label}
-                    />
-                  );
-                }
-                if (item === toolsLink) {
-                  return (
-                    <ToolsMegaMenu
-                      key={`nav-${i}`}
-                      label={item.label}
-                      tools={tools}
-                    />
-                  );
-                }
-                const active = isActive(pathname, item.url);
-                return (
-                  <Link
-                    key={`nav-${i}`}
-                    href={item.url}
-                    aria-current={active ? 'page' : undefined}
-                    className={`rounded-sm whitespace-nowrap transition-colors ${focusRing} ${
-                      active
-                        ? 'text-primary-container font-semibold'
-                        : 'font-label-md text-label-md text-on-surface-variant hover:text-on-surface'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-              {servicesLink ? null : (
-                <ServicesMegaMenu services={services} content={servicesMenu} />
-              )}
-              {toolsLink ? null : <ToolsMegaMenu tools={tools} />}
-            </nav>
+            {/* gap-4 until xl and gap-6 from xl. The links that do not fit beside the logo
+                and the buttons go under "More". */}
+            <FitRow
+              label="Primary"
+              className="hidden min-w-0 flex-1 items-center justify-center-safe gap-4 lg:flex xl:gap-6"
+              items={nav.map((item, i) => ({
+                key: item.id ?? `nav-${i}`,
+                node: isServicesLink(item) ? (
+                  <ServicesMegaMenu
+                    services={services}
+                    content={servicesMenu}
+                    label={item.id ? item.label : undefined}
+                    pages={item.children}
+                  />
+                ) : isToolsLink(item) ? (
+                  <ToolsMegaMenu
+                    label={item.id ? item.label : undefined}
+                    tools={tools}
+                    pages={item.children}
+                  />
+                ) : (
+                  <NavLink item={item} />
+                ),
+              }))}
+              more={(from) => <MoreMenu items={nav.slice(from)} label="More" />}
+            />
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               {/* Signed out only. Shortened to "Login" from lg to xl, where the nav and
@@ -359,28 +326,54 @@ export function Header({
 
             <ul className="flex flex-col gap-1">
               {drawerItems.map((item, i) => {
-                if (item === drawerServicesLink) return servicesSection(item.label);
-                if (item === drawerToolsLink) return toolsSection(item.label);
+                const key = item.id ?? `nav-${i}`;
+                if (isServicesLink(item)) return servicesSection(item, key);
+                if (isToolsLink(item)) return toolsSection(item, key);
                 const active = isActive(pathname, item.url);
+                const expanded = opened.includes(key);
                 return (
-                  <li key={`nav-${i}`}>
-                    <Link
-                      href={item.url}
-                      onClick={close}
-                      aria-current={active ? 'page' : undefined}
-                      className={`font-label-md text-label-md block rounded-lg px-3 py-3 transition-colors ${focusRing} ${
-                        active
-                          ? 'bg-surface-container-low text-primary-container font-semibold'
-                          : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
-                      }`}
-                    >
-                      {item.label}
-                    </Link>
+                  <li key={key}>
+                    <div className="flex items-stretch gap-1">
+                      <Link
+                        href={item.url}
+                        onClick={close}
+                        aria-current={active ? 'page' : undefined}
+                        className={`font-label-md text-label-md flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-3 transition-colors ${focusRing} ${
+                          active
+                            ? 'bg-surface-container-low text-primary-container font-semibold'
+                            : holds(pathname, item)
+                              ? 'text-primary-container font-semibold'
+                              : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                        }`}
+                      >
+                        <span className="min-w-0 wrap-break-word">{item.label}</span>
+                        {item.draft ? <DraftPill /> : null}
+                      </Link>
+                      {item.children.length ? (
+                        <button
+                          type="button"
+                          aria-label={`Pages under ${item.label}`}
+                          aria-expanded={expanded}
+                          aria-controls={`mobile-${key}`}
+                          onClick={() => toggle(key)}
+                          className={`text-on-surface-variant hover:bg-surface-container-low grid w-11 shrink-0 place-items-center rounded-lg ${focusRing}`}
+                        >
+                          <Icon
+                            name="expand_more"
+                            size={20}
+                            className={`transition-transform ${expanded ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                      ) : null}
+                    </div>
+                    {item.children.length ? (
+                      <div id={`mobile-${key}`} hidden={!expanded} className="pb-2 pl-3">
+                        <SubLinks items={item.children} onClick={close} />
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}
-              {drawerServicesLink ? null : servicesSection()}
-              {drawerToolsLink ? null : toolsSection()}
             </ul>
 
             <div className="border-border-subtle mt-6 flex flex-col gap-3 border-t pt-6">

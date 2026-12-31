@@ -18,7 +18,7 @@ import {
  */
 
 const PAGES_HEADER_HINT =
-  'Until you save this section, a heading saved for this page in Admin → Pages & sections is shown instead; after that, this one wins.';
+  'Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.';
 
 // ---------------------------------------------------------------------------
 // Shared by every directory page: the filter bar, result counts and cards

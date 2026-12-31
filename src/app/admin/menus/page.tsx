@@ -1,7 +1,15 @@
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
 import { deleteMenuItem, moveMenuItem, saveMenuItem, toggleMenuItem } from '@/lib/menu-actions';
-import { FormField, PageHeader, SwitchField, inputCls, rowAct } from '@/components/admin/kit';
+import {
+  FormField,
+  PageHeader,
+  SwitchField,
+  inputCls,
+  rowAct,
+  selectCls,
+} from '@/components/admin/kit';
 import { ConfirmButton, ModalForm } from '@/components/admin/dialog';
 import { OrderRow, moveBtn } from '@/components/admin/order-list';
 import { TabbedCard } from '@/components/admin/tabbed-card';
@@ -19,12 +27,22 @@ type Item = {
   sort_order: number;
   is_external: boolean;
   is_visible: boolean;
+  page_id: string | null;
 };
 
 // Matches the order the layout renders them in.
 const LOCATION_ORDER = ['header', 'mobile', 'footer'];
 
-function LinkFields({ item, menuId }: { item?: Item; menuId?: string }) {
+function LinkFields({
+  item,
+  menuId,
+  under,
+}: {
+  item?: Item;
+  menuId?: string;
+  /** The main links it can stand under; none for a menu without sub-menus. */
+  under: Item[];
+}) {
   const k = item?.id ?? `new-${menuId}`;
   return (
     <>
@@ -56,6 +74,27 @@ function LinkFields({ item, menuId }: { item?: Item; menuId?: string }) {
           className={inputCls}
         />
       </FormField>
+      {under.length ? (
+        <FormField
+          label="Place"
+          htmlFor={`mp-${k}`}
+          help="A link under another one shows when that one is opened."
+        >
+          <select
+            id={`mp-${k}`}
+            name="parent_id"
+            defaultValue={item?.parent_id ?? ''}
+            className={selectCls}
+          >
+            <option value="">A main link</option>
+            {under.map((u) => (
+              <option key={u.id} value={u.id}>
+                Under {u.label}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      ) : null}
       <SwitchField
         name="is_visible"
         label="Visible"
@@ -72,7 +111,7 @@ export default async function AdminMenus() {
     supabase.from('menus').select('id, location, name').order('name'),
     supabase
       .from('menu_items')
-      .select('id, menu_id, parent_id, label, url, sort_order, is_external, is_visible')
+      .select('id, menu_id, parent_id, label, url, sort_order, is_external, is_visible, page_id')
       .order('sort_order')
       .order('id'),
   ]);
@@ -93,6 +132,11 @@ export default async function AdminMenus() {
       .flatMap((p) => [p, ...rows.filter((c) => c.parent_id === p.id)]);
     const orphans = rows.filter((r) => r.parent_id && !rows.some((p) => p.id === r.parent_id));
     const list = [...ordered, ...orphans];
+    // The footer shows one level. A link with others under it stays a main link.
+    const holders = (item?: Item) =>
+      menu.location === 'footer' || rows.some((r) => item && r.parent_id === item.id)
+        ? []
+        : rows.filter((r) => !r.parent_id && r.id !== item?.id && r.url !== '/');
     return {
       id: menu.id,
       label: tabLabel(menu),
@@ -141,15 +185,24 @@ export default async function AdminMenus() {
                     {item.is_visible ? 'Hide' : 'Show'}
                   </button>
                 </form>
-                <ModalForm
-                  trigger="Edit"
-                  triggerClassName={rowAct.base}
-                  title={`Edit “${item.label}”`}
-                  action={saveMenuItem}
-                  ok="Save"
-                >
-                  <LinkFields item={item} />
-                </ModalForm>
+                {item.page_id ? (
+                  <Link
+                    href={`/admin/pages/${item.page_id}?tab=menu`}
+                    className={`${rowAct.base} hover:no-underline`}
+                  >
+                    Edit page
+                  </Link>
+                ) : (
+                  <ModalForm
+                    trigger="Edit"
+                    triggerClassName={rowAct.base}
+                    title={`Edit “${item.label}”`}
+                    action={saveMenuItem}
+                    ok="Save"
+                  >
+                    <LinkFields item={item} under={holders(item)} />
+                  </ModalForm>
+                )}
                 <form action={deleteMenuItem}>
                   <input type="hidden" name="id" value={item.id} />
                   <ConfirmButton
@@ -180,7 +233,7 @@ export default async function AdminMenus() {
           action={saveMenuItem}
           ok="Add link"
         >
-          <LinkFields menuId={menu.id} />
+          <LinkFields menuId={menu.id} under={holders()} />
         </ModalForm>
       ),
     };

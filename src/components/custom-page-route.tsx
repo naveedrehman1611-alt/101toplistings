@@ -1,0 +1,70 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { permanentRedirect, redirect } from 'next/navigation';
+import { CustomPageView } from '@/components/custom-page';
+import { CustomPageSchema } from '@/components/custom-page-schema';
+import {
+  customPageMetadata,
+  getLivePages,
+  getPageAt,
+  pageExtras,
+  type FullPage,
+} from '@/lib/custom-pages';
+import { cardsInside, heroOf, linkTargets, pageTrail, type PageListItem } from '@/lib/page-tree';
+import { sitePage } from '@/lib/site-pages';
+
+/*
+ * Pages made in Admin → Pages, for the routes that can meet their addresses:
+ * the catch-all, and the [slug] routes of the services. Each asks here before
+ * it answers with a 404.
+ */
+
+export async function customMetadata(path: string): Promise<Metadata | null> {
+  const page = await getPageAt(path);
+  return page && !page.data.redirect_to ? customPageMetadata(page) : null;
+}
+
+/** The published page at this address, or null. A page sent elsewhere goes there. */
+export async function customPageAt(path: string): Promise<ReactNode | null> {
+  const page = await getPageAt(path);
+  if (!page) {
+    // Addresses are saved in small letters; one typed with capitals is the same page.
+    const lower = path.toLowerCase();
+    if (lower !== path && (await getLivePages()).some((p) => p.path === lower)) {
+      permanentRedirect(lower);
+    }
+    return null;
+  }
+  const { redirect_to: to, redirect_code: code } = page.data;
+  // Next.js answers 308 for 301 and 307 for 302; search engines read them alike.
+  if (to) (code === 302 ? redirect : permanentRedirect)(to);
+  return <CustomPageBody page={page} pages={await getLivePages()} />;
+}
+
+/** The page with its structured data; `pages` are the ones its links may lead to. */
+export async function CustomPageBody({
+  page,
+  pages,
+  preview = false,
+}: {
+  page: FullPage;
+  pages: PageListItem[];
+  preview?: boolean;
+}) {
+  const p = page.data;
+  const trail = pageTrail(p, pages, sitePage);
+  const extras = await pageExtras(p.content, cardsInside({ id: page.id }, pages), preview);
+  return (
+    <>
+      <CustomPageSchema page={page} trail={trail} pages={pages} />
+      <CustomPageView
+        page={p}
+        hero={heroOf(p.hero)}
+        trail={trail}
+        links={linkTargets(p.links, pages)}
+        extras={extras}
+        updated={page.updated_at}
+      />
+    </>
+  );
+}

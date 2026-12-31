@@ -234,7 +234,7 @@ export default async function AdminTestimonials() {
     <>
       <PageHeader
         title="Testimonials"
-        description="What companies you have worked with say, shown on the home page above the FAQs. Reviews people leave on the site never appear here."
+        description="What companies you have worked with say, shown on the home page above the FAQs and on the About page. Reviews people leave on the site never appear here."
       >
         <Link
           href="/admin/content/home/testimonials"

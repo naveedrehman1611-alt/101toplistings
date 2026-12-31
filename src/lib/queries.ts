@@ -5,6 +5,7 @@ import { mediaUrl, type MediaItem } from './media';
 import { isMissingColumnError } from './review-criteria';
 import { maskPhone, maskPhonesInText } from './phone';
 import { canonicalHref } from './legacy-redirects';
+import type { MenuRow } from './nav-tree';
 import { toExcerpt } from './excerpt';
 
 /**
@@ -89,8 +90,6 @@ export type PageSection = {
   item_limit: number | null;
 };
 
-export type MenuItem = { label: string; url: string; sort_order: number };
-
 /** Every user-visible string comes from the database (§9.5.1). */
 export const getSettings = cache(async function getSettings(): Promise<Record<string, unknown>> {
   const data = await readList('settings.select', supabase.from('settings').select('key, value'));
@@ -106,27 +105,30 @@ export function settingText(settings: Record<string, unknown>, key: string, fall
 
 /**
  * One round trip, not two: the menu row is matched through an inner join rather
- * than fetched first and joined in JS. The root layout renders four menus on
- * every route, so the saving is four requests per render.
+ * than fetched first and joined in JS. The root layout renders the menus on
+ * every route, so the saving is a request per menu per render.
  */
 export const getMenu = cache(async function getMenu(
   location: string,
   name?: string,
-): Promise<MenuItem[]> {
+): Promise<MenuRow[]> {
   let q = supabase
     .from('menu_items')
-    .select('label, url, sort_order, menus!inner(location, name)')
+    .select('id, label, url, sort_order, parent_id, page_id, menus!inner(location, name)')
     .eq('menus.location', location)
     .eq('is_visible', true)
     .order('sort_order');
   if (name) q = q.eq('menus.name', name);
   const rows = await readList('menu_items.select', q);
   // Stored links can predate a route change; render the final URL, not a redirect.
-  return rows.map(({ label, url, sort_order }) => ({
-    label,
-    url: canonicalHref(url as string),
-    sort_order,
-  })) as MenuItem[];
+  return rows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    url: canonicalHref(r.url as string),
+    sort_order: r.sort_order,
+    parent_id: r.parent_id,
+    page_id: r.page_id,
+  })) as MenuRow[];
 });
 
 export const getPageSections = cache(async function getPageSections(

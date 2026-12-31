@@ -81,6 +81,7 @@ export async function saveRedirect(fd: FormData) {
   const user = await requireRole('admin');
   await runAndReturn('/admin/redirects', async () => {
     const supabase = await createClient();
+    const id = uuid(fd, 'id');
     const source = checkRedirectSource(required(fd, 'source', 'Source', MAX_SOURCE_LENGTH));
     if (source.length > MAX_SOURCE_LENGTH) throw new FormError('Source is too long.');
     const destination = checkLink(required(fd, 'destination', 'Destination', 1000), 'Destination');
@@ -103,7 +104,24 @@ export async function saveRedirect(fd: FormData) {
     const existing = check(
       await supabase.from('redirects').select('id').eq('source', source).maybeSingle(),
     );
-    if (existing) throw new FormError(`${source} already redirects. Delete that rule first.`);
+    if (existing && existing.id !== id) {
+      throw new FormError(`${source} already redirects. Change or delete that rule.`);
+    }
+
+    if (id) {
+      const before = check(await supabase.from('redirects').select('*').eq('id', id).maybeSingle());
+      if (!before) throw new FormError('Redirect not found.');
+      const after = check(
+        await supabase
+          .from('redirects')
+          .update({ source, destination: destination.url, status_code: statusCode })
+          .eq('id', id)
+          .select('*')
+          .single(),
+      );
+      await writeAudit(user.id, 'update', 'redirect', id, before, after);
+      return `Saved ${source} → ${destination.url}.`;
+    }
 
     const after = check(
       await supabase

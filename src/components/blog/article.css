@@ -7,8 +7,15 @@
     line-height: 1.7;
     overflow-wrap: break-word;
   }
-  .article-body > :first-child {
+  .article-body > :first-child,
+  .article-body > [data-part]:first-child > :first-child {
     margin-top: 0;
+  }
+  /* Only in the editor: a block that is switched off. */
+  .article-body > .part-hidden {
+    outline: 2px dashed #94a3b8;
+    outline-offset: 4px;
+    opacity: 0.45;
   }
   /* Not the lines inside a block with a design of its own. */
   .article-body p:not(aside p, section p) {

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { HeroPhoto, type Hero } from '@/components/hero-image';
 import { Icon } from '@/components/icon';
 
 export type HeroStat = { value: ReactNode; label: string };
@@ -12,7 +13,8 @@ const BADGE =
  * intro and optional extras (buttons, a search box, post meta) on the left, a
  * column of stat tiles on the right (a row below lg). Stats are optional; pass
  * only real figures. The shared Breadcrumbs is styled for light surfaces, so
- * the trail here is a light-on-navy copy of it.
+ * the trail here is a light-on-navy copy of it. `hero` is a picture chosen in
+ * the admin: behind the text, beside it in place of the tiles, or above it.
  */
 export function PageHero({
   trail,
@@ -22,6 +24,7 @@ export function PageHero({
   subheading,
   stats,
   aside,
+  hero,
   children,
 }: {
   trail: { label: string; href?: string }[];
@@ -33,40 +36,58 @@ export function PageHero({
   stats?: HeroStat[];
   /** A box on the right in place of the stat tiles. */
   aside?: ReactNode;
+  hero?: Hero | null;
   children?: ReactNode;
 }) {
-  return (
-    <section className="bg-hero-navy relative isolate overflow-hidden pt-12 pb-14 sm:pt-[72px] sm:pb-20">
-      {/* Soft green glow, top right. A blurred flat fill, not a gradient. */}
-      <div
-        aria-hidden="true"
-        className="bg-hero-green-light pointer-events-none absolute -top-20 -right-20 -z-10 size-[400px] rounded-full opacity-10 blur-[80px]"
-      />
+  const section = (
+    <section
+      className={`bg-hero-navy relative isolate overflow-hidden pt-12 pb-14 sm:pt-[72px] sm:pb-20 ${
+        hero?.place === 'behind' ? 'sm:min-h-[360px]' : ''
+      }`}
+    >
+      {hero?.place === 'behind' ? (
+        <>
+          <HeroPhoto hero={hero} className="absolute inset-0 -z-20 size-full object-cover" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-[#03122a]"
+            style={{ opacity: hero.dark / 100 }}
+          />
+        </>
+      ) : (
+        /* Soft green glow, top right. A blurred flat fill, not a gradient. */
+        <div
+          aria-hidden="true"
+          className="bg-hero-green-light pointer-events-none absolute -top-20 -right-20 -z-10 size-[400px] rounded-full opacity-10 blur-[80px]"
+        />
+      )}
       <div className="container-page grid items-center gap-10 lg:grid-cols-[1fr_auto]">
         <div>
-          <nav aria-label="Breadcrumb" className="font-body-sm text-body-sm mb-6 text-white/70">
-            <ol className="flex flex-wrap items-center gap-1.5">
-              {trail.map((c, i) => (
-                <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
-                  {c.href ? (
-                    <Link
-                      href={c.href}
-                      className="rounded-sm transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    >
-                      {c.label}
-                    </Link>
-                  ) : (
-                    <span aria-current="page" className="text-white">
-                      {c.label}
-                    </span>
-                  )}
-                  {i < trail.length - 1 ? (
-                    <Icon name="chevron_right" size={16} className="text-white/50" />
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          </nav>
+          {trail.length > 0 ? (
+            <nav aria-label="Breadcrumb" className="font-body-sm text-body-sm mb-6 text-white/70">
+              <ol className="flex flex-wrap items-center gap-1.5">
+                {trail.map((c, i) => (
+                  <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
+                    {c.href ? (
+                      <Link
+                        href={c.href}
+                        className="rounded-sm transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      >
+                        {c.label}
+                      </Link>
+                    ) : (
+                      <span aria-current="page" className="text-white">
+                        {c.label}
+                      </span>
+                    )}
+                    {i < trail.length - 1 ? (
+                      <Icon name="chevron_right" size={16} className="text-white/50" />
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
           {badge ? (
             <p className="mb-4 text-xs font-bold tracking-wider uppercase">
               {badge.href ? (
@@ -87,13 +108,22 @@ export function PageHero({
             {heading}
           </h1>
           {subheading ? (
-            <p className="mt-5 max-w-[580px] text-base leading-[1.75] text-white/60">
+            <p
+              className={`mt-5 max-w-[580px] text-base leading-[1.75] ${
+                hero?.place === 'behind' ? 'text-white/85' : 'text-white/60'
+              }`}
+            >
               {subheading}
             </p>
           ) : null}
           {children ? <div className="mt-6">{children}</div> : null}
         </div>
-        {aside ? (
+        {hero?.place === 'right' ? (
+          <HeroPhoto
+            hero={hero}
+            className="aspect-[4/3] h-auto w-full rounded-xl border border-white/20 object-cover lg:w-[min(42vw,520px)]"
+          />
+        ) : aside ? (
           aside
         ) : stats?.length ? (
           <dl className="grid grid-cols-3 gap-3 lg:grid-cols-1">
@@ -113,5 +143,12 @@ export function PageHero({
         ) : null}
       </div>
     </section>
+  );
+  if (hero?.place !== 'above') return section;
+  return (
+    <>
+      <HeroPhoto hero={hero} className="h-[200px] w-full object-cover sm:h-[320px] lg:h-[400px]" />
+      {section}
+    </>
   );
 }

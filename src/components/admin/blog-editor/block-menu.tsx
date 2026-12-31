@@ -28,7 +28,12 @@ const put =
 const cell = (type: string) => ({ type, content: [{ type: 'paragraph' }] });
 
 /** Everything "/" and "+ Block" offer, in the order shown. */
-export function blockItems(open: (d: OpenDialog) => void, snippets: Snippet[]): BlockItem[] {
+export function blockItems(
+  open: (d: OpenDialog) => void,
+  snippets: Snippet[],
+  /** A page has a few blocks a post does not. */
+  page = false,
+): BlockItem[] {
   const item = (label: string, run: BlockItem['run'], words = ''): BlockItem => ({
     label,
     run,
@@ -67,6 +72,14 @@ export function blockItems(open: (d: OpenDialog) => void, snippets: Snippet[]): 
     item('Code block', put({ type: 'codeBlock', attrs: { language: 'json' } }), 'schema html'),
     item('Button', put({ type: 'button', attrs: { label: 'Read more', href: '' } }), 'link'),
     item('FAQ', put({ type: 'faq' }), 'questions answers accordion'),
+    ...(page
+      ? [
+          item('Cards', put({ type: 'cards' }), 'boxes grid list features'),
+          item('Pricing cards', put({ type: 'pricing' }), 'price plans packages cost'),
+          item('Businesses', put({ type: 'businesses' }), 'listings directory category city'),
+          item('Pages inside this page', put({ type: 'childPages' }), 'sub pages children'),
+        ]
+      : []),
     item('Business listing card', () => open({ kind: 'listing' }), 'company directory product'),
     saved(item('Author bio', put({ type: 'authorBio' }), 'writer about')),
     saved(item('Newsletter sign-up', put({ type: 'newsletter' }), 'email subscribe')),

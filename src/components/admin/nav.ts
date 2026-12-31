@@ -67,7 +67,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/faqs', label: 'FAQs', min: 'editor', isNew: true },
       { href: '/admin/footer', label: 'Footer', min: 'editor', isNew: true },
       { href: '/admin/menus', label: 'Menus', min: 'editor' },
-      { href: '/admin/pages', label: 'Pages & sections', min: 'editor' },
+      { href: '/admin/pages', label: 'Pages', min: 'editor' },
       { href: '/admin/announcement', label: 'Announcement bar', min: 'editor', isNew: true },
     ],
   },

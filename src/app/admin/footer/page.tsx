@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase-server';
 import { requireRole, roleAtLeast } from '@/lib/auth';
 import { mediaUrl } from '@/lib/media';
@@ -18,7 +20,7 @@ export default async function AdminFooter() {
   // Contact details and social links are settings, which only an admin changes.
   const isAdmin = roleAtLeast(user.role, 'admin');
   const supabase = await createClient();
-  const [stored, settings, media, redirects, choices] = await Promise.all([
+  const [stored, settings, media, redirects, choices, placed] = await Promise.all([
     supabase
       .from('site_content')
       .select('key, data, is_enabled')
@@ -34,6 +36,13 @@ export default async function AdminFooter() {
       .limit(500),
     getRedirectMap(supabase),
     getPageChoices(supabase),
+    supabase
+      .from('custom_pages')
+      .select('id, title, header_label')
+      .eq('status', 'published')
+      .is('redirect_to', null)
+      .not('footer_place', 'is', null)
+      .order('title'),
   ]);
   const error = stored.error ?? settings.error;
 
@@ -69,6 +78,20 @@ export default async function AdminFooter() {
           View site ↗
         </a>
       </PageHeader>
+      {placed.data?.length ? (
+        <p className="m-0 text-[13px] text-[#64748B]">
+          These pages stand at the end of a column because their own Menu tab puts them there:{' '}
+          {placed.data.map((p, i) => (
+            <Fragment key={p.id}>
+              {i ? ', ' : ''}
+              <Link href={`/admin/pages/${p.id}?tab=menu`} className="font-semibold text-[#1884E7]">
+                {p.header_label || p.title}
+              </Link>
+            </Fragment>
+          ))}
+          .
+        </p>
+      ) : null}
       {error ? (
         <ErrorNotice>Could not load the footer: {error.message}</ErrorNotice>
       ) : (

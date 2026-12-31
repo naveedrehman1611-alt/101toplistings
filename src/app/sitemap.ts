@@ -14,6 +14,7 @@ import {
   MIN_CITY_LISTINGS_TO_INDEX,
   getSitemapExclusions,
 } from '@/lib/seo';
+import { getLivePages } from '@/lib/custom-pages';
 import { getProjects } from '@/lib/projects';
 import { visiblePolicies } from '@/lib/policies';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE } from '@/lib/service-pages';
@@ -22,7 +23,7 @@ import { BLOG_CLUSTERS, getClusterPostCounts } from '@/lib/blog-clusters';
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [listings, cats, cities, posts, excluded, policies, projects] = await Promise.all([
+  const [listings, cats, cities, posts, excluded, policies, projects, pages] = await Promise.all([
     getSitemapListings(),
     getCategories(),
     getCities(),
@@ -30,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getSitemapExclusions(),
     visiblePolicies(),
     getProjects(),
+    getLivePages(),
   ]);
   // A guide cluster with no published posts is noindex (see blog-clusters.ts),
   // so it joins the sitemap only once it has something to show.
@@ -96,6 +98,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
               ? 0.3
               : 0.7,
     })),
+    // Pages made in the admin, but for those kept out of Google or sent elsewhere.
+    ...pages
+      .filter((p) => !p.noindex && !p.redirect_to)
+      .map((p) => ({
+        url: `${SITE_URL}${p.path}`,
+        lastModified: p.updated_at,
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+      })),
     ...projects.map((p) => ({
       url: `${SITE_URL}/projects/${p.slug}`,
       lastModified: p.updated_at,

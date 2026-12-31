@@ -52,7 +52,7 @@ export const ABOUT_PAGE = definePage({
     hero: defineSection({
       label: 'Top of the page',
       description:
-        'Eyebrow, headline, intro, checklist, buttons and the four cards on the right. Until you save this section, a heading saved for this page in Admin → Pages & sections is shown instead; after that, this one wins.',
+        'Eyebrow, headline, intro, checklist, buttons and the four cards on the right. Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.',
       hideable: false,
       fields: {
         eyebrow: text('Eyebrow', 'Free Listings + SEO for Businesses Worldwide', { max: 80 }),
@@ -491,7 +491,7 @@ export const CONTACT_PAGE = definePage({
     hero: defineSection({
       label: 'Top of the page',
       description:
-        'The navy banner. Until you save this section, a heading saved for this page in Admin → Pages & sections is shown instead; after that, this one wins.',
+        'The navy banner. Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.',
       hideable: false,
       fields: {
         breadcrumb: text('Breadcrumb label', 'Contact us', { max: 40 }),

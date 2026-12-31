@@ -8,9 +8,19 @@ export const STATUS_OPTIONS = [
 ];
 
 /** The fields saveRedirect reads, shared with the 404 log's "Create redirect". */
-export function RedirectFields({ source = '', k = 'new' }: { source?: string; k?: string }) {
+export function RedirectFields({
+  source = '',
+  k = 'new',
+  rule,
+}: {
+  source?: string;
+  k?: string;
+  /** The rule being changed. */
+  rule?: { id: string; source: string; destination: string; status_code: number };
+}) {
   return (
     <>
+      {rule ? <input type="hidden" name="id" value={rule.id} /> : null}
       <FormField
         label="From"
         htmlFor={`rf-${k}`}
@@ -21,7 +31,7 @@ export function RedirectFields({ source = '', k = 'new' }: { source?: string; k?
           id={`rf-${k}`}
           name="source"
           required
-          defaultValue={source}
+          defaultValue={rule?.source ?? source}
           placeholder="/old-url"
           className={inputCls}
         />
@@ -31,12 +41,18 @@ export function RedirectFields({ source = '', k = 'new' }: { source?: string; k?
           id={`rt-${k}`}
           name="destination"
           required
+          defaultValue={rule?.destination}
           placeholder="/new-url or https://example.com/page"
           className={inputCls}
         />
       </FormField>
       <FormField label="Type" htmlFor={`rc-${k}`}>
-        <select id={`rc-${k}`} name="status_code" defaultValue="301" className={selectCls}>
+        <select
+          id={`rc-${k}`}
+          name="status_code"
+          defaultValue={rule?.status_code ?? 301}
+          className={selectCls}
+        >
           {STATUS_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}

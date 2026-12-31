@@ -32,6 +32,31 @@ export type ImageAttrs = {
 };
 export type FaqItem = { question: string; answer: string };
 
+/** Blocks that show several boxes stand in a grid, or one under the other. */
+export const LAYOUTS = ['grid', 'list'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+export type CardImage = Pick<ImageAttrs, 'id' | 'path' | 'alt' | 'width' | 'height'>;
+export type CardItem = {
+  title: string;
+  text: string;
+  label: string;
+  href: string;
+  image: CardImage | null;
+};
+export type PriceItem = {
+  name: string;
+  price: string;
+  per: string;
+  text: string;
+  /** One point on each line. */
+  points: string;
+  label: string;
+  href: string;
+  recommended: boolean;
+};
+/** The most businesses one block shows. */
+export const MAX_BUSINESSES = 12;
+
 export const IMAGE_SIZES = ['full', 'medium', 'small'] as const;
 export type ImageSize = (typeof IMAGE_SIZES)[number];
 export const CALLOUT_TONES = ['tip', 'info', 'warning'] as const;
@@ -396,28 +421,127 @@ export function parseContent(input: unknown): Doc {
             : [];
         }
         case 'faq': {
-          const items = (Array.isArray(a.items) ? (a.items as FaqItem[]) : [])
-            .slice(0, 40)
-            .map((i) => ({ question: str(i?.question, 300), answer: str(i?.answer, 3000) }))
-            .filter((i) => i.question && i.answer);
-          return items.length ? [{ type: 'faq', attrs: { items } }] : [];
+          const heading = str(a.heading, 160);
+          const items = objects<FaqItem>(a.items)
+            .map((i) => ({ question: str(i.question, 300), answer: str(i.answer, 3000) }))
+            // Half of a question is kept for whoever is still writing it; see fullFaq.
+            .filter((i) => i.question || i.answer);
+          return items.length
+            ? [{ type: 'faq', attrs: { ...(heading ? { heading } : {}), items } }]
+            : [];
         }
+        case 'cards': {
+          const items = objects<CardItem>(a.items)
+            .map((i) => {
+              const href = safeHref(str(i.href, 500));
+              const label = str(i.label, 80);
+              return {
+                title: str(i.title, 160),
+                text: str(i.text, 1000),
+                label: href ? label : '',
+                href: href ?? '',
+                image: cardImage(i.image),
+              } satisfies CardItem;
+            })
+            .filter((i) => i.title || i.text);
+          return items.length
+            ? [{ type: 'cards', attrs: { layout: oneOf(a.layout, LAYOUTS), items } }]
+            : [];
+        }
+        case 'pricing': {
+          const service = /^[a-z0-9-]{1,80}$/.test(String(a.service)) ? String(a.service) : '';
+          const items = objects<PriceItem>(a.items)
+            .map((i) => {
+              const href = safeHref(str(i.href, 500));
+              return {
+                name: str(i.name, 120),
+                price: str(i.price, 60),
+                per: str(i.per, 60),
+                text: str(i.text, 600),
+                points: str(i.points, 2000),
+                label: href ? str(i.label, 80) : '',
+                href: href ?? '',
+                recommended: i.recommended === true,
+              } satisfies PriceItem;
+            })
+            .filter((i) => i.name);
+          return items.length || service
+            ? [
+                {
+                  type: 'pricing',
+                  attrs: { layout: oneOf(a.layout, LAYOUTS), service, items: service ? [] : items },
+                },
+              ]
+            : [];
+        }
+        case 'businesses': {
+          const count = size(a.count) ?? 6;
+          return [
+            {
+              type: 'businesses',
+              attrs: {
+                layout: oneOf(a.layout, LAYOUTS),
+                category: UUID.test(String(a.category)) ? String(a.category) : '',
+                city: UUID.test(String(a.city)) ? String(a.city) : '',
+                count: Math.min(count, MAX_BUSINESSES),
+              },
+            },
+          ];
+        }
+        case 'childPages':
+          return [
+            {
+              type: 'childPages',
+              attrs: { layout: oneOf(a.layout, LAYOUTS), heading: str(a.heading, 160) },
+            },
+          ];
         default:
           return [];
       }
     });
   };
 
-  const content = blocks((raw as Block).content, 0, null);
+  const content = (Array.isArray((raw as Block).content) ? (raw as Block).content! : []).flatMap(
+    (n) =>
+      blocks([n], 0, null).map((b) =>
+        // Switched off: it keeps its place and its words, and the page leaves it out.
+        n.attrs?.hidden === true ? { ...b, attrs: { ...b.attrs, hidden: true } } : b,
+      ),
+  );
   // The editor keeps an empty line after the last block; it is not part of the article.
   while (content.length && isEmptyParagraph(content[content.length - 1])) content.pop();
   return { type: 'doc', content };
 }
 
+/** The objects in a list, however the list was made. */
+const objects = <T extends object>(v: unknown): Partial<T>[] =>
+  Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') : [];
+
+function cardImage(v: unknown): CardImage | null {
+  const i = v as CardImage | null;
+  if (!i || typeof i !== 'object' || !UUID.test(String(i.id))) return null;
+  return {
+    id: String(i.id),
+    path: str(i.path, 300),
+    alt: str(i.alt, 300),
+    width: size(i.width),
+    height: size(i.height),
+  };
+}
+
 const isEmptyParagraph = (b: Block) => b.type === 'paragraph' && !b.content?.length;
 
-/** Things parseContent would drop from what is on screen, so the editor can say so. */
-export function unfinished(doc: Doc): string | null {
+/** The questions of an FAQ block that have both their halves: the ones a visitor sees. */
+export const fullFaq = (b: Block): FaqItem[] =>
+  ((b.attrs?.items as FaqItem[] | undefined) ?? []).filter(
+    (i) => i.question?.trim() && i.answer?.trim(),
+  );
+
+/**
+ * Things parseContent would drop from what is on screen, so the editor can say
+ * so. A page may be saved with a question half written; a post may not.
+ */
+export function unfinished(doc: Doc, halfFaq = false): string | null {
   for (const b of walk(doc)) {
     const a = b.attrs ?? {};
     if (b.type === 'button' && (!str(a.label, 80) || !safeHref(str(a.href, 500)))) {
@@ -431,9 +555,29 @@ export function unfinished(doc: Doc): string | null {
     }
     if (
       b.type === 'faq' &&
+      !halfFaq &&
       !(a.items as FaqItem[] | undefined)?.every((i) => str(i.question, 300) && str(i.answer, 3000))
     ) {
       return 'Every question in an FAQ needs a question and an answer.';
+    }
+    if (b.type === 'cards') {
+      for (const i of (a.items as CardItem[] | undefined) ?? []) {
+        if (!str(i.title, 160) && !str(i.text, 1000)) return 'Every card needs a title or text.';
+        if (str(i.href, 500) && !safeHref(str(i.href, 500))) {
+          return `The link on the card “${str(i.title, 60)}” is not an address.`;
+        }
+        if (str(i.label, 80) && !str(i.href, 500)) {
+          return `The button on the card “${str(i.title, 60)}” needs a link.`;
+        }
+      }
+    }
+    if (b.type === 'pricing' && !a.service) {
+      for (const i of (a.items as PriceItem[] | undefined) ?? []) {
+        if (!str(i.name, 120)) return 'Every pricing card needs a name.';
+        if (str(i.label, 80) ? !safeHref(str(i.href, 500)) : str(i.href, 500)) {
+          return `The button on the pricing card “${str(i.name, 60)}” needs both its words and a link.`;
+        }
+      }
     }
   }
   return null;
@@ -455,10 +599,15 @@ export function inlineText(block: Block): string {
   return (block.content ?? []).map((n) => (n.type === 'hardBreak' ? ' ' : (n.text ?? ''))).join('');
 }
 
+/** The article without the blocks that are switched off. */
+export function shownContent(doc: Doc): Doc {
+  return { type: 'doc', content: doc.content.filter((b) => b.attrs?.hidden !== true) };
+}
+
 /** Everything a visitor reads, a blank line between blocks. */
 export function contentText(doc: Doc): string {
   const out: string[] = [];
-  for (const b of walk(doc)) {
+  for (const b of walk(shownContent(doc))) {
     const a = b.attrs ?? {};
     if (b.type === 'paragraph' || b.type === 'heading' || b.type === 'codeBlock') {
       out.push(inlineText(b));
@@ -466,8 +615,16 @@ export function contentText(doc: Doc): string {
     else if (b.type === 'button') out.push(String(a.label ?? ''));
     else if (b.type === 'cta') out.push(`${a.heading ?? ''}\n\n${a.text ?? ''}`);
     else if (b.type === 'faq') {
-      for (const i of (a.items as FaqItem[]) ?? []) out.push(i.question, i.answer);
-    }
+      const items = fullFaq(b);
+      if (items.length) out.push(String(a.heading ?? ''));
+      for (const i of items) out.push(i.question, i.answer);
+    } else if (b.type === 'cards') {
+      for (const i of (a.items as CardItem[]) ?? []) out.push(i.title, i.text, i.label);
+    } else if (b.type === 'pricing') {
+      for (const i of (a.items as PriceItem[]) ?? []) {
+        out.push(i.name, `${i.price} ${i.per}`, i.text, i.points, i.label);
+      }
+    } else if (b.type === 'childPages') out.push(String(a.heading ?? ''));
   }
   return out.filter((t) => t.trim()).join('\n\n');
 }
@@ -490,17 +647,32 @@ export function headingIds(headings: { text: string; level: number }[]): TocEntr
   });
 }
 
+/** The heading a block starts with: its own text, or the title over an FAQ or a list of pages. */
+export function headingOf(b: Block): { text: string; level: number } | null {
+  if (b.attrs?.hidden === true) return null;
+  if (b.type === 'heading') {
+    return { text: inlineText(b), level: Number(b.attrs?.level) || 2 };
+  }
+  const own =
+    b.type === 'childPages' || (b.type === 'faq' && fullFaq(b).length)
+      ? str(b.attrs?.heading, 160)
+      : '';
+  return own ? { text: own, level: 2 } : null;
+}
+
 /** Top-level headings; one inside a quote or a table cell is not a section. */
 export function tableOfContents(doc: Doc): TocEntry[] {
-  return headingIds(
-    doc.content
-      .filter((b) => b.type === 'heading')
-      .map((b) => ({ text: inlineText(b), level: Number(b.attrs?.level) || 2 })),
-  );
+  return headingIds(doc.content.flatMap((b) => headingOf(b) ?? []));
 }
 
 export function mediaIds(doc: Doc): string[] {
-  const ids = [...walk(doc)].filter((b) => b.type === 'image').map((b) => String(b.attrs?.id));
+  const ids = [...walk(doc)].flatMap((b) =>
+    b.type === 'image'
+      ? [String(b.attrs?.id)]
+      : b.type === 'cards'
+        ? ((b.attrs?.items as CardItem[]) ?? []).flatMap((i) => i.image?.id ?? [])
+        : [],
+  );
   return [...new Set(ids)];
 }
 
@@ -527,6 +699,9 @@ export function contentLinks(doc: Doc): string[] {
       for (const i of (b.attrs?.items as FaqItem[]) ?? []) {
         out.push(...findLinks(i.answer).map((l) => l.href));
       }
+    }
+    if (b.type === 'cards' || b.type === 'pricing') {
+      for (const i of (b.attrs?.items as { href: string }[]) ?? []) if (i.href) out.push(i.href);
     }
   }
   return out;

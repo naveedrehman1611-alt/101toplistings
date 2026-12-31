@@ -45,7 +45,7 @@ export function Toaster() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed right-6 bottom-6 z-[80] flex flex-col gap-2"
+      className="pointer-events-none fixed right-6 bottom-20 z-[80] flex flex-col gap-2"
     >
       {list.map((t) => (
         <div

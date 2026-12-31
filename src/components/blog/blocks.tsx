@@ -1,7 +1,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { InlineMarkdown, safeHref } from '@/components/markdown';
-import { embedFor, type FaqItem, type ImageAttrs } from '@/lib/blog-content';
+import {
+  embedFor,
+  type CardItem,
+  type FaqItem,
+  type ImageAttrs,
+  type Layout,
+  type PriceItem,
+} from '@/lib/blog-content';
 import { mediaUrl } from '@/lib/media';
 
 /**
@@ -110,9 +117,17 @@ export function CtaBlock({
   );
 }
 
-export function FaqBlock({ items }: { items: FaqItem[] }) {
-  return (
-    <div className="mt-6 space-y-3">
+export function FaqBlock({
+  items,
+  heading,
+  id,
+}: {
+  items: FaqItem[];
+  heading?: string;
+  id?: string;
+}) {
+  const list = (
+    <div className={`${heading ? 'mt-4' : 'mt-6'} space-y-3`}>
       {items.map((i, n) => (
         <details key={n} className="group surface-card">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 font-semibold text-[var(--text)] [&::-webkit-details-marker]:hidden">
@@ -130,6 +145,198 @@ export function FaqBlock({ items }: { items: FaqItem[] }) {
           </div>
         </details>
       ))}
+    </div>
+  );
+  if (!heading) return list;
+  return (
+    <div>
+      <h2 id={id}>{heading}</h2>
+      {list}
+    </div>
+  );
+}
+
+/** One row of boxes that wraps, or one box on each line. */
+const boxes = (layout: Layout, min = '16rem') =>
+  layout === 'list'
+    ? { className: 'mt-6 grid gap-4' }
+    : {
+        className: 'mt-6 grid items-stretch gap-5',
+        style: { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${min}), 1fr))` },
+      };
+
+/** A box's title is the link, unless the box has a button of its own. */
+function BoxTitle({ title, href }: { title: string; href?: string }) {
+  if (!title) return null;
+  return (
+    <h3 className="font-display m-0 text-lg font-bold text-[var(--text)]" style={{ margin: 0 }}>
+      {href ? (
+        <Link
+          href={href}
+          className="text-brand-700 underline underline-offset-2 hover:no-underline"
+        >
+          {title}
+        </Link>
+      ) : (
+        title
+      )}
+    </h3>
+  );
+}
+
+const plain = (text: string) =>
+  text.split(/\n+/).map((line, i) => (
+    <p key={i} className="m-0 min-h-0" style={{ marginTop: i ? 8 : 6, minHeight: 0 }}>
+      <InlineMarkdown text={line} />
+    </p>
+  ));
+
+export function CardsBlock({ items, layout }: { items: CardItem[]; layout: Layout }) {
+  const list = layout === 'list';
+  return (
+    <div {...boxes(layout)}>
+      {items.map((c, i) => {
+        const href = c.href ? (safeHref(c.href) ?? undefined) : undefined;
+        return (
+          <div
+            key={i}
+            className={`surface-card flex min-w-0 overflow-hidden ${list ? 'flex-col sm:flex-row' : 'flex-col'}`}
+          >
+            {c.image ? (
+              <Image
+                src={mediaUrl(c.image.path)}
+                alt={c.image.alt}
+                width={c.image.width ?? 800}
+                height={c.image.height ?? 500}
+                sizes={
+                  list ? '(min-width: 640px) 220px, 100vw' : '(min-width: 1024px) 400px, 100vw'
+                }
+                className={
+                  list
+                    ? 'aspect-[16/10] w-full object-cover sm:aspect-auto sm:w-52 sm:shrink-0'
+                    : 'aspect-[16/10] w-full object-cover'
+                }
+              />
+            ) : null}
+            <div className="flex min-w-0 flex-1 flex-col p-5">
+              <BoxTitle title={c.title} href={c.label ? undefined : href} />
+              {c.text ? plain(c.text) : null}
+              {c.label && href ? (
+                <p className="m-0 mt-auto pt-4" style={{ minHeight: 0 }}>
+                  <Link href={href} className={GREEN_BUTTON}>
+                    {c.label}
+                  </Link>
+                </p>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PricingBlock({ items, layout }: { items: PriceItem[]; layout: Layout }) {
+  const list = layout === 'list';
+  return (
+    <div {...boxes(layout, '17rem')}>
+      {items.map((p, i) => {
+        const href = p.href ? safeHref(p.href) : null;
+        return (
+          <div
+            key={i}
+            className={`surface-card flex min-w-0 flex-col p-6 ${
+              p.recommended ? 'border-primary-container border-2' : ''
+            }`}
+          >
+            <div className={list ? 'sm:flex sm:items-baseline sm:justify-between sm:gap-6' : ''}>
+              <h3
+                className="font-display text-lg font-bold text-[var(--text)]"
+                style={{ margin: 0 }}
+              >
+                {p.name}
+                {p.recommended ? (
+                  <span className="bg-primary-container text-on-primary ml-2 inline-block rounded-full px-2.5 py-0.5 align-middle text-xs font-semibold">
+                    Recommended
+                  </span>
+                ) : null}
+              </h3>
+              {p.price ? (
+                <p className="m-0" style={{ marginTop: list ? 0 : 8, minHeight: 0 }}>
+                  <span className="font-display text-3xl font-extrabold text-[var(--text)]">
+                    {p.price}
+                  </span>{' '}
+                  {p.per}
+                </p>
+              ) : null}
+            </div>
+            {p.text ? plain(p.text) : null}
+            {p.points ? (
+              <ul className="list-none pl-0" style={{ listStyle: 'none', paddingLeft: 0 }}>
+                {p.points
+                  .split('\n')
+                  .map((l) => l.trim())
+                  .filter(Boolean)
+                  .map((l, n) => (
+                    <li key={n} className="flex items-start gap-2">
+                      <span aria-hidden className="text-primary-container font-bold">
+                        ✓
+                      </span>
+                      <span className="min-w-0">{l}</span>
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
+            {p.label && href ? (
+              <p className="m-0 mt-auto pt-5" style={{ minHeight: 0 }}>
+                <Link href={href} className={`${GREEN_BUTTON} ${list ? '' : 'w-full'}`}>
+                  {p.label}
+                </Link>
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A page inside this one, as a card on it. */
+export type PageCard = {
+  path: string;
+  title: string;
+  text: string;
+  /** Only ever seen in the admin's preview. */
+  draft?: boolean;
+};
+
+export function PageCards({
+  pages,
+  layout,
+  heading,
+  id,
+}: {
+  pages: PageCard[];
+  layout: Layout;
+  heading?: string;
+  id?: string;
+}) {
+  return (
+    <div>
+      {heading ? <h2 id={id}>{heading}</h2> : null}
+      <div {...boxes(layout)}>
+        {pages.map((p) => (
+          <div key={p.path} className="surface-card min-w-0 p-5">
+            <BoxTitle title={p.title} href={p.path} />
+            {p.text ? plain(p.text) : null}
+            {p.draft ? (
+              <p className="text-sm font-semibold text-[#92400E]" style={{ marginTop: 8 }}>
+                Draft: visitors see this card after you publish that page.
+              </p>
+            ) : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -172,5 +379,27 @@ export function ListingBlock({ listing: l, label }: { listing: ArticleListing; l
         {label}
       </Link>
     </aside>
+  );
+}
+
+/** Businesses of a category or city. No phone numbers: a card only leads to the profile. */
+export function BusinessesBlock({
+  listings,
+  layout,
+  label,
+}: {
+  listings: ArticleListing[];
+  layout: Layout;
+  label: string;
+}) {
+  if (!listings.length) return null;
+  return (
+    <div {...boxes(layout, '18rem')}>
+      {listings.map((l) => (
+        <div key={l.slug} className="grid [&>aside]:mt-0">
+          <ListingBlock listing={l} label={label} />
+        </div>
+      ))}
+    </div>
   );
 }

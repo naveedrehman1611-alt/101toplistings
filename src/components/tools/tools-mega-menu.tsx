@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { MegaMenu, MegaMenuFooter, focusRing } from '@/components/mega-menu';
+import { MegaMenuPages, holds } from '@/components/nav-menu';
+import type { NavItem } from '@/lib/nav-tree';
 import { TOOLS_BASE, toolHref, toolsByCategory, type FreeTool } from '@/lib/free-tools';
 
 export function NewPill() {
@@ -60,15 +62,21 @@ function ToolRow({ tool }: { tool: FreeTool }) {
 export function ToolsMegaMenu({
   label,
   tools,
+  pages = [],
 }: {
   /** The admin's label when the menu replaces their link to the tools hub. */
   label?: string;
   /** The tools with their edited card copy, hidden cards left out. */
   tools?: FreeTool[];
+  /** Pages made in the admin that stand under this menu. */
+  pages?: NavItem[];
 } = {}) {
   const categories = toolsByCategory(tools);
   const pathname = usePathname();
-  const active = pathname === TOOLS_BASE || pathname.startsWith(`${TOOLS_BASE}/`);
+  const active =
+    pathname === TOOLS_BASE ||
+    pathname.startsWith(`${TOOLS_BASE}/`) ||
+    pages.some((p) => holds(pathname, p));
   const full = label ?? 'Free SEO Tools';
 
   return (
@@ -94,6 +102,7 @@ export function ToolsMegaMenu({
           </div>
         ))}
       </div>
+      <MegaMenuPages items={pages} />
       <MegaMenuFooter>
         <p className="font-body-sm text-body-sm text-on-surface-variant">
           Free, no signup. Every tool runs in your browser.

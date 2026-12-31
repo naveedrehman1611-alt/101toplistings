@@ -1,23 +1,32 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { common, createLowlight } from 'lowlight';
 import {
+  fullFaq,
+  headingOf,
   inlineText,
   tableOfContents,
   type Block,
+  type CardItem,
   type Doc,
-  type FaqItem,
   type ImageAttrs,
+  type Layout,
+  type PriceItem,
 } from '@/lib/blog-content';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { AuthorBox, type PostAuthor } from './author-box';
 import {
+  BusinessesBlock,
   ButtonBlock,
+  CardsBlock,
   CtaBlock,
   EmbedBlock,
   FaqBlock,
   ImageBlock,
   ListingBlock,
+  PageCards,
+  PricingBlock,
   type ArticleListing,
+  type PageCard,
 } from './blocks';
 import './article.css';
 
@@ -28,6 +37,12 @@ export type BodyExtras = {
   preview?: boolean;
   /** By listing id. A listing that has left the site is not here, and its card is left out. */
   listings: Record<string, ArticleListing>;
+  /** By businessKey(): the businesses each “businesses” block shows. */
+  businesses?: Record<string, ArticleListing[]>;
+  /** By service: the prices kept in Admin → Content → Service prices. */
+  prices?: Record<string, PriceItem[]>;
+  /** The pages inside this one. */
+  pages?: PageCard[];
   labels: {
     written_by: string;
     view_profile: string;
@@ -36,21 +51,40 @@ export type BodyExtras = {
   };
 };
 
+/** Two blocks that ask for the same businesses share one answer. */
+export const businessKey = (a: Record<string, unknown> = {}) =>
+  [a.category, a.city, a.count].map((v) => String(v ?? '')).join('|');
+
 /**
  * An article as React elements. The blocks come from parseContent, and no HTML
  * string is ever made from them, so text typed as markup is shown as text.
  */
-export function PostBody({ doc, extras }: { doc: Doc; extras: BodyExtras }) {
+export function PostBody({
+  doc,
+  extras,
+  marked = false,
+}: {
+  doc: Doc;
+  extras: BodyExtras;
+  /** In the admin's preview: each block says which it is, so a click can open it. */
+  marked?: boolean;
+}) {
   const ids = tableOfContents(doc);
   // Pairs each top-level heading with its entry in the table of contents.
   let heading = 0;
   return (
     <div className="article-body">
-      {doc.content.map((b, i) => (
-        <Fragment key={i}>
-          {block(b, extras, b.type === 'heading' ? ids[heading++]?.id : undefined)}
-        </Fragment>
-      ))}
+      {doc.content.map((b, i) => {
+        if (b.attrs?.hidden === true) return null;
+        const shown = block(b, extras, headingOf(b) ? ids[heading++]?.id : undefined);
+        return marked ? (
+          <div key={i} data-part={i}>
+            {shown}
+          </div>
+        ) : (
+          <Fragment key={i}>{shown}</Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -134,8 +168,33 @@ function block(b: Block, x: BodyExtras, id?: string): ReactNode {
           href={a.href as string}
         />
       );
-    case 'faq':
-      return <FaqBlock items={a.items as FaqItem[]} />;
+    case 'faq': {
+      const items = fullFaq(b);
+      return items.length ? <FaqBlock items={items} heading={a.heading as string} id={id} /> : null;
+    }
+    case 'cards':
+      return <CardsBlock items={a.items as CardItem[]} layout={a.layout as Layout} />;
+    case 'pricing': {
+      const items = a.service ? x.prices?.[String(a.service)] : (a.items as PriceItem[]);
+      return items?.length ? <PricingBlock items={items} layout={a.layout as Layout} /> : null;
+    }
+    case 'businesses':
+      return (
+        <BusinessesBlock
+          listings={x.businesses?.[businessKey(a)] ?? []}
+          layout={a.layout as Layout}
+          label={x.labels.view_profile}
+        />
+      );
+    case 'childPages':
+      return x.pages?.length ? (
+        <PageCards
+          pages={x.pages}
+          layout={a.layout as Layout}
+          heading={a.heading as string}
+          id={id}
+        />
+      ) : null;
     case 'listing': {
       const listing = x.listings[String(a.id)];
       return listing ? <ListingBlock listing={listing} label={x.labels.view_profile} /> : null;
