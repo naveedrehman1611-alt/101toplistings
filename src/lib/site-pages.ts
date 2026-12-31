@@ -1,5 +1,5 @@
 import { LIVE_TOOLS, TOOLS_BASE, toolHref } from './free-tools';
-import { POLICIES } from './policies';
+import { POLICIES } from './policy-pages';
 import { SERVICE_PAGES } from './service-pages';
 
 /**

@@ -22,6 +22,7 @@ import { CtaBanner } from '@/components/home/cta-banner';
 import { ClientTestimonials } from '@/components/home/client-testimonials';
 import { Faq } from '@/components/home/faq';
 import { FinalCta } from '@/components/home/final-cta';
+import { PageParts, openSitePage } from '@/components/site-page';
 
 export const revalidate = 3600; // ISR — §1.5 rendering table
 
@@ -44,6 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * city count comes from Supabase and is hidden when it is missing.
  */
 export default async function HomePage() {
+  await openSitePage('/');
   const [
     content,
     categories,
@@ -82,38 +84,49 @@ export default async function HomePage() {
     : null;
 
   return (
-    <>
-      <Hero content={content.hero} categories={categories} cities={cities} />
-      {content.stats.visible ? (
-        <HeroStats content={content.stats} stats={stats} rating={rating} trustpilot={trustpilot} />
-      ) : null}
-      {content.top_rated.visible ? (
-        <TopRated content={content.top_rated} listings={listings} stats={stats} />
-      ) : null}
-      {content.countries.visible ? (
-        <Countries content={content.countries} countries={countries} />
-      ) : null}
-      {content.story.visible ? <Story content={content.story} stats={stats} /> : null}
-      {content.why_choose.visible ? <WhyChoose content={content.why_choose} /> : null}
-      {content.cities.visible ? (
-        <Cities content={content.cities} markets={cityMarkets} counts={stats.listingsByCity} />
-      ) : null}
-      {content.services.visible ? (
-        <Services content={content.services} categories={categories} />
-      ) : null}
-      {content.how_it_works.visible ? <HowItWorks content={content.how_it_works} /> : null}
-      {content.grow_visibility.visible ? (
-        <GrowVisibility content={content.grow_visibility} />
-      ) : null}
-      {content.helping_customers.visible ? (
-        <HelpingCustomers content={content.helping_customers} />
-      ) : null}
-      {content.cta_banner.visible ? <CtaBanner content={content.cta_banner} /> : null}
-      {content.testimonials.visible ? (
-        <ClientTestimonials content={content.testimonials} items={testimonials} />
-      ) : null}
-      {content.faq.visible ? <Faq content={content.faq} /> : null}
-      {content.final_cta.visible ? <FinalCta content={content.final_cta} /> : null}
-    </>
+    <PageParts
+      route="/"
+      hero={<Hero content={content.hero} categories={categories} cities={cities} />}
+      faq={{ part: 'faq', items: content.faq.items }}
+      parts={{
+        stats: content.stats.visible ? (
+          <HeroStats
+            content={content.stats}
+            stats={stats}
+            rating={rating}
+            trustpilot={trustpilot}
+          />
+        ) : null,
+        top_rated: content.top_rated.visible ? (
+          <TopRated content={content.top_rated} listings={listings} stats={stats} />
+        ) : null,
+        countries: content.countries.visible ? (
+          <Countries content={content.countries} countries={countries} />
+        ) : null,
+        story: content.story.visible ? <Story content={content.story} stats={stats} /> : null,
+        why_choose: content.why_choose.visible ? <WhyChoose content={content.why_choose} /> : null,
+        cities: content.cities.visible ? (
+          <Cities content={content.cities} markets={cityMarkets} counts={stats.listingsByCity} />
+        ) : null,
+        services: content.services.visible ? (
+          <Services content={content.services} categories={categories} />
+        ) : null,
+        how_it_works: content.how_it_works.visible ? (
+          <HowItWorks content={content.how_it_works} />
+        ) : null,
+        grow_visibility: content.grow_visibility.visible ? (
+          <GrowVisibility content={content.grow_visibility} />
+        ) : null,
+        helping_customers: content.helping_customers.visible ? (
+          <HelpingCustomers content={content.helping_customers} />
+        ) : null,
+        cta_banner: content.cta_banner.visible ? <CtaBanner content={content.cta_banner} /> : null,
+        testimonials: content.testimonials.visible ? (
+          <ClientTestimonials content={content.testimonials} items={testimonials} />
+        ) : null,
+        faq: content.faq.visible ? <Faq content={content.faq} /> : null,
+        final_cta: content.final_cta.visible ? <FinalCta content={content.final_cta} /> : null,
+      }}
+    />
   );
 }

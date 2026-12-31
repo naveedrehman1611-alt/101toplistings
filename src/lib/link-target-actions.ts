@@ -3,7 +3,9 @@
 import { BLOG_CLUSTERS } from './blog-clusters';
 import { LIVE_TOOLS, TOOLS_BASE, toolHref } from './free-tools';
 import { getCurrentUser, roleAtLeast } from './auth';
+import { isRemoved, moved } from './moves';
 import { SERVICE_PAGES } from './service-pages';
+import { getMoves } from './site-settings';
 import { createClient } from './supabase-server';
 
 /**
@@ -48,9 +50,15 @@ export async function searchLinkTargets(query: string): Promise<LinkTarget[]> {
   if (!user || !roleAtLeast(user.role, 'editor')) return [];
 
   const needle = q.toLowerCase();
-  const pages = STATIC_PAGES.filter(
-    (p) => p.title.toLowerCase().includes(needle) || p.href.includes(needle),
-  ).slice(0, PER_KIND * 2);
+  const moves = await getMoves();
+  const pages = STATIC_PAGES.filter((p) => !isRemoved(p.href, moves))
+    .map((p) => ({
+      ...p,
+      title: moves.names.get(p.href) ?? p.title,
+      href: moved(p.href, moves),
+    }))
+    .filter((p) => p.title.toLowerCase().includes(needle) || p.href.includes(needle))
+    .slice(0, PER_KIND * 2);
 
   const supabase = await createClient();
   const pattern = contains(q);

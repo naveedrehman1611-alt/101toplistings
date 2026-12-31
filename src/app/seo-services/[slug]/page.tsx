@@ -3,6 +3,7 @@ import { permanentRedirect } from 'next/navigation';
 import { getCategories, getCategoryListingCounts } from '@/lib/queries';
 import { customMetadata, customPageAt } from '@/components/custom-page-route';
 import { ServicePageView } from '@/components/service-page';
+import { openSitePage } from '@/components/site-page';
 import { redirectOrNotFound } from '@/lib/redirects';
 import { SERVICE_PAGES, servicePage } from '@/lib/service-pages';
 import { MIN_CATEGORY_LISTINGS_TO_INDEX, seoMetadata, type SeoRoute } from '@/lib/seo';
@@ -45,6 +46,7 @@ export default async function SeoServicePage({ params }: Props) {
     const made = await customPageAt(`/seo-services/${slug}`);
     return made ?? redirectOrNotFound(`/seo-services/${encodeURIComponent(slug)}`);
   }
+  await openSitePage(page.path);
   const directory = await directoryLinks(slug);
   return <ServicePageView page={page} directory={directory} />;
 }

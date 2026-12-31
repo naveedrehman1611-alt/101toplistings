@@ -16,6 +16,8 @@ import { FOUNDER_ID } from '@/lib/founder';
 import { redirectOrNotFound, redirectToLowercase } from '@/lib/redirects';
 import { jsonLdHtml } from '@/lib/json-ld';
 import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
+import { movedBlocks } from '@/lib/moves';
+import { getMoves } from '@/lib/site-settings';
 import { getPageContent } from '@/lib/content/get';
 import { fill } from '@/components/browse/fill';
 import {
@@ -82,7 +84,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     return redirectOrNotFound(`/blog/${encodeURIComponent(slug)}`);
   }
 
-  const doc = article(post);
+  const doc = movedBlocks(article(post), await getMoves());
   const [cards, chosen, content, blog, clusters, counts, author, listings] = await Promise.all([
     getPostCards({ limit: 50 }),
     getChosenRelated(post.id).then((ids) => (ids.length ? getPostCards({ limit: 6, ids }) : [])),

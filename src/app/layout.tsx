@@ -18,7 +18,9 @@ import { visiblePolicies } from '@/lib/policies';
 import { identityLinks } from '@/lib/identity';
 import { PagesInside, type InsideCards } from '@/components/pages-inside';
 import { cardsInside } from '@/lib/page-tree';
+import { moved } from '@/lib/moves';
 import { sitePage } from '@/lib/site-pages';
+import { getMoves, getSiteSettings } from '@/lib/site-settings';
 import { getLivePages } from '@/lib/custom-pages';
 import GoogleAnalytics from './google-analytics';
 
@@ -72,22 +74,31 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Content reads go through the cached anon client, like settings and menus,
   // so every public route stays statically cacheable.
-  const [settings, site, errors, policies, pages] = await Promise.all([
+  const [settings, site, errors, policies, pages, changed, moves] = await Promise.all([
     getSettings(),
     getPageContent('site'),
     getPageContent('errors'),
     visiblePolicies(),
     getLivePages(),
+    getSiteSettings(),
+    getMoves(),
   ]);
-  // Pages made in the admin whose own settings leave the menu or the footer out.
-  const without = (part: 'menu' | 'footer') =>
-    pages.filter((p) => p.design?.[part] === false).map((p) => p.path);
+  // Pages whose own settings in Admin → Pages leave the menu or the footer out.
+  const without = (part: 'menu' | 'footer') => [
+    ...pages.filter((p) => p.design?.[part] === false).map((p) => p.path),
+    ...[...changed.values()]
+      .filter((s) => s.design?.[part] === false && !s.deleted_at)
+      .map((s) => moved(s.route, moves)),
+  ];
 
   // The pages made inside each page of the website's own, as cards on it.
   const inside: InsideCards = {};
   for (const route of new Set(pages.flatMap((p) => p.parent_path ?? []))) {
     const cards = cardsInside({ route }, pages);
-    if (cards.length) inside[route] = { name: sitePage(route)?.name ?? '', cards };
+    if (cards.length) {
+      const name = moves.names.get(route) ?? sitePage(route)?.name ?? '';
+      inside[moved(route, moves)] = { name, cards };
+    }
   }
 
   const brand = settingText(settings, 'brand.name', 'RankYouSite');
@@ -189,7 +200,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           ) : null}
           <CookieBanner
             content={site.cookies}
-            policy={policies.some((p) => p.id === 'cookie_policy')}
+            policy={policies.find((p) => p.id === 'cookie_policy')?.path}
           />
         </SiteChrome>
         <GoogleAnalytics />

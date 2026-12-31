@@ -1,3 +1,5 @@
+import { NO_MOVES, isRemoved, moved, type Moves } from './moves';
+
 /**
  * The header's links as a tree: the links of the menu in Admin → Menus, and the
  * pages made in Admin → Pages under the link of the page they stand in. The
@@ -34,6 +36,8 @@ export type NavItem = {
   label: string;
   url: string;
   children: NavItem[];
+  /** The link to one of the two hubs, which opens a big menu in the header. */
+  menu?: 'services' | 'tools';
   /** The menu_items row, for the admin's order buttons. */
   id?: string;
   page_id?: string;
@@ -49,24 +53,29 @@ export function buildNavTree(
   pages: NavPage[],
   {
     drafts = false,
-    addressOf = (route) => route,
+    moves = NO_MOVES,
     held = {},
+    menus = {},
   }: {
     /** Pages that are not published yet, for the preview. */
     drafts?: boolean;
-    /** Where a page of the site is now, when its address was changed. */
-    addressOf?: (route: string) => string;
-    /** By address: the pages a link already leads to, whose own pages it takes too. */
+    /** Pages of the site whose address was changed, or that were removed. */
+    moves?: Moves;
+    /** By route: the pages a link already leads to, whose own pages it takes too. */
     held?: Record<string, string[]>;
+    /** By address: the links that open one of the big menus. */
+    menus?: Record<string, NavItem['menu']>;
   } = {},
 ): NavItem[] {
+  const addressOf = (route: string) => moved(route, moves);
+  const heldAt = new Map(Object.entries(held).map(([route, all]) => [addressOf(route), all]));
   const shown = pages.filter((p) => drafts || !p.draft);
   const byId = new Map(shown.map((p) => [p.id, p]));
   // Not a subtraction: the first and last places are infinite.
-  const sorted = [...rows].sort((a, b) =>
-    a.sort_order === b.sort_order ? 0 : a.sort_order < b.sort_order ? -1 : 1,
-  );
-  const rowIds = new Set(rows.map((r) => r.id));
+  const sorted = rows
+    .filter((r) => r.page_id || !isRemoved(r.url, moves))
+    .sort((a, b) => (a.sort_order === b.sort_order ? 0 : a.sort_order < b.sort_order ? -1 : 1));
+  const rowIds = new Set(sorted.map((r) => r.id));
   const placed = new Set<string>();
 
   const fromPage = (p: NavPage, row?: MenuRow): NavItem => {
@@ -88,9 +97,17 @@ export function buildNavTree(
       .flatMap((r): NavItem[] => {
         const page = r.page_id ? byId.get(r.page_id) : undefined;
         if (r.page_id && (!page || !['own', 'link'].includes(page.header_place))) return [];
-        const item = page
+        const url = addressOf(r.url);
+        const menu = parent ? undefined : menus[address(url)];
+        const item: NavItem = page
           ? fromPage(page, r)
-          : { label: r.label, url: r.url, children: [], ...(r.id ? { id: r.id } : {}) };
+          : {
+              label: r.label,
+              url,
+              children: [],
+              ...(r.id ? { id: r.id } : {}),
+              ...(menu ? { menu } : {}),
+            };
         if (r.id) item.children = items(r.id);
         return [item];
       });
@@ -105,7 +122,7 @@ export function buildNavTree(
       const here = address(item.url);
       if (!used.has(here)) {
         used.add(here);
-        const under = new Set([here, ...(held[here] ?? []).map(addressOf)]);
+        const under = new Set([here, ...(heldAt.get(here) ?? []).map(addressOf)]);
         for (const p of shown) {
           if (p.header_place !== 'parent' || placed.has(p.id)) continue;
           const parent = parentOf(p);
@@ -127,6 +144,7 @@ export type NavFrame = {
   toolsBase: string;
   /** Pages one of the big menus leads to: a page made inside one of them stands in that menu. */
   held: Record<string, string[]>;
+  moves: Moves;
 };
 
 /**
@@ -140,7 +158,11 @@ export function siteNav(
   frame: NavFrame,
   drafts = false,
 ): NavItem[] {
-  const has = (url: string) => rows.some((r) => !r.parent_id && address(r.url) === url);
+  const { moves } = frame;
+  // By its first address or the one it has now; none when the page was removed.
+  const has = (url: string) =>
+    isRemoved(url, moves) ||
+    rows.some((r) => !r.parent_id && [url, moved(url, moves)].includes(address(r.url)));
   const row = (label: string, url: string, sort_order: number): MenuRow => ({
     id: '',
     label,
@@ -155,7 +177,15 @@ export function siteNav(
     ...(has(SERVICES_BASE) ? [] : [row(frame.services, SERVICES_BASE, Number.MAX_VALUE)]),
     ...(has(frame.toolsBase) ? [] : [row(frame.tools, frame.toolsBase, Infinity)]),
   ];
-  return buildNavTree(all, pages, { drafts, held: frame.held });
+  return buildNavTree(all, pages, {
+    drafts,
+    moves,
+    held: frame.held,
+    menus: {
+      [moved(SERVICES_BASE, moves)]: 'services',
+      [moved(frame.toolsBase, moves)]: 'tools',
+    },
+  });
 }
 
 /** Every link under one, deepest first level by level, with how deep it is. */

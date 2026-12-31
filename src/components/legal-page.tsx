@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { InlineMarkdown } from '@/components/markdown';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { POLICIES, getPolicy, type Policy, type PolicyId } from '@/lib/policies';
 import { seoMetadata } from '@/lib/seo';
 
@@ -19,26 +18,35 @@ export function policyMetadata(id: PolicyId): Promise<Metadata> {
 
 /** Shared layout for every policy page. One hidden in the admin is a 404. */
 export async function PolicyPage({ id }: { id: PolicyId }) {
+  const route = POLICIES.find((p) => p.id === id)!.path;
+  await openSitePage(route);
   const policy = await getPolicy(id);
   if (!policy) notFound();
   const trail = [{ label: 'Home', href: '/' }, { label: policy.title }];
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, policy.path)} />
-      <PageHero
-        trail={trail}
-        eyebrow={policy.eyebrow}
-        heading={policy.title}
-        subheading={policy.intro}
-      >
-        {policy.updated ? <p className="text-sm text-white/70">{policy.updated}</p> : null}
-      </PageHero>
-      <div className="container-page py-10 md:py-12">
-        <div className="max-w-2xl">
-          <PolicyClauses sections={policy.sections} />
-        </div>
-      </div>
-    </>
+    <PageParts
+      route={route}
+      hero={
+        <SiteHero
+          route={route}
+          trail={trail}
+          eyebrow={policy.eyebrow}
+          heading={policy.title}
+          subheading={policy.intro}
+        >
+          {policy.updated ? <p className="text-sm text-white/70">{policy.updated}</p> : null}
+        </SiteHero>
+      }
+      parts={{
+        policy: (
+          <div className="container-page py-10 md:py-12">
+            <div className="max-w-2xl">
+              <PolicyClauses sections={policy.sections} />
+            </div>
+          </div>
+        ),
+      }}
+    />
   );
 }
 

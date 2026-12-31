@@ -22,6 +22,10 @@ import { paragraphs, type LinkValue, type SectionValues } from '@/lib/content/sc
 import type { ABOUT_PAGE } from '@/lib/content/pages/company';
 import { seoMetadata } from '@/lib/seo';
 import { JsonLd } from '@/components/json-ld';
+import { HeroPhoto } from '@/components/hero-image';
+import { PageParts, openSitePage, siteTop } from '@/components/site-page';
+import { moved } from '@/lib/moves';
+import { getMoves } from '@/lib/site-settings';
 import { founderPersonSchema } from '@/lib/founder';
 import { identityLinks } from '@/lib/identity';
 import { SITE_URL } from '@/lib/supabase';
@@ -108,6 +112,7 @@ function ButtonRow({
 }
 
 export default async function AboutPage() {
+  await openSitePage('/about');
   const [
     content,
     site,
@@ -137,65 +142,76 @@ export default async function AboutPage() {
   // is saved in Admin → Content; from then on the Content copy wins.
   const header = content.hero.edited ? undefined : findSection(sections, 'header');
 
+  const url = moved('/about', await getMoves());
+
   return (
-    <>
-      <Hero c={content.hero} heading={header?.heading} subheading={header?.subheading} />
-      {content.positioning.visible ? (
-        <Positioning c={content.positioning} stats={stats} boxes={boxes} />
-      ) : null}
-      {content.story.visible || content.values.visible ? (
-        <StoryAndValues story={content.story} values={content.values} />
-      ) : null}
-      {content.founder.visible && content.founder.name ? (
-        <>
-          <JsonLd
-            data={{
-              '@context': 'https://schema.org',
-              '@type': 'AboutPage',
-              url: `${SITE_URL}/about`,
-              about: { '@id': `${SITE_URL}/#organization` },
-              mainEntity: founderPersonSchema(
-                content.founder,
-                identityLinks(settings, site.profiles).person,
-              ),
-            }}
+    <PageParts
+      route="/about"
+      hero={<Hero c={content.hero} heading={header?.heading} subheading={header?.subheading} />}
+      parts={{
+        positioning: content.positioning.visible ? (
+          <Positioning c={content.positioning} stats={stats} boxes={boxes} />
+        ) : null,
+        story:
+          content.story.visible || content.values.visible ? (
+            <StoryAndValues story={content.story} values={content.values} />
+          ) : null,
+        founder:
+          content.founder.visible && content.founder.name ? (
+            <>
+              <JsonLd
+                data={{
+                  '@context': 'https://schema.org',
+                  '@type': 'AboutPage',
+                  url: `${SITE_URL}${url}`,
+                  about: { '@id': `${SITE_URL}/#organization` },
+                  mainEntity: founderPersonSchema(
+                    content.founder,
+                    identityLinks(settings, site.profiles).person,
+                  ),
+                }}
+              />
+              <Founder c={content.founder} />
+            </>
+          ) : null,
+        team: content.team.visible ? <TeamSection c={content.team} /> : null,
+        projects:
+          content.projects.visible && projects.some((p) => p.on_about) ? (
+            <ProjectsSection
+              id="about-projects"
+              heading={content.projects.heading}
+              intro={content.projects.intro}
+              projects={projects.filter((p) => p.on_about)}
+              labels={projectWords.labels}
+              more={content.projects.more}
+            />
+          ) : null,
+        testimonials: content.testimonials.visible ? (
+          <ClientTestimonials content={content.testimonials} items={testimonials} />
+        ) : null,
+        why: content.why.visible ? <Why c={content.why} /> : null,
+        approach: content.approach.visible ? <Approach c={content.approach} /> : null,
+        cta: content.cta.visible ? (
+          <HubCtaBand
+            heading={content.cta.heading}
+            body={content.cta.body}
+            primary={content.cta.primary}
+            primaryIcon={content.cta.primary_icon}
+            quoteHref={content.cta.quote.href || QUOTE_HREF}
+            quoteLabel={content.cta.quote.label}
+            quoteIcon={content.cta.quote_icon}
           />
-          <Founder c={content.founder} />
-        </>
-      ) : null}
-      {content.team.visible ? <TeamSection c={content.team} /> : null}
-      {content.projects.visible ? (
-        <ProjectsSection
-          id="about-projects"
-          heading={content.projects.heading}
-          intro={content.projects.intro}
-          projects={projects.filter((p) => p.on_about)}
-          labels={projectWords.labels}
-          more={content.projects.more}
-        />
-      ) : null}
-      {content.testimonials.visible ? (
-        <ClientTestimonials content={content.testimonials} items={testimonials} />
-      ) : null}
-      {content.why.visible ? <Why c={content.why} /> : null}
-      {content.approach.visible ? <Approach c={content.approach} /> : null}
-      {content.cta.visible ? (
-        <HubCtaBand
-          heading={content.cta.heading}
-          body={content.cta.body}
-          primary={content.cta.primary}
-          primaryIcon={content.cta.primary_icon}
-          quoteHref={content.cta.quote.href || QUOTE_HREF}
-          quoteLabel={content.cta.quote.label}
-          quoteIcon={content.cta.quote_icon}
-        />
-      ) : null}
-    </>
+        ) : null,
+      }}
+    />
   );
 }
 
-/** Hero: intro and checklist left, 2×2 pillar cards right. */
-function Hero({
+/**
+ * Hero: intro and checklist left, 2×2 pillar cards right. A picture chosen in
+ * the admin goes above it, behind it, or on the right with the cards under both.
+ */
+async function Hero({
   c,
   heading,
   subheading,
@@ -204,32 +220,81 @@ function Hero({
   heading?: string | null;
   subheading?: string | null;
 }) {
-  return (
-    <section className="bg-white pt-10 pb-16 lg:pb-24">
+  const { trail, hero } = await siteTop('/about', [
+    { label: 'Home', href: '/' },
+    { label: 'About' },
+  ]);
+  const behind = hero?.place === 'behind';
+  const beside = hero?.place === 'right';
+  const pillars = c.pillars.length ? (
+    <ul className={`grid gap-4 sm:grid-cols-2 ${beside ? 'mt-12 lg:grid-cols-4' : ''}`}>
+      {c.pillars.map((p, i) => (
+        <li
+          key={i}
+          className="border-border-subtle rounded-card shadow-card hover:shadow-card-hover border bg-white p-6 transition-shadow"
+        >
+          <span className="bg-surface-container text-primary-container inline-flex size-12 items-center justify-center rounded-2xl">
+            <Icon name={p.icon} size={24} />
+          </span>
+          <h2 className="font-display text-on-surface mt-4 text-lg font-extrabold">{p.title}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{p.body}</p>
+        </li>
+      ))}
+    </ul>
+  ) : null;
+  const section = (
+    <section
+      className={`relative isolate overflow-hidden pt-10 pb-16 lg:pb-24 ${behind ? 'bg-hero-navy' : 'bg-white'}`}
+    >
+      {behind ? (
+        <>
+          <HeroPhoto hero={hero} className="absolute inset-0 -z-20 size-full object-cover" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-[#03122a]"
+            style={{ opacity: hero.dark / 100 }}
+          />
+        </>
+      ) : null}
       <div className="container-page">
-        <Breadcrumbs trail={[{ label: 'Home', href: '/' }, { label: 'About' }]} />
+        {trail.length ? (
+          <div
+            className={
+              behind ? '[--color-on-surface:#fff] [--color-secondary:rgb(255_255_255/0.75)]' : ''
+            }
+          >
+            <Breadcrumbs trail={trail} />
+          </div>
+        ) : null}
         <div className="mt-6 grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
           <div>
             {c.eyebrow ? (
-              <p className={eyebrowLight}>
-                <EyebrowRule />
+              <p className={behind ? eyebrowDark : eyebrowLight}>
+                <EyebrowRule dark={behind} />
                 {c.eyebrow}
               </p>
             ) : null}
-            <h1 className="font-display text-on-surface mt-4 text-[length:clamp(32px,4.4vw,52px)] leading-[1.12] font-extrabold">
-              {heading || <HighlightedHeading c={c} className={LIGHT} />}
+            <h1
+              className={`font-display mt-4 text-[length:clamp(32px,4.4vw,52px)] leading-[1.12] font-extrabold ${behind ? 'text-white' : 'text-on-surface'}`}
+            >
+              {heading || <HighlightedHeading c={c} className={behind ? DARK : LIGHT} />}
             </h1>
-            <p className="mt-5 text-base leading-[1.75] text-[var(--text-muted)]">
+            <p
+              className={`mt-5 text-base leading-[1.75] ${behind ? 'text-white/85' : 'text-[var(--text-muted)]'}`}
+            >
               {subheading || c.intro}
             </p>
             {c.points.length ? (
               <ul className="mt-6 space-y-3">
                 {c.points.map((point, i) => (
-                  <li key={i} className="text-on-surface flex items-start gap-3 text-[15px]">
+                  <li
+                    key={i}
+                    className={`flex items-start gap-3 text-[15px] ${behind ? 'text-white' : 'text-on-surface'}`}
+                  >
                     <Icon
                       name="check_circle"
                       size={20}
-                      className="text-primary-container mt-0.5 shrink-0"
+                      className={`mt-0.5 shrink-0 ${behind ? 'text-hero-green-light' : 'text-primary-container'}`}
                     />
                     {point.text}
                   </li>
@@ -241,30 +306,28 @@ function Hero({
               secondary={c.secondary}
               primaryIcon={c.primary_icon}
               secondaryIcon={c.secondary_icon}
-              secondaryClass={outlineButton}
+              secondaryClass={behind ? ghostDarkButton : outlineButton}
             />
           </div>
-          {c.pillars.length ? (
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {c.pillars.map((p, i) => (
-                <li
-                  key={i}
-                  className="border-border-subtle rounded-card shadow-card hover:shadow-card-hover border bg-white p-6 transition-shadow"
-                >
-                  <span className="bg-surface-container text-primary-container inline-flex size-12 items-center justify-center rounded-2xl">
-                    <Icon name={p.icon} size={24} />
-                  </span>
-                  <h2 className="font-display text-on-surface mt-4 text-lg font-extrabold">
-                    {p.title}
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{p.body}</p>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {beside ? (
+            <HeroPhoto
+              hero={hero}
+              className="border-border-subtle aspect-[4/3] h-auto w-full rounded-xl border object-cover"
+            />
+          ) : (
+            pillars
+          )}
         </div>
+        {beside ? pillars : null}
       </div>
     </section>
+  );
+  if (hero?.place !== 'above') return section;
+  return (
+    <>
+      <HeroPhoto hero={hero} className="h-[200px] w-full object-cover sm:h-[320px] lg:h-[400px]" />
+      {section}
+    </>
   );
 }
 

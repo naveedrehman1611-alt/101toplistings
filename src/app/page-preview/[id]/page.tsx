@@ -6,6 +6,7 @@ import { parsePage } from '@/lib/custom-page';
 import { placePage, type MenuRow } from '@/lib/nav-tree';
 import { allPages, getPageToEdit, menuRows } from '@/lib/page-editor-data';
 import { withPage } from '@/lib/page-tree';
+import { getMoves } from '@/lib/site-settings';
 import { createClient } from '@/lib/supabase-server';
 import { PreviewLinks } from './preview-links';
 
@@ -35,17 +36,18 @@ export default async function PagePreview({
   const editing = query.with && KEY.test(query.with) ? query.with : '';
 
   const db = await createClient();
-  const [saved, menus, unsaved] = await Promise.all([
+  const [saved, menus, unsaved, moves] = await Promise.all([
     allPages(db),
     menuRows(db),
     editing
       ? db.from('page_previews').select('data').eq('page_key', editing).maybeSingle()
       : Promise.resolve({ data: null }),
+    getMoves(),
   ]);
   const draft = unsaved.data ? parsePage(unsaved.data.data) : null;
   const status = saved.find((p) => p.id === editing)?.status ?? 'draft';
   const open = draft && { ...draft, slug: draft.slug || 'new-page' };
-  const pages = open ? withPage(saved, editing, open, status) : saved;
+  const pages = open ? withPage(saved, editing, open, status, moves) : saved;
 
   const item = open && pages.find((p) => p.id === editing);
   const under = menus.header.find((r) => r.id === open?.header_under)?.url ?? null;

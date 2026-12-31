@@ -80,6 +80,18 @@ const SEO_SERVICES_PAGE = definePage({
       description:
         'The cards grouped by type of service. Each card shows the service name, its description and its badge (edited under “Service pages”).',
       fields: {
+        heading: text(
+          'Heading above the groups',
+          'How We Help You Rank Your Site Higher on Google',
+          {
+            max: 160,
+          },
+        ),
+        intro: textarea(
+          'Text under it',
+          'Our SEO specialists help you rank your site higher through keyword research, technical SEO, on-page optimization and local SEO strategies.',
+          { max: 1000, markdown: 'inline' },
+        ),
         core_title: groupTitle('core', 'Core group'),
         core_icon: groupIcon('core', 'Core group'),
         technical_title: groupTitle('technical', 'Technical group'),

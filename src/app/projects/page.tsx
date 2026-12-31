@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { ProjectCard } from '@/components/projects/project-card';
 import { ProjectCta } from '@/components/projects/project-cta';
 import { getPageContent } from '@/lib/content/get';
@@ -24,31 +23,39 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProjectsPage() {
+  await openSitePage('/projects');
   const [projects, c] = await Promise.all([getProjects(), getPageContent('projects')]);
   const trail = [{ label: 'Home', href: '/' }, { label: 'Projects' }];
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, '/projects')} />
-      <PageHero
-        trail={trail}
-        eyebrow={c.hero.eyebrow}
-        heading={c.hero.heading}
-        subheading={c.hero.intro}
-      />
-      <section aria-label={c.hero.heading} className="bg-hero-strip py-16 lg:py-20">
-        <div className="container-page">
-          {projects.length ? (
-            <ul className="grid gap-6">
-              {projects.map((p) => (
-                <ProjectCard key={p.slug} project={p} labels={c.labels} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-base text-[var(--text-muted)]">{c.hero.empty}</p>
-          )}
-        </div>
-      </section>
-      {c.cta.visible ? <ProjectCta c={c.cta} /> : null}
-    </>
+    <PageParts
+      route="/projects"
+      hero={
+        <SiteHero
+          route="/projects"
+          trail={trail}
+          eyebrow={c.hero.eyebrow}
+          heading={c.hero.heading}
+          subheading={c.hero.intro}
+        />
+      }
+      parts={{
+        list: (
+          <section aria-label={c.hero.heading} className="bg-hero-strip py-16 lg:py-20">
+            <div className="container-page">
+              {projects.length ? (
+                <ul className="grid gap-6">
+                  {projects.map((p) => (
+                    <ProjectCard key={p.slug} project={p} labels={c.labels} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-base text-[var(--text-muted)]">{c.hero.empty}</p>
+              )}
+            </div>
+          </section>
+        ),
+        cta: c.cta.visible ? <ProjectCta c={c.cta} /> : null,
+      }}
+    />
   );
 }

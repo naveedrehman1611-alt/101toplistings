@@ -33,8 +33,11 @@ export function ContentTab(
 
   const twin = useMemo(() => {
     if (!same(page.title) && !path) return null;
-    const site = options.site.find((s) => same(s.name) === same(page.title) || s.route === path);
-    if (site) return { name: site.name, path: site.route, href: site.route };
+    const site = options.site.find(
+      (s) => same(s.name) === same(page.title) || [s.route, s.path].includes(path),
+    );
+    const at = site?.path ?? site?.route;
+    if (site && at) return { name: site.name, path: at, href: at };
     const own = tree.find(
       (p) => p.id !== id && ((page.title && same(p.title) === same(page.title)) || p.path === path),
     );

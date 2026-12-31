@@ -10,8 +10,17 @@ import {
   pageExtras,
   type FullPage,
 } from '@/lib/custom-pages';
-import { cardsInside, heroOf, linkTargets, pageTrail, type PageListItem } from '@/lib/page-tree';
+import { movedBlocks } from '@/lib/moves';
+import {
+  cardsInside,
+  heroOf,
+  linkTargets,
+  pageTrail,
+  placesNow,
+  type PageListItem,
+} from '@/lib/page-tree';
 import { sitePage } from '@/lib/site-pages';
+import { getMoves } from '@/lib/site-settings';
 
 /*
  * Pages made in Admin → Pages, for the routes that can meet their addresses:
@@ -51,8 +60,9 @@ export async function CustomPageBody({
   pages: PageListItem[];
   preview?: boolean;
 }) {
-  const p = page.data;
-  const trail = pageTrail(p, pages, sitePage);
+  const moves = await getMoves();
+  const p = movedBlocks(page.data, moves);
+  const trail = pageTrail(p, pages, placesNow(sitePage, moves));
   const extras = await pageExtras(p.content, cardsInside({ id: page.id }, pages), preview);
   return (
     <>
@@ -61,7 +71,7 @@ export async function CustomPageBody({
         page={p}
         hero={heroOf(p.hero)}
         trail={trail}
-        links={linkTargets(p.links, pages)}
+        links={linkTargets(p.links, pages, moves)}
         extras={extras}
         updated={page.updated_at}
       />

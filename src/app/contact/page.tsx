@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { findSection, getPageSections, getSettings, settingText } from '@/lib/queries';
 import { InlineMarkdown } from '@/components/markdown';
 import { ActionForm, SubmitButton } from '@/components/action-form';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { submitContact } from '@/lib/public-actions';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
@@ -147,6 +147,7 @@ export default async function ContactPage({
     service?: string | string[];
   }>;
 }) {
+  await openSitePage('/contact');
   // Reading ?sent / ?subject makes this page render per request.
   const sp = await searchParams;
   const [content, sections, settings] = await Promise.all([
@@ -166,156 +167,164 @@ export default async function ContactPage({
   const aside = info.visible || help.visible;
 
   return (
-    <>
-      <PageHero
-        trail={[{ label: 'Home', href: '/' }, { label }]}
-        eyebrow={hero.eyebrow}
-        heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
-        subheading={header?.subheading || hero.intro}
-      />
-
-      <div
-        className={`container-page grid grid-cols-1 items-start gap-8 py-12 sm:py-16 ${
-          aside ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,11fr)]' : ''
-        }`}
-      >
-        {aside ? (
-          <aside className="space-y-8 lg:sticky lg:top-24">
-            {info.visible ? <InfoCard c={info} email={email} /> : null}
-            {help.visible ? <HelpCard c={help} /> : null}
-          </aside>
-        ) : null}
-
-        <section
-          className="surface-card order-first p-6 shadow-sm sm:p-10 lg:order-none"
-          aria-labelledby="contact-form-heading"
-        >
-          <h2
-            id="contact-form-heading"
-            className="font-headline-sm text-headline-sm flex items-center gap-2.5"
+    <PageParts
+      route="/contact"
+      hero={
+        <SiteHero
+          route="/contact"
+          schema={false}
+          trail={[{ label: 'Home', href: '/' }, { label }]}
+          eyebrow={hero.eyebrow}
+          heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
+          subheading={header?.subheading || hero.intro}
+        />
+      }
+      parts={{
+        form: (
+          <div
+            className={`container-page grid grid-cols-1 items-start gap-8 py-12 sm:py-16 ${
+              aside ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,11fr)]' : ''
+            }`}
           >
-            <MailIcon className="text-brand-700 size-5" />
-            {form.heading}
-          </h2>
+            {aside ? (
+              <aside className="space-y-8 lg:sticky lg:top-24">
+                {info.visible ? <InfoCard c={info} email={email} /> : null}
+                {help.visible ? <HelpCard c={help} /> : null}
+              </aside>
+            ) : null}
 
-          {sp.sent ? (
-            <TrackEvent
-              name="generate_lead"
-              params={{ form: sp.form === 'audit' ? 'seo_audit' : 'contact' }}
-            />
-          ) : null}
-          {sp.sent ? (
-            <div
-              role="status"
-              className="border-brand-200 bg-brand-50 mt-8 flex flex-col items-center rounded-xl border px-6 py-12 text-center"
+            <section
+              className="surface-card order-first p-6 shadow-sm sm:p-10 lg:order-none"
+              aria-labelledby="contact-form-heading"
             >
-              <CheckIcon className="text-brand-700 size-12" />
-              <p className="font-display text-brand-800 mt-4 text-xl font-semibold">
-                {form.sent_heading}
-              </p>
-              {form.sent_text ? (
-                <p className="mt-2 text-sm text-[var(--text-muted)]">{form.sent_text}</p>
-              ) : null}
-              {form.sent_link.label && form.sent_link.href ? (
-                <Link
-                  href={form.sent_link.href}
-                  className="text-brand-700 mt-6 text-sm font-semibold hover:underline"
-                >
-                  {form.sent_link.label}
-                </Link>
-              ) : null}
-            </div>
-          ) : (
-            <ActionForm action={submitContact} className="mt-8 space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="relative">
-                  <input
-                    id="contact-name"
-                    name="name"
-                    required
-                    maxLength={120}
-                    autoComplete="name"
-                    placeholder=" "
-                    className={`${field} h-14`}
-                  />
-                  <label htmlFor="contact-name" className={floatLabel}>
-                    {form.name_label}
-                    <Required />
-                  </label>
-                </div>
-                <div className="relative">
-                  <input
-                    id="contact-email"
-                    name="email"
-                    type="email"
-                    required
-                    maxLength={200}
-                    autoComplete="email"
-                    placeholder=" "
-                    className={`${field} h-14`}
-                  />
-                  <label htmlFor="contact-email" className={floatLabel}>
-                    {form.email_label}
-                    <Required />
-                  </label>
-                </div>
-              </div>
-              <div className="relative">
-                <select
-                  // A ?subject change on this same route keeps the page mounted, and an
-                  // uncontrolled select ignores a new defaultValue; the key remounts it.
-                  key={subject}
-                  id="contact-subject"
-                  name="subject"
-                  required
-                  defaultValue={subject}
-                  className={`${field} h-14 cursor-pointer appearance-none pr-10`}
-                >
-                  <option value="" disabled>
-                    {form.subject_placeholder}
-                  </option>
-                  {subjects.map((s, i) => (
-                    <option key={`${s}-${i}`} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <label
-                  htmlFor="contact-subject"
-                  className="pointer-events-none absolute top-2 left-4 text-xs text-[var(--text-muted)]"
-                >
-                  {form.subject_label}
-                  <Required />
-                </label>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
-              </div>
-              <div className="relative">
-                <textarea
-                  // Same as the select: a new ?service on this route must remount the textarea.
-                  key={message}
-                  id="contact-message"
-                  name="message"
-                  required
-                  rows={7}
-                  maxLength={5000}
-                  defaultValue={message}
-                  placeholder=" "
-                  className={`${field} resize-y pt-7`}
+              <h2
+                id="contact-form-heading"
+                className="font-headline-sm text-headline-sm flex items-center gap-2.5"
+              >
+                <MailIcon className="text-brand-700 size-5" />
+                {form.heading}
+              </h2>
+
+              {sp.sent ? (
+                <TrackEvent
+                  name="generate_lead"
+                  params={{ form: sp.form === 'audit' ? 'seo_audit' : 'contact' }}
                 />
-                <label htmlFor="contact-message" className={floatLabel}>
-                  {form.message_label}
-                  <Required />
-                </label>
-              </div>
-              <SubmitButton className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 shadow-xs transition hover:shadow-[0_4px_12px_rgba(12,130,38,0.25)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden">
-                {form.button}
-                <SendIcon className="size-4" />
-              </SubmitButton>
-            </ActionForm>
-          )}
-        </section>
-      </div>
-    </>
+              ) : null}
+              {sp.sent ? (
+                <div
+                  role="status"
+                  className="border-brand-200 bg-brand-50 mt-8 flex flex-col items-center rounded-xl border px-6 py-12 text-center"
+                >
+                  <CheckIcon className="text-brand-700 size-12" />
+                  <p className="font-display text-brand-800 mt-4 text-xl font-semibold">
+                    {form.sent_heading}
+                  </p>
+                  {form.sent_text ? (
+                    <p className="mt-2 text-sm text-[var(--text-muted)]">{form.sent_text}</p>
+                  ) : null}
+                  {form.sent_link.label && form.sent_link.href ? (
+                    <Link
+                      href={form.sent_link.href}
+                      className="text-brand-700 mt-6 text-sm font-semibold hover:underline"
+                    >
+                      {form.sent_link.label}
+                    </Link>
+                  ) : null}
+                </div>
+              ) : (
+                <ActionForm action={submitContact} className="mt-8 space-y-5">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="relative">
+                      <input
+                        id="contact-name"
+                        name="name"
+                        required
+                        maxLength={120}
+                        autoComplete="name"
+                        placeholder=" "
+                        className={`${field} h-14`}
+                      />
+                      <label htmlFor="contact-name" className={floatLabel}>
+                        {form.name_label}
+                        <Required />
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="contact-email"
+                        name="email"
+                        type="email"
+                        required
+                        maxLength={200}
+                        autoComplete="email"
+                        placeholder=" "
+                        className={`${field} h-14`}
+                      />
+                      <label htmlFor="contact-email" className={floatLabel}>
+                        {form.email_label}
+                        <Required />
+                      </label>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <select
+                      // A ?subject change on this same route keeps the page mounted, and an
+                      // uncontrolled select ignores a new defaultValue; the key remounts it.
+                      key={subject}
+                      id="contact-subject"
+                      name="subject"
+                      required
+                      defaultValue={subject}
+                      className={`${field} h-14 cursor-pointer appearance-none pr-10`}
+                    >
+                      <option value="" disabled>
+                        {form.subject_placeholder}
+                      </option>
+                      {subjects.map((s, i) => (
+                        <option key={`${s}-${i}`} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                    <label
+                      htmlFor="contact-subject"
+                      className="pointer-events-none absolute top-2 left-4 text-xs text-[var(--text-muted)]"
+                    >
+                      {form.subject_label}
+                      <Required />
+                    </label>
+                    <ChevronIcon className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                  </div>
+                  <div className="relative">
+                    <textarea
+                      // Same as the select: a new ?service on this route must remount the textarea.
+                      key={message}
+                      id="contact-message"
+                      name="message"
+                      required
+                      rows={7}
+                      maxLength={5000}
+                      defaultValue={message}
+                      placeholder=" "
+                      className={`${field} resize-y pt-7`}
+                    />
+                    <label htmlFor="contact-message" className={floatLabel}>
+                      {form.message_label}
+                      <Required />
+                    </label>
+                  </div>
+                  <SubmitButton className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 shadow-xs transition hover:shadow-[0_4px_12px_rgba(12,130,38,0.25)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden">
+                    {form.button}
+                    <SendIcon className="size-4" />
+                  </SubmitButton>
+                </ActionForm>
+              )}
+            </section>
+          </div>
+        ),
+      }}
+    />
   );
 }
 

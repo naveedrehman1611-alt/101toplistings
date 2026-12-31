@@ -15,6 +15,8 @@ import {
   getSitemapExclusions,
 } from '@/lib/seo';
 import { getLivePages } from '@/lib/custom-pages';
+import { moved } from '@/lib/moves';
+import { getMoves } from '@/lib/site-settings';
 import { getProjects } from '@/lib/projects';
 import { visiblePolicies } from '@/lib/policies';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE } from '@/lib/service-pages';
@@ -23,16 +25,18 @@ import { BLOG_CLUSTERS, getClusterPostCounts } from '@/lib/blog-clusters';
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [listings, cats, cities, posts, excluded, policies, projects, pages] = await Promise.all([
-    getSitemapListings(),
-    getCategories(),
-    getCities(),
-    getSitemapPosts(),
-    getSitemapExclusions(),
-    visiblePolicies(),
-    getProjects(),
-    getLivePages(),
-  ]);
+  const [listings, cats, cities, posts, excluded, policies, projects, pages, moves] =
+    await Promise.all([
+      getSitemapListings(),
+      getCategories(),
+      getCities(),
+      getSitemapPosts(),
+      getSitemapExclusions(),
+      visiblePolicies(),
+      getProjects(),
+      getLivePages(),
+      getMoves(),
+    ]);
   // A guide cluster with no published posts is noindex (see blog-clusters.ts),
   // so it joins the sitemap only once it has something to show.
   // /featured-businesses is noindex while nothing is featured; same rule.
@@ -67,8 +71,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/contact',
     TOOLS_BASE,
     ...LIVE_TOOLS.map(toolHref),
-    ...policies.map((p) => p.path),
-  ].filter((p) => !excluded.has(p || '/'));
+    ...policies.map((p) => p.route),
+  ].filter((p) => !excluded.has(p || '/') && !moves.removed.has(p));
 
   // City pages below the listing threshold are noindex (see city/[slug]), so
   // they stay out until they have enough listings to be indexed. A city whose
@@ -87,14 +91,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticRoutes.map((p) => ({
-      url: `${SITE_URL}${p}`,
+      url: `${SITE_URL}${moved(p, moves)}`,
       changeFrequency: 'weekly' as const,
       priority:
         p === ''
           ? 1
           : p === '/business-directory' || p === '/seo-services' || p === WEB_DEVELOPMENT_BASE
             ? 0.9
-            : policies.some((x) => x.path === p)
+            : policies.some((x) => x.route === p)
               ? 0.3
               : 0.7,
     })),

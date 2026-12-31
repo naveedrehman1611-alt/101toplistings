@@ -93,7 +93,12 @@ export const TEXTAREA_MAX = 5000;
 // Values
 // ---------------------------------------------------------------------------
 
-export type LinkValue = { label: string; href: string };
+export type LinkValue = {
+  label: string;
+  href: string;
+  /** The page it led to was removed; `href` is where its visitors are sent. Lists leave it out. */
+  gone?: boolean;
+};
 /** A resolved image: a URL ready for next/image. */
 export type ImageValue = { src: string; alt: string; width: number | null; height: number | null };
 /** An image as stored: a media row, or null for the code default, plus alt text. */

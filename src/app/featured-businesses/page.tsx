@@ -4,8 +4,8 @@ import { getCategories, getCities } from '@/lib/queries';
 import { BROWSE_PER_PAGE, browseListings, type BrowseRow } from '@/lib/browse';
 import { ListingRow } from '@/components/browse/listing-row';
 import { Button, EmptyState } from '@/components/ui';
-import { JsonLd, breadcrumbSchema, itemListSchema } from '@/components/json-ld';
-import { PageHero } from '@/components/page-hero';
+import { JsonLd, itemListSchema } from '@/components/json-ld';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import { HighlightedHeading } from '@/components/company/highlighted';
@@ -44,64 +44,76 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function FeaturedBusinessesPage() {
+  await openSitePage('/featured-businesses');
   const [rows, content] = await Promise.all([getFeatured(), getPageContent('featured_businesses')]);
   const { hero, listings } = content;
   const trail = [{ label: 'Home', href: '/' }, { label: 'Featured businesses' }];
 
   return (
     <>
-      <JsonLd data={breadcrumbSchema(trail, '/featured-businesses')} />
       {rows.length > 0 ? (
         <JsonLd data={itemListSchema('Featured business listings', rows)} />
       ) : null}
-      <PageHero
-        trail={trail}
-        eyebrow={hero.eyebrow}
-        heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
-        subheading={hero.intro}
-        stats={rows.length > 0 ? [{ value: rows.length, label: hero.stat_label }] : undefined}
-      >
-        {hero.primary.label || (hero.secondary.label && hero.secondary.href) ? (
-          <div className="flex flex-wrap gap-3">
-            {hero.primary.label && hero.primary.href ? (
-              <Button href={hero.primary.href}>{hero.primary.label}</Button>
+      <PageParts
+        route="/featured-businesses"
+        hero={
+          <SiteHero
+            route="/featured-businesses"
+            trail={trail}
+            eyebrow={hero.eyebrow}
+            heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
+            subheading={hero.intro}
+            stats={rows.length > 0 ? [{ value: rows.length, label: hero.stat_label }] : undefined}
+          >
+            {hero.primary.label || (hero.secondary.label && hero.secondary.href) ? (
+              <div className="flex flex-wrap gap-3">
+                {hero.primary.label && hero.primary.href ? (
+                  <Button href={hero.primary.href}>{hero.primary.label}</Button>
+                ) : null}
+                {hero.secondary.label && hero.secondary.href ? (
+                  <Button href={hero.secondary.href} variant="ghost">
+                    {hero.secondary.label}
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
-            {hero.secondary.label && hero.secondary.href ? (
-              <Button href={hero.secondary.href} variant="ghost">
-                {hero.secondary.label}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </PageHero>
-      <div className="container-page py-10 md:py-12">
-        <section aria-labelledby="featured-heading">
-          <h2 id="featured-heading" className="font-headline-md text-headline-md">
-            {listings.heading}
-          </h2>
-          {rows.length > 0 ? (
-            <ol className="mt-6 space-y-4">
-              {rows.map((row, i) => (
-                <li key={row.id}>
-                  <ListingRow row={row} rank={i + 1} />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <div className="mt-6">
-              <EmptyState
-                title={listings.empty_title}
-                body={listings.empty_body}
-                action={
-                  listings.empty_button.label && listings.empty_button.href ? (
-                    <Button href={listings.empty_button.href}>{listings.empty_button.label}</Button>
-                  ) : undefined
-                }
-              />
+          </SiteHero>
+        }
+        parts={{
+          listings: (
+            <div className="container-page py-10 md:py-12">
+              <section aria-labelledby="featured-heading">
+                <h2 id="featured-heading" className="font-headline-md text-headline-md">
+                  {listings.heading}
+                </h2>
+                {rows.length > 0 ? (
+                  <ol className="mt-6 space-y-4">
+                    {rows.map((row, i) => (
+                      <li key={row.id}>
+                        <ListingRow row={row} rank={i + 1} />
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <div className="mt-6">
+                    <EmptyState
+                      title={listings.empty_title}
+                      body={listings.empty_body}
+                      action={
+                        listings.empty_button.label && listings.empty_button.href ? (
+                          <Button href={listings.empty_button.href}>
+                            {listings.empty_button.label}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  </div>
+                )}
+              </section>
             </div>
-          )}
-        </section>
-      </div>
+          ),
+        }}
+      />
     </>
   );
 }

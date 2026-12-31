@@ -9,25 +9,15 @@ import { DraftPill, MoreMenu, NavLink, SubLinks, holds, isActive } from '@/compo
 import { SiteLogo } from '@/components/site-logo';
 import { usePresence } from '@/lib/motion';
 import { useSignedIn } from '@/lib/use-signed-in';
-import { TOOLS_BASE, toolHref, toolsByCategory, type FreeTool } from '@/lib/free-tools';
+import { toolHref, toolsByCategory, type FreeTool } from '@/lib/free-tools';
 import { NewPill, SoonPill, ToolsMegaMenu } from '@/components/tools/tools-mega-menu';
 import { ServicesMegaMenu, isServicePath } from '@/components/services-mega-menu';
-import { SERVICES_BASE, type NavItem } from '@/lib/nav-tree';
+import type { NavItem } from '@/lib/nav-tree';
 import type { ServiceNavItem } from '@/lib/service-pages';
 import type { SiteContent } from '@/lib/content/pages/global';
 
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container';
-
-/** An admin link to the services hub becomes the Services menu, in its place. */
-function isServicesLink(item: NavItem): boolean {
-  return item.url.replace(/\/+$/, '') === SERVICES_BASE;
-}
-
-/** Likewise, an admin link to the tools hub becomes the Free SEO Tools menu. */
-function isToolsLink(item: NavItem): boolean {
-  return item.url.replace(/\/+$/, '') === TOOLS_BASE;
-}
 
 export function Header({
   nav,
@@ -53,12 +43,12 @@ export function Header({
   const [open, setOpen] = useState(false);
   // Kept mounted through the 300ms fade out; the panel slides out in 180ms.
   const drawer = usePresence(open, 300);
-  /** The drawer's sections that are open, by their address. */
+  /** The drawer's sections that are open, by their key. */
   const [opened, setOpened] = useState<string[]>([]);
   const toggle = (id: string) =>
     setOpened((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
-  const toolsOpen = opened.includes(TOOLS_BASE);
-  const servicesOpen = opened.includes(SERVICES_BASE);
+  const toolsOpen = opened.includes('tools');
+  const servicesOpen = opened.includes('services');
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
@@ -86,15 +76,15 @@ export function Header({
   );
 
   // Drawer sections for the services and tools hubs, in the place of their link.
-  const servicesSection = ({ label, children }: NavItem, key: string) => (
+  const servicesSection = ({ label, url, children }: NavItem, key: string) => (
     <li key={key}>
       <button
         type="button"
         aria-expanded={servicesOpen}
         aria-controls="mobile-services"
-        onClick={() => toggle(SERVICES_BASE)}
+        onClick={() => toggle('services')}
         className={`font-label-md text-label-md flex w-full items-center justify-between rounded-lg px-3 py-3 transition-colors ${focusRing} ${
-          isServicePath(pathname, services)
+          isServicePath(pathname, services, url)
             ? 'text-primary-container font-semibold'
             : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
         }`}
@@ -135,15 +125,15 @@ export function Header({
     </li>
   );
 
-  const toolsSection = ({ label, children }: NavItem, key: string) => (
+  const toolsSection = ({ label, url, children }: NavItem, key: string) => (
     <li key={key}>
       <button
         type="button"
         aria-expanded={toolsOpen}
         aria-controls="mobile-free-tools"
-        onClick={() => toggle(TOOLS_BASE)}
+        onClick={() => toggle('tools')}
         className={`font-label-md text-label-md flex w-full items-center justify-between rounded-lg px-3 py-3 transition-colors ${focusRing} ${
-          isActive(pathname, TOOLS_BASE)
+          isActive(pathname, url)
             ? 'text-primary-container font-semibold'
             : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
         }`}
@@ -223,22 +213,26 @@ export function Header({
               className="hidden min-w-0 flex-1 items-center justify-center-safe gap-4 lg:flex xl:gap-6"
               items={nav.map((item, i) => ({
                 key: item.id ?? `nav-${i}`,
-                node: isServicesLink(item) ? (
-                  <ServicesMegaMenu
-                    services={services}
-                    content={servicesMenu}
-                    label={item.id ? item.label : undefined}
-                    pages={item.children}
-                  />
-                ) : isToolsLink(item) ? (
-                  <ToolsMegaMenu
-                    label={item.id ? item.label : undefined}
-                    tools={tools}
-                    pages={item.children}
-                  />
-                ) : (
-                  <NavLink item={item} />
-                ),
+                // A link to one of the hubs becomes its big menu, in the same place.
+                node:
+                  item.menu === 'services' ? (
+                    <ServicesMegaMenu
+                      base={item.url}
+                      services={services}
+                      content={servicesMenu}
+                      label={item.id ? item.label : undefined}
+                      pages={item.children}
+                    />
+                  ) : item.menu === 'tools' ? (
+                    <ToolsMegaMenu
+                      base={item.url}
+                      label={item.id ? item.label : undefined}
+                      tools={tools}
+                      pages={item.children}
+                    />
+                  ) : (
+                    <NavLink item={item} />
+                  ),
               }))}
               more={(from) => <MoreMenu items={nav.slice(from)} label="More" />}
             />
@@ -327,8 +321,8 @@ export function Header({
             <ul className="flex flex-col gap-1">
               {drawerItems.map((item, i) => {
                 const key = item.id ?? `nav-${i}`;
-                if (isServicesLink(item)) return servicesSection(item, key);
-                if (isToolsLink(item)) return toolsSection(item, key);
+                if (item.menu === 'services') return servicesSection(item, key);
+                if (item.menu === 'tools') return toolsSection(item, key);
                 const active = isActive(pathname, item.url);
                 const expanded = opened.includes(key);
                 return (

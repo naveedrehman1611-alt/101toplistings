@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/icon';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
 import { ActionForm, SubmitButton } from '@/components/action-form';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { getPageContent } from '@/lib/content/get';
 import { LIVE_TOOLS, toolHref } from '@/lib/free-tools';
+import { shownTools } from '@/lib/shown-pages';
+import { getMoves } from '@/lib/site-settings';
 import { submitContact, type FormState } from '@/lib/public-actions';
 import { seoMetadata } from '@/lib/seo';
 
@@ -33,7 +34,7 @@ const QUICK_CHECKS = [
   'schema-markup-generator',
   'keyword-density-checker',
 ];
-const quickTools = QUICK_CHECKS.flatMap((slug) => LIVE_TOOLS.find((t) => t.slug === slug) ?? []);
+const QUICK_TOOLS = QUICK_CHECKS.flatMap((slug) => LIVE_TOOLS.find((t) => t.slug === slug) ?? []);
 
 const FIELD =
   'block w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3 text-sm outline-hidden transition-colors hover:border-brand-300 focus:border-primary-container focus:bg-[var(--surface)] focus:ring-4 focus:ring-primary-container/20';
@@ -52,51 +53,58 @@ async function submitAudit(prev: FormState, fd: FormData): Promise<FormState> {
 
 export default async function SeoAuditPage() {
   const trail = [{ label: 'Home', href: '/' }, { label: 'SEO audit' }];
+  await openSitePage('/seo-audit');
   const { hero, quick_check: quick, covers, form } = await getPageContent('seo_audit');
+  const quickTools = shownTools(QUICK_TOOLS, await getMoves());
 
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, '/seo-audit')} />
-      <PageHero
-        trail={trail}
-        eyebrow={hero.eyebrow}
-        heading={
-          <>
-            {hero.heading_start ? `${hero.heading_start} ` : null}
-            {hero.heading_highlight ? (
-              <span className="text-hero-green-light">{hero.heading_highlight}</span>
-            ) : null}
-            {hero.heading_end ? ` ${hero.heading_end}` : null}
-          </>
-        }
-        subheading={hero.intro}
-        stats={[
-          ...(quick.visible ? [{ value: quickTools.length, label: hero.stat_checks }] : []),
-          ...(covers.visible && covers.cards.length > 0
-            ? [{ value: covers.cards.length, label: hero.stat_areas }]
-            : []),
-        ]}
-      >
-        <div className="flex flex-wrap gap-3">
-          <a
-            href={hero.primary.href}
-            className="bg-primary-container text-on-primary hover:bg-primary inline-flex items-center gap-2 rounded-xl px-6 py-3.5 font-semibold shadow-md transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
-          >
-            <Icon name={hero.primary_icon} size={20} />
-            {hero.primary.label}
-          </a>
-          <a
-            href={hero.secondary.href}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
-          >
-            <Icon name={hero.secondary_icon} size={20} />
-            {hero.secondary.label}
-          </a>
-        </div>
-      </PageHero>
-
-      <div className="container-page py-12">
-        {quick.visible ? (
+    <PageParts
+      route="/seo-audit"
+      hero={
+        <SiteHero
+          route="/seo-audit"
+          trail={trail}
+          eyebrow={hero.eyebrow}
+          heading={
+            <>
+              {hero.heading_start ? `${hero.heading_start} ` : null}
+              {hero.heading_highlight ? (
+                <span className="text-hero-green-light">{hero.heading_highlight}</span>
+              ) : null}
+              {hero.heading_end ? ` ${hero.heading_end}` : null}
+            </>
+          }
+          subheading={hero.intro}
+          stats={[
+            ...(quick.visible ? [{ value: quickTools.length, label: hero.stat_checks }] : []),
+            ...(covers.visible && covers.cards.length > 0
+              ? [{ value: covers.cards.length, label: hero.stat_areas }]
+              : []),
+          ]}
+        >
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={hero.primary.href}
+              className="bg-primary-container text-on-primary hover:bg-primary inline-flex items-center gap-2 rounded-xl px-6 py-3.5 font-semibold shadow-md transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
+            >
+              <Icon name={hero.primary_icon} size={20} />
+              {hero.primary.label}
+            </a>
+            <a
+              href={hero.secondary.href}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
+            >
+              <Icon name={hero.secondary_icon} size={20} />
+              {hero.secondary.label}
+            </a>
+          </div>
+        </SiteHero>
+      }
+      bands={[
+        { parts: ['quick_check', 'covers', 'form'], className: 'container-page space-y-16 py-12' },
+      ]}
+      parts={{
+        quick_check: quick.visible ? (
           <>
             <h2 id="quick-check" className="font-headline-md text-headline-md scroll-mt-24">
               {quick.heading}
@@ -122,19 +130,10 @@ export default async function SeoAuditPage() {
               ))}
             </div>
           </>
-        ) : null}
-
-        {covers.visible ? (
+        ) : null,
+        covers: covers.visible ? (
           <>
-            <h2
-              className={
-                quick.visible
-                  ? 'font-headline-md text-headline-md mt-16'
-                  : 'font-headline-md text-headline-md'
-              }
-            >
-              {covers.heading}
-            </h2>
+            <h2 className="font-headline-md text-headline-md">{covers.heading}</h2>
             <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {covers.cards.map((c, i) => (
                 <div key={`${i}-${c.title}`} className="surface-card flex flex-col p-6">
@@ -147,17 +146,12 @@ export default async function SeoAuditPage() {
               ))}
             </div>
           </>
-        ) : null}
-
-        {form.visible ? (
+        ) : null,
+        form: form.visible ? (
           <section
             id="full-audit"
             aria-labelledby="full-audit-heading"
-            className={
-              quick.visible || covers.visible
-                ? 'surface-card mt-16 max-w-3xl scroll-mt-24 p-6 shadow-sm sm:p-10'
-                : 'surface-card max-w-3xl scroll-mt-24 p-6 shadow-sm sm:p-10'
-            }
+            className="surface-card max-w-3xl scroll-mt-24 p-6 shadow-sm sm:p-10"
           >
             <h2 id="full-audit-heading" className="font-headline-sm text-headline-sm">
               {form.heading}
@@ -229,8 +223,8 @@ export default async function SeoAuditPage() {
               </SubmitButton>
             </ActionForm>
           </section>
-        ) : null}
-      </div>
-    </>
+        ) : null,
+      }}
+    />
   );
 }

@@ -19,14 +19,17 @@ import {
   pageFromRow,
   type PageRow,
 } from './custom-pages';
+import { moved } from './moves';
 import type { MenuRow, NavFrame } from './nav-tree';
 import { getPageChoices, type PageChoices } from './page-choices';
 import { toListItem, type PageListItem, type SitePlace } from './page-tree';
 import { getSettings, settingText } from './queries';
 import { SERVICE_PAGES, serviceNavItems } from './service-pages';
+import { shownPages } from './shown-pages';
 import { getServicePrices } from './service-pricing';
 import { navFrame } from './site-nav';
 import { SITE_PAGES, canHoldPages } from './site-pages';
+import { getMoves } from './site-settings';
 import { SITE_URL } from './supabase';
 import { createClient } from './supabase-server';
 
@@ -124,6 +127,7 @@ export async function getPageEditorOptions(): Promise<PageEditorOptions> {
     words,
     settings,
     services,
+    moves,
   ] = await Promise.all([
     allPages(db),
     menuRows(db),
@@ -140,17 +144,19 @@ export async function getPageEditorOptions(): Promise<PageEditorOptions> {
         (await getServicePrices(s.slug))?.cards.length ? [{ slug: s.slug, name: s.name }] : [],
       ),
     ),
+    getMoves(),
   ]);
   return {
     pages,
     ...menus,
-    frame: navFrame(site),
-    phoneFrame: navFrame(site, true),
+    frame: navFrame(site, moves),
+    phoneFrame: navFrame(site, moves, true),
     site: SITE_PAGES.map(({ route, name, parent }) => ({
       route,
-      name,
+      path: moved(route, moves),
+      name: moves.names.get(route) ?? name,
       parent,
-      holds: canHoldPages(route),
+      holds: canHoldPages(route) && !moves.removed.has(route),
     })),
     footer: FOOTER_PLACES.map((id) => ({ id, heading: site[id].heading || 'Extra column' })),
     blocks: { ...blocks, services: services.flat() },
@@ -166,8 +172,8 @@ export async function getPageEditorOptions(): Promise<PageEditorOptions> {
     brand: settingText(settings, 'brand.name', 'RankYouSite') || 'RankYouSite',
     admin: roleAtLeast(user.role, 'admin'),
     chrome: {
-      services: serviceNavItems(),
-      tools: toolsWithCopy(tools).filter((t) => t.visible),
+      services: shownPages(serviceNavItems(), moves),
+      tools: toolsWithCopy(tools, moves).filter((t) => t.visible),
       content: { header: site.header, services_menu: site.services_menu },
     },
   };

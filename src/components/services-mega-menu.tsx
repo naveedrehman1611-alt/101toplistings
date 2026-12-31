@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { MegaMenu, MegaMenuFooter, focusRing } from '@/components/mega-menu';
 import { MegaMenuPages, holds } from '@/components/nav-menu';
-import { SERVICES_BASE, type NavItem } from '@/lib/nav-tree';
+import type { NavItem } from '@/lib/nav-tree';
 import type { ServiceCategoryId, ServiceNavItem } from '@/lib/service-pages';
 import type { SiteContent } from '@/lib/content/pages/global';
 
@@ -26,10 +26,15 @@ const SERVICE_CATEGORIES: {
 ];
 
 /** The page is the services hub, a web development page or one of the service pages. */
-export function isServicePath(pathname: string, services: ServiceNavItem[]): boolean {
+export function isServicePath(
+  pathname: string,
+  services: ServiceNavItem[],
+  /** The address of the services hub. */
+  base: string,
+): boolean {
   return (
-    pathname === SERVICES_BASE ||
-    pathname.startsWith(`${SERVICES_BASE}/`) ||
+    pathname === base ||
+    pathname.startsWith(`${base}/`) ||
     pathname === WEB_DEVELOPMENT_BASE ||
     pathname.startsWith(`${WEB_DEVELOPMENT_BASE}/`) ||
     services.some((s) => s.path === pathname)
@@ -38,11 +43,14 @@ export function isServicePath(pathname: string, services: ServiceNavItem[]): boo
 
 /** Desktop "SEO Services" trigger and its panel: icon rows in columns, as in the tools menu. */
 export function ServicesMegaMenu({
+  base,
   services,
   content,
   label,
   pages = [],
 }: {
+  /** The address of the services hub. */
+  base: string;
   services: ServiceNavItem[];
   content: ServicesMenuContent;
   /** The admin's label when the menu replaces their link to the hub. */
@@ -56,7 +64,7 @@ export function ServicesMegaMenu({
     <MegaMenu
       label={label ?? content.label}
       shortLabel={label ?? content.short_label}
-      active={isServicePath(pathname, services) || pages.some((p) => holds(pathname, p))}
+      active={isServicePath(pathname, services, base) || pages.some((p) => holds(pathname, p))}
       width="max-w-4xl"
     >
       <div className="grid grid-cols-4 gap-6 p-6">

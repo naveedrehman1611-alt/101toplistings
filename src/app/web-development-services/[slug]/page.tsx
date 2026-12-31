@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { customMetadata, customPageAt } from '@/components/custom-page-route';
 import { ServicePageView } from '@/components/service-page';
+import { openSitePage } from '@/components/site-page';
 import { redirectOrNotFound } from '@/lib/redirects';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE, servicePage } from '@/lib/service-pages';
 import { seoMetadata, type SeoRoute } from '@/lib/seo';
@@ -45,5 +46,6 @@ export default async function WebDevelopmentServicePage({ params }: Props) {
     const made = await customPageAt(`${WEB_DEVELOPMENT_BASE}/${slug}`);
     return made ?? redirectOrNotFound(`${WEB_DEVELOPMENT_BASE}/${encodeURIComponent(slug)}`);
   }
+  await openSitePage(page.path);
   return <ServicePageView page={page} />;
 }

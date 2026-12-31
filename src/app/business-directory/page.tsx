@@ -11,7 +11,7 @@ import { getCitiesByCountry } from '@/lib/locations';
 import { ListingCard } from '@/components/listing-card';
 import { MAX_PAGE, parsePage } from '@/components/results';
 import { Button, EmptyState } from '@/components/ui';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { DirectoryCta } from '@/components/browse/directory-cta';
 import { DirectoryFilters } from '@/components/browse/directory-filters';
 import { DirectorySummary } from '@/components/browse/directory-summary';
@@ -25,10 +25,8 @@ import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import type { CardsContent } from '@/lib/content/pages/directory';
 import { paragraphs } from '@/lib/content/schema';
-import { JsonLd } from '@/components/json-ld';
 import { InlineMarkdown } from '@/components/markdown';
 import { Icon } from '@/components/icon';
-import { stripMarkdown } from '@/lib/markdown-links';
 
 export const revalidate = 3600;
 
@@ -73,6 +71,7 @@ export default async function ListingsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await openSitePage('/business-directory');
   const sp = await searchParams;
   const page = parsePage(sp.page);
   const sort = parseBrowseSort(sp.sort);
@@ -137,7 +136,6 @@ export default async function ListingsPage({
   // indexable view only: the first page with no filters.
   const showGuide = page === 1 && !filtered;
   const aboutParas = showGuide && about.visible ? paragraphs(about.body) : [];
-  // A hidden FAQ is left out of the FAQPage data too, so the data matches the page.
   const faqs =
     showGuide && faq.visible ? faq.items.filter((f) => f.question.trim() && f.answer.trim()) : [];
   const pages = Math.min(MAX_PAGE, Math.max(1, Math.ceil(total / BROWSE_PER_PAGE)));
@@ -149,129 +147,134 @@ export default async function ListingsPage({
   const heading = header?.heading ?? hero.heading;
 
   return (
-    <>
-      {faqs.length ? (
-        <JsonLd
-          data={{
-            '@context': 'https://schema.org',
-            '@type': 'FAQPage',
-            mainEntity: faqs.map((f) => ({
-              '@type': 'Question',
-              name: f.question,
-              acceptedAnswer: { '@type': 'Answer', text: stripMarkdown(f.answer) },
-            })),
-          }}
+    <PageParts
+      route="/business-directory"
+      // Like the explainer, what was added in the admin is about the directory itself.
+      extras={showGuide}
+      hero={
+        <SiteHero
+          route="/business-directory"
+          schema={false}
+          trail={[{ label: 'Home', href: '/' }, { label: heading }]}
+          eyebrow={hero.eyebrow}
+          heading={heading}
+          subheading={header?.subheading ?? (hero.intro || undefined)}
+          stats={
+            filtered
+              ? undefined
+              : // The same figures as the homepage and About page (lib/directory-stats).
+                [
+                  { value: stats.businessesListed, label: hero.stat_businesses_listed },
+                  { value: stats.citiesWithListings, label: hero.stat_cities_with_listings },
+                  { value: stats.categoriesAvailable, label: hero.stat_categories_available },
+                ].filter((s): s is { value: number; label: string } => s.value !== null)
+          }
         />
-      ) : null}
-      <PageHero
-        trail={[{ label: 'Home', href: '/' }, { label: heading }]}
-        eyebrow={hero.eyebrow}
-        heading={heading}
-        subheading={header?.subheading ?? (hero.intro || undefined)}
-        stats={
-          filtered
-            ? undefined
-            : // The same figures as the homepage and About page (lib/directory-stats).
-              [
-                { value: stats.businessesListed, label: hero.stat_businesses_listed },
-                { value: stats.citiesWithListings, label: hero.stat_cities_with_listings },
-                { value: stats.categoriesAvailable, label: hero.stat_categories_available },
-              ].filter((s): s is { value: number; label: string } => s.value !== null)
-        }
-      />
-      <div className="container-page py-10 md:py-12">
-        {/* On a phone: filters, results, then the "own a business" box. */}
-        <div className="grid items-start gap-6 lg:grid-cols-[270px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-          <DirectoryFilters
-            // Fresh fields for every address, so Back, Reset and the chips below show in them.
-            key={listingsHref({ ...params, sort: undefined, view: undefined })}
-            params={params}
-            categories={categories.map(({ id, parent_id, slug, name }) => ({
-              id,
-              parent_id,
-              slug,
-              name,
-            }))}
-            countries={places.map((p) => ({
-              slug: p.country.slug,
-              name: p.country.name,
-              cities: p.cities.map(({ slug, name }) => ({ slug, name })),
-            }))}
-            labels={shared.filters}
-          />
+      }
+      bands={[
+        {
+          parts: ['results', 'summary', 'about', 'faq', 'cta'],
+          className: 'container-page space-y-16 py-10 md:py-12',
+        },
+      ]}
+      faq={{ part: 'faq', items: faqs }}
+      parts={{
+        // On a phone: filters, results, then the "own a business" box.
+        results: (
+          <div className="grid items-start gap-6 lg:grid-cols-[270px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+            <DirectoryFilters
+              // Fresh fields for every address, so Back, Reset and the chips below show in them.
+              key={listingsHref({ ...params, sort: undefined, view: undefined })}
+              params={params}
+              categories={categories.map(({ id, parent_id, slug, name }) => ({
+                id,
+                parent_id,
+                slug,
+                name,
+              }))}
+              countries={places.map((p) => ({
+                slug: p.country.slug,
+                name: p.country.name,
+                cities: p.cities.map(({ slug, name }) => ({ slug, name })),
+              }))}
+              labels={shared.filters}
+            />
 
-          <section
-            aria-labelledby="results-heading"
-            className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-          >
-            <h2 id="results-heading" className="sr-only">
-              Listings
-            </h2>
-            {rows.length > 0 ? (
-              <>
-                <ResultsToolbar total={total} sort={sort} params={params} labels={shared.results} />
-                {view === 'list' ? (
-                  <ol start={offset + 1} className="mt-5 space-y-4">
-                    {rows.map((row, i) => (
-                      <li key={row.id}>
-                        <ListingRow row={row} rank={offset + i + 1} labels={shared.cards} />
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <ul className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {rows.map((row) => (
-                      <li key={row.id} className="grid min-w-0">
-                        <DirectoryCard
-                          row={row}
-                          countryName={row.cityId ? countryNames.get(row.cityId) : undefined}
-                          labels={shared.cards}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-8">
-                  <Pager page={page} pages={pages} params={params} labels={shared.results} />
-                </div>
-              </>
-            ) : page > 1 ? (
-              // A page number past the end of the list, usually from an old link.
-              <EmptyState
-                title={empty.past_end_title}
-                body={empty.past_end_body}
-                action={
-                  <Button href={listingsHref({ ...params, page: undefined })}>
-                    {empty.past_end_button}
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                title={filtered ? empty.filtered_title : empty.empty_title}
-                body={filtered ? empty.filtered_body : empty.empty_body}
-                action={
-                  filtered ? (
-                    <Button href="/business-directory" variant="ghost">
-                      {empty.clear_button}
+            <section
+              aria-labelledby="results-heading"
+              className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+            >
+              <h2 id="results-heading" className="sr-only">
+                Listings
+              </h2>
+              {rows.length > 0 ? (
+                <>
+                  <ResultsToolbar
+                    total={total}
+                    sort={sort}
+                    params={params}
+                    labels={shared.results}
+                  />
+                  {view === 'list' ? (
+                    <ol start={offset + 1} className="mt-5 space-y-4">
+                      {rows.map((row, i) => (
+                        <li key={row.id}>
+                          <ListingRow row={row} rank={offset + i + 1} labels={shared.cards} />
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                      {rows.map((row) => (
+                        <li key={row.id} className="grid min-w-0">
+                          <DirectoryCard
+                            row={row}
+                            countryName={row.cityId ? countryNames.get(row.cityId) : undefined}
+                            labels={shared.cards}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-8">
+                    <Pager page={page} pages={pages} params={params} labels={shared.results} />
+                  </div>
+                </>
+              ) : page > 1 ? (
+                // A page number past the end of the list, usually from an old link.
+                <EmptyState
+                  title={empty.past_end_title}
+                  body={empty.past_end_body}
+                  action={
+                    <Button href={listingsHref({ ...params, page: undefined })}>
+                      {empty.past_end_button}
                     </Button>
-                  ) : undefined
-                }
-              />
-            )}
-          </section>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title={filtered ? empty.filtered_title : empty.empty_title}
+                  body={filtered ? empty.filtered_body : empty.empty_body}
+                  action={
+                    filtered ? (
+                      <Button href="/business-directory" variant="ghost">
+                        {empty.clear_button}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
+            </section>
 
-          {own_business.visible ? <OwnBusinessCard content={own_business} /> : null}
-        </div>
-
-        {facets && summary.visible ? (
-          <div className="mt-14">
-            <DirectorySummary facets={facets} stats={stats} params={params} content={summary} />
+            {own_business.visible ? <OwnBusinessCard content={own_business} /> : null}
           </div>
-        ) : null}
-
-        {aboutParas.length ? (
-          <section aria-labelledby="directory-about" className="mt-16 max-w-3xl">
+        ),
+        summary:
+          facets && summary.visible ? (
+            <DirectorySummary facets={facets} stats={stats} params={params} content={summary} />
+          ) : null,
+        about: aboutParas.length ? (
+          <section aria-labelledby="directory-about" className="max-w-3xl">
             <h2 id="directory-about" className="font-headline-md text-headline-md text-on-surface">
               {about.heading}
             </h2>
@@ -288,10 +291,9 @@ export default async function ListingsPage({
               </div>
             ) : null}
           </section>
-        ) : null}
-
-        {faqs.length ? (
-          <section aria-labelledby="directory-faq" className="mt-16 max-w-3xl">
+        ) : null,
+        faq: faqs.length ? (
+          <section aria-labelledby="directory-faq" className="max-w-3xl">
             <h2 id="directory-faq" className="font-headline-md text-headline-md text-on-surface">
               {faq.heading}
             </h2>
@@ -312,11 +314,10 @@ export default async function ListingsPage({
               ))}
             </div>
           </section>
-        ) : null}
-
-        {cta.visible ? <DirectoryCta content={cta} /> : null}
-      </div>
-    </>
+        ) : null,
+        cta: cta.visible ? <DirectoryCta content={cta} /> : null,
+      }}
+    />
   );
 }
 

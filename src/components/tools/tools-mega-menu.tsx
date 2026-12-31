@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { MegaMenu, MegaMenuFooter, focusRing } from '@/components/mega-menu';
 import { MegaMenuPages, holds } from '@/components/nav-menu';
 import type { NavItem } from '@/lib/nav-tree';
-import { TOOLS_BASE, toolHref, toolsByCategory, type FreeTool } from '@/lib/free-tools';
+import { toolHref, toolsByCategory, type FreeTool } from '@/lib/free-tools';
 
 export function NewPill() {
   return (
@@ -60,23 +60,24 @@ function ToolRow({ tool }: { tool: FreeTool }) {
 
 /** Desktop "Free SEO Tools" trigger and its panel. */
 export function ToolsMegaMenu({
+  base,
   label,
   tools,
   pages = [],
 }: {
+  /** The address of the tools hub. */
+  base: string;
   /** The admin's label when the menu replaces their link to the tools hub. */
   label?: string;
   /** The tools with their edited card copy, hidden cards left out. */
   tools?: FreeTool[];
   /** Pages made in the admin that stand under this menu. */
   pages?: NavItem[];
-} = {}) {
+}) {
   const categories = toolsByCategory(tools);
   const pathname = usePathname();
   const active =
-    pathname === TOOLS_BASE ||
-    pathname.startsWith(`${TOOLS_BASE}/`) ||
-    pages.some((p) => holds(pathname, p));
+    pathname === base || pathname.startsWith(`${base}/`) || pages.some((p) => holds(pathname, p));
   const full = label ?? 'Free SEO Tools';
 
   return (
@@ -108,7 +109,7 @@ export function ToolsMegaMenu({
           Free, no signup. Every tool runs in your browser.
         </p>
         <Link
-          href={TOOLS_BASE}
+          href={base}
           className={`font-label-md text-label-md text-primary-container hover:text-primary inline-flex items-center gap-1 rounded-sm font-semibold transition-colors ${focusRing}`}
         >
           View all free tools

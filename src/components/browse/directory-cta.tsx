@@ -7,7 +7,7 @@ const BUTTON =
 /** Navy "add your business" banner that closes the business directory. */
 export function DirectoryCta({ content: c }: { content: DirectoryCtaContent }) {
   return (
-    <section className="bg-hero-navy mt-16 flex flex-col gap-8 rounded-3xl p-8 text-white shadow-xl sm:p-12 md:flex-row md:items-center md:justify-between">
+    <section className="bg-hero-navy flex flex-col gap-8 rounded-3xl p-8 text-white shadow-xl sm:p-12 md:flex-row md:items-center md:justify-between">
       <div className="max-w-2xl">
         <h2 className="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-white">
           {c.heading}

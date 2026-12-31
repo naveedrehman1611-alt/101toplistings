@@ -2,6 +2,7 @@ import type { PageCard } from '@/components/blog/blocks';
 import type { Hero, HeroPicture } from '@/components/hero-image';
 import type { PageData, PageHeroSettings, PageImage } from './custom-page';
 import { mediaUrl } from './media';
+import { NO_MOVES, moved, type Moves } from './moves';
 import type { NavPage } from './nav-tree';
 
 /**
@@ -48,13 +49,28 @@ export function cardsInside(
 }
 
 /** A page of the site itself, as far as breadcrumbs and addresses need it. */
-export type SitePlace = { route: string; name: string; parent: string | null };
+export type SitePlace = {
+  route: string;
+  name: string;
+  parent: string | null;
+  /** Its address, when it is not the route any more. */
+  path?: string;
+};
+type FindSite = (route: string) => SitePlace | undefined;
+
+/** The site's pages with the names and addresses they have now. */
+export const placesNow =
+  (site: FindSite, moves: Moves): FindSite =>
+  (route) => {
+    const p = site(route);
+    return p && { ...p, name: moves.names.get(route) ?? p.name, path: moved(route, moves) };
+  };
 
 /** Home › every page above this one › the page. `site` finds a page of the code by its route. */
 export function pageTrail(
   page: Pick<PageData, 'title' | 'parent_id' | 'parent_path'>,
   pages: PageListItem[],
-  site: (route: string) => SitePlace | undefined,
+  site: FindSite,
 ): { label: string; href?: string }[] {
   const up: { label: string; href?: string }[] = [];
   let parentId: string | null = page.parent_id || null;
@@ -69,7 +85,7 @@ export function pageTrail(
   for (let i = 0; route && i < 10; i++) {
     const p = site(route);
     if (!p) break;
-    up.unshift({ label: p.name, href: p.route });
+    up.unshift({ label: p.name, href: p.path ?? p.route });
     route = p.parent;
   }
   return [{ label: 'Home', href: '/' }, ...up, { label: page.title || 'New page' }];
@@ -79,9 +95,10 @@ export function pageTrail(
 export function linkTargets(
   links: PageData['links'],
   pages: PageListItem[],
+  moves: Moves = NO_MOVES,
 ): { text: string; href: string }[] {
   return links.flatMap((l) => {
-    const href = l.page_id ? pages.find((p) => p.id === l.page_id)?.path : l.href;
+    const href = l.page_id ? pages.find((p) => p.id === l.page_id)?.path : moved(l.href, moves);
     return href ? [{ text: l.text, href }] : [];
   });
 }
@@ -93,10 +110,11 @@ export const lastPart = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 export function pathOf(
   page: Pick<PageData, 'slug' | 'parent_id' | 'parent_path'>,
   pages: PageListItem[],
+  moves: Moves = NO_MOVES,
 ): string {
   const base = page.parent_id
     ? (pages.find((p) => p.id === page.parent_id)?.path ?? '')
-    : page.parent_path;
+    : moved(page.parent_path, moves);
   return `${base}/${page.slug}`;
 }
 
@@ -123,10 +141,11 @@ export function withPage(
   id: string,
   page: PageData,
   status: PageListItem['status'],
+  moves: Moves = NO_MOVES,
 ): PageListItem[] {
   const item: PageListItem = {
     id,
-    path: pathOf(page, pages),
+    path: pathOf(page, pages, moves),
     title: page.title || 'New page',
     parent_id: page.parent_id || null,
     parent_path: page.parent_path || null,

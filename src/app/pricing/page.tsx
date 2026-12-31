@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Button } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import { lines, type SectionValues } from '@/lib/content/schema';
@@ -11,6 +10,8 @@ import { InlineMarkdown } from '@/components/markdown';
 import { HighlightedHeading } from '@/components/company/highlighted';
 import { dollars } from '@/lib/order';
 import { quoteHref, servicePage, type ServicePage } from '@/lib/service-pages';
+import { shownPages } from '@/lib/shown-pages';
+import { getMoves } from '@/lib/site-settings';
 import { PRICES_ID, getServicePrices, type ServicePrices } from '@/lib/service-pricing';
 
 export const revalidate = 3600;
@@ -35,15 +36,19 @@ type Priced = { service: ServicePage; prices: ServicePrices | null };
 const SEO = ['content-marketing', 'digital-marketing', 'link-building'];
 const WEB = ['web-development', 'wordpress-development'];
 
-const priced = (slugs: string[]): Promise<Priced[]> =>
-  Promise.all(
-    slugs.map(async (slug) => ({
-      service: servicePage(slug)!,
-      prices: await getServicePrices(slug),
-    })),
+/** The services with their names and addresses of today; a removed page has no card. */
+async function priced(slugs: string[]): Promise<Priced[]> {
+  const pages = shownPages(
+    slugs.map((slug) => servicePage(slug)!),
+    await getMoves(),
   );
+  return Promise.all(
+    pages.map(async (service) => ({ service, prices: await getServicePrices(service.slug) })),
+  );
+}
 
 export default async function PricingPage() {
+  await openSitePage('/pricing');
   const [{ hero, plans, seo, web, factors }, seoServices, webServices] = await Promise.all([
     getPageContent('pricing'),
     priced(SEO),
@@ -61,37 +66,45 @@ export default async function PricingPage() {
     .sort((a, b) => dollars(a)! - dollars(b)!)[0];
 
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, '/pricing')} />
-      <PageHero
-        trail={trail}
-        eyebrow={hero.eyebrow}
-        heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
-        subheading={hero.intro}
-        stats={[
-          { value: hero.stat_value, label: hero.stat_label },
-          { value: lowest, label: hero.stat_from },
-          { value: hero.stat3_value, label: hero.stat3_label },
-        ].filter((s) => s.value && s.label)}
-      >
-        {parts.length > 1 ? (
-          <nav aria-label="On this page" className="flex flex-wrap gap-2.5">
-            {parts.map((p) => (
-              <a
-                key={p.id}
-                href={`#${p.id}`}
-                className="rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                {p.c.jump}
-              </a>
-            ))}
-          </nav>
-        ) : null}
-      </PageHero>
-
-      <div className="container-page grid gap-16 py-12 lg:py-16">
-        {plans.visible ? <ListingPart c={plans} /> : null}
-        {seo.visible ? (
+    <PageParts
+      route="/pricing"
+      hero={
+        <SiteHero
+          route="/pricing"
+          trail={trail}
+          eyebrow={hero.eyebrow}
+          heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
+          subheading={hero.intro}
+          stats={[
+            { value: hero.stat_value, label: hero.stat_label },
+            { value: lowest, label: hero.stat_from },
+            { value: hero.stat3_value, label: hero.stat3_label },
+          ].filter((s) => s.value && s.label)}
+        >
+          {parts.length > 1 ? (
+            <nav aria-label="On this page" className="flex flex-wrap gap-2.5">
+              {parts.map((p) => (
+                <a
+                  key={p.id}
+                  href={`#${p.id}`}
+                  className="rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  {p.c.jump}
+                </a>
+              ))}
+            </nav>
+          ) : null}
+        </SiteHero>
+      }
+      bands={[
+        {
+          parts: ['plans', 'seo', 'web', 'factors'],
+          className: 'container-page space-y-16 py-12 lg:py-16',
+        },
+      ]}
+      parts={{
+        plans: plans.visible ? <ListingPart c={plans} /> : null,
+        seo: seo.visible ? (
           <Part id="seo-and-marketing" heading={seo.heading} intro={seo.intro}>
             {seoServices.map((s) => (
               <ServiceSummary key={s.service.slug} {...s} t={seo} />
@@ -104,17 +117,17 @@ export default async function PricingPage() {
               actions={[seo.other_primary, seo.other_secondary]}
             />
           </Part>
-        ) : null}
-        {web.visible ? (
+        ) : null,
+        web: web.visible ? (
           <Part id="websites" heading={web.heading} intro={web.intro}>
             {webServices.map((s) => (
               <ServiceSummary key={s.service.slug} {...s} t={seo} />
             ))}
           </Part>
-        ) : null}
-        {factors.visible ? <FactorsSection c={factors} /> : null}
-      </div>
-    </>
+        ) : null,
+        factors: factors.visible ? <FactorsSection c={factors} /> : null,
+      }}
+    />
   );
 }
 

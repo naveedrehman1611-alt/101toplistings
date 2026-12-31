@@ -10,8 +10,10 @@ import { visiblePolicies } from '@/lib/policies';
 import { getProjects } from '@/lib/projects';
 import { getMenu, getSettings, settingText } from '@/lib/queries';
 import { serviceNavItems } from '@/lib/service-pages';
+import { shownPages } from '@/lib/shown-pages';
 import { navFrame } from '@/lib/site-nav';
 import { TRUSTPILOT_KEY } from '@/lib/site-reviews';
+import { getMoves } from '@/lib/site-settings';
 import { whatsappNumber } from '@/lib/whatsapp';
 
 /*
@@ -24,20 +26,21 @@ import { whatsappNumber } from '@/lib/whatsapp';
 export type FramePreview = { header: MenuRow[]; mobile: MenuRow[]; pages: PageListItem[] };
 
 export async function SiteHeader({ preview }: { preview?: FramePreview }) {
-  const [nav, mobileNav, pages, site, toolsHub] = await Promise.all([
+  const [nav, mobileNav, pages, site, toolsHub, moves] = await Promise.all([
     preview?.header ?? getMenu('header', 'Primary'),
     preview?.mobile ?? getMenu('mobile', 'Mobile'),
     preview?.pages ?? getLivePages(),
     getPageContent('site'),
     getPageContent('free_tools'),
+    getMoves(),
   ]);
   const drafts = Boolean(preview);
   return (
     <Header
-      nav={siteNav(nav, pages, navFrame(site), drafts)}
-      mobileNav={siteNav(mobileNav, pages, navFrame(site, true), drafts)}
-      services={serviceNavItems()}
-      tools={toolsWithCopy(toolsHub).filter((t) => t.visible)}
+      nav={siteNav(nav, pages, navFrame(site, moves), drafts)}
+      mobileNav={siteNav(mobileNav, pages, navFrame(site, moves, true), drafts)}
+      services={shownPages(serviceNavItems(), moves)}
+      tools={toolsWithCopy(toolsHub, moves).filter((t) => t.visible)}
       content={{ header: site.header, services_menu: site.services_menu }}
     />
   );
@@ -56,13 +59,13 @@ export async function SiteFooter({ preview }: { preview?: FramePreview }) {
     .map((network) => ({ network, href: settingText(settings, `social.${network}`).trim() }))
     .filter((s) => /^https?:\/\//.test(s.href));
 
-  /** A column with the pages that were put in it, after its own links. */
+  /** A column without links to removed pages, and with the pages that were put in it at its end. */
   const column = <T extends FooterPlace>(id: T) => {
     const added = pages
       .filter((p) => p.footer_place === id && !p.redirect_to)
       .map((p) => ({ link: { label: p.header_label || p.title, href: p.path } }));
     const c = site[id];
-    return added.length ? { ...c, links: [...c.links, ...added] } : c;
+    return { ...c, links: [...c.links.filter((l) => !l.link.gone), ...added] };
   };
 
   return (

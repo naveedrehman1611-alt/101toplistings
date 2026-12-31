@@ -17,8 +17,8 @@ export function CookieBanner({
   policy,
 }: {
   content: SiteContent['cookies'];
-  /** False when the cookie policy page is hidden. */
-  policy: boolean;
+  /** The address of the cookie policy; none when that page is hidden. */
+  policy?: string;
 }) {
   const consent = useConsent();
   const [reopened, setReopened] = useState(false);
@@ -41,7 +41,7 @@ export function CookieBanner({
       <p className="text-on-surface text-sm leading-relaxed">
         {content.text}{' '}
         {policy && content.policy_label ? (
-          <Link href="/cookie-policy" className="text-brand-700 font-semibold underline">
+          <Link href={policy} className="text-brand-700 font-semibold underline">
             {content.policy_label}
           </Link>
         ) : null}

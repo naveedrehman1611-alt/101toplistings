@@ -4,6 +4,9 @@ import { getProjects } from '@/lib/projects';
 import { SITE_URL } from '@/lib/supabase';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE } from '@/lib/service-pages';
 import { LIVE_TOOLS, TOOLS_BASE, toolHref } from '@/lib/free-tools';
+import { isRemoved, moved } from '@/lib/moves';
+import { shownPages, shownTools } from '@/lib/shown-pages';
+import { getMoves } from '@/lib/site-settings';
 
 /**
  * /llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants
@@ -17,19 +20,24 @@ const line = (name: string, path: string, note?: string) =>
   `- [${name}](${SITE_URL}${path})${note ? `: ${note}` : ''}`;
 
 export async function GET() {
-  const [settings, posts, about, projects] = await Promise.all([
+  const [settings, posts, about, projects, moves] = await Promise.all([
     getSettings(),
     getBlogPosts(),
     getPageContent('about'),
     getProjects(),
+    getMoves(),
   ]);
   const brand = settingText(settings, 'brand.name', 'RankYouSite');
   const summary =
     settingText(settings, 'seo.default_description').trim() ||
     'A free worldwide business directory and an SEO agency for small and growing businesses.';
   const founder = about.founder.visible && about.founder.name ? about.founder : null;
-  const webPages = SERVICE_PAGES.filter((s) => s.category === 'web');
-  const seoPages = SERVICE_PAGES.filter((s) => s.category !== 'web');
+  const services = shownPages(SERVICE_PAGES, moves);
+  const webPages = services.filter((s) => s.category === 'web');
+  const seoPages = services.filter((s) => s.category !== 'web');
+  /** A page of the site where it is now; none when it was removed. */
+  const page = (name: string, route: string, note?: string) =>
+    isRemoved(route, moves) ? [] : [line(name, moved(route, moves), note)];
 
   const sections = [
     `# ${brand}`,
@@ -44,18 +52,18 @@ export async function GET() {
       .join(' '),
     [
       '## Key pages',
-      line('About', '/about', 'who runs the business and how it works'),
-      line('SEO services', '/seo-services', 'every service, grouped by type'),
-      line('Web development', WEB_DEVELOPMENT_BASE, 'websites built for search'),
-      line(
+      ...page('About', '/about', 'who runs the business and how it works'),
+      ...page('SEO services', '/seo-services', 'every service, grouped by type'),
+      ...page('Web development', WEB_DEVELOPMENT_BASE, 'websites built for search'),
+      ...page(
         'Pricing',
         '/pricing',
         'free business listing, and package prices for SEO, content, link building and websites',
       ),
-      line('Free SEO audit', '/seo-audit'),
-      line('Contact', '/contact'),
-      line('Business directory', '/business-directory', 'search listed businesses'),
-      line('Add a business (free)', '/add-business'),
+      ...page('Free SEO audit', '/seo-audit'),
+      ...page('Contact', '/contact'),
+      ...page('Business directory', '/business-directory', 'search listed businesses'),
+      ...page('Add a business (free)', '/add-business'),
     ].join('\n'),
     ['## SEO services', ...seoPages.map((s) => line(s.name, s.path, s.description))].join('\n'),
     [
@@ -64,8 +72,8 @@ export async function GET() {
     ].join('\n'),
     [
       '## Free SEO tools',
-      line('All free tools', TOOLS_BASE),
-      ...LIVE_TOOLS.map((t) => line(t.name, toolHref(t), t.summary)),
+      ...page('All free tools', TOOLS_BASE),
+      ...shownTools(LIVE_TOOLS, moves).map((t) => line(t.name, toolHref(t), t.summary)),
     ].join('\n'),
     ...(projects.length > 0
       ? [

@@ -24,6 +24,8 @@ export type FreeTool = {
   category: ToolCategoryId;
   status: 'live' | 'soon';
   isNew?: boolean;
+  /** Its address now, when it was changed in Admin → Pages (see lib/shown-pages.ts). */
+  path?: string;
 };
 
 export const TOOL_CATEGORIES: { id: ToolCategoryId; label: string }[] = [
@@ -168,8 +170,8 @@ export const FREE_TOOLS: FreeTool[] = [
 
 export const LIVE_TOOLS = FREE_TOOLS.filter((tool) => tool.status === 'live');
 
-export function toolHref(tool: Pick<FreeTool, 'slug'>): string {
-  return `${TOOLS_BASE}/${tool.slug}`;
+export function toolHref(tool: Pick<FreeTool, 'slug' | 'path'>): string {
+  return tool.path ?? `${TOOLS_BASE}/${tool.slug}`;
 }
 
 export function getTool(slug: string): FreeTool {

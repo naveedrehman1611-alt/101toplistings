@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { SITE_URL, supabase } from './supabase';
 import { getSettings, settingText } from './queries';
 import { withoutBrandSuffix } from './meta-text';
+import { moved } from './moves';
+import { getMoves } from './site-settings';
 
 /**
  * Per-route SEO overrides for the static public routes (§9.5.4), stored in
@@ -340,7 +342,7 @@ export async function seoMetadata(route: SeoRoute, base: Metadata): Promise<Meta
     }
     if (o.noindex) merged.robots = { index: false, follow: true };
   }
-  return pageMetadata(route, merged);
+  return pageMetadata(moved(route, await getMoves()), merged);
 }
 
 /**

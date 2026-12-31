@@ -191,10 +191,11 @@ export function PageEditor({
     }),
     [seen],
   );
-  const path = pathOf(shown, options.pages);
+  const { moves } = options.frame;
+  const path = pathOf(shown, options.pages, moves);
   const tree = useMemo(
-    () => withPage(options.pages, id, shown, stored?.status ?? 'draft'),
-    [options.pages, id, shown, stored?.status],
+    () => withPage(options.pages, id, shown, stored?.status ?? 'draft', moves),
+    [options.pages, id, shown, stored?.status, moves],
   );
   const link = {
     id,
@@ -518,7 +519,7 @@ export function PageEditor({
               page={{ ...shown, content }}
               hero={hero}
               trail={pageTrail(shown, tree, site)}
-              links={linkTargets(shown.links, tree)}
+              links={linkTargets(shown.links, tree, moves)}
               updated={now}
               extras={{
                 author: options.author,

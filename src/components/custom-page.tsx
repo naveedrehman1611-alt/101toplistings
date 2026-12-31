@@ -4,11 +4,11 @@ import { PageCards } from '@/components/blog/blocks';
 import { PostBody, type BodyExtras } from '@/components/blog/post-body';
 import { postDate } from '@/components/blog/post-card';
 import type { Hero } from '@/components/hero-image';
-import { InlineMarkdown } from '@/components/markdown';
 import { PageHero } from '@/components/page-hero';
-import { FONT_FAMILY } from '@/components/page-fonts';
+import { designStyle } from '@/components/page-design';
+import { ShortAnswerBox } from '@/components/short-answer';
 import { shownContent, walk } from '@/lib/blog-content';
-import { applyLinks, contrast, textOn, type PageData, type PageDesign } from '@/lib/custom-page';
+import { applyLinks, textOn, type PageData } from '@/lib/custom-page';
 
 /**
  * A page made in Admin → Pages. The public page, the full preview and the small
@@ -44,7 +44,6 @@ export function CustomPageView({
   const pages = extras.pages ?? [];
   // Pages inside this one come last, unless the text has a place for them.
   const placed = [...walk(shownContent(page.content))].some((b) => b.type === 'childPages');
-  const answer = page.short_answer;
   const part = (name: string) => (marked ? { 'data-part': name } : {});
   const top = design.colours?.top;
   const lightTop = top && hero?.place !== 'behind' && textOn(top) !== '#ffffff';
@@ -68,27 +67,7 @@ export function CustomPageView({
       <div
         className={`container-page py-12 lg:py-16 ${design.width === 'narrow' ? '[--container-page:800px]' : '[--container-page:1120px]'}`}
       >
-        {answer.question || answer.answer ? (
-          <section
-            {...part('answer')}
-            aria-labelledby={answer.question ? 'short-answer' : undefined}
-            className="surface-card border-l-primary-container mb-10 border-l-4 p-5 sm:p-6"
-          >
-            {answer.question ? (
-              <h2
-                id="short-answer"
-                className="font-display m-0 text-xl font-bold text-[var(--text)]"
-              >
-                {answer.question}
-              </h2>
-            ) : null}
-            {answer.answer ? (
-              <p className="m-0 mt-2 leading-relaxed text-[var(--text)]">
-                <InlineMarkdown text={answer.answer} />
-              </p>
-            ) : null}
-          </section>
-        ) : null}
+        <ShortAnswerBox answer={page.short_answer} part={marked ? 'answer' : undefined} />
 
         <PostBody doc={doc} extras={extras} marked={marked} />
 
@@ -119,36 +98,4 @@ export function CustomPageView({
       </div>
     </div>
   );
-}
-
-/** The page's own fonts and colours, as the variables the site's classes read. */
-function designStyle({ fonts, colours }: PageDesign): CSSProperties {
-  const vars: Record<string, string> = {};
-  if (fonts) {
-    vars['--font-display'] = FONT_FAMILY[fonts.heading];
-    vars['--font-sans'] = FONT_FAMILY[fonts.text];
-    // The body took the site's font before this box could change it.
-    vars['--font-label-md'] = FONT_FAMILY[fonts.text];
-    vars['--font-body-sm'] = FONT_FAMILY[fonts.text];
-    vars.fontFamily = FONT_FAMILY[fonts.text];
-  }
-  if (colours) {
-    const { button, top, page } = colours;
-    vars['--color-primary-container'] = button;
-    vars['--color-on-primary'] = textOn(button);
-    vars['--color-primary'] = `color-mix(in oklab, ${button} 82%, black)`;
-    vars['--color-hero-navy'] = top;
-    vars.backgroundColor = page;
-    // Links in the text take the button colour where it can be read.
-    if (contrast(button, page) >= 4.5) vars['--color-brand-700'] = button;
-    if (textOn(page) === '#ffffff') {
-      vars['--text'] = '#f8fafc';
-      vars['--text-muted'] = '#d3dbe8';
-      vars['--border'] = 'rgb(255 255 255 / 0.22)';
-      vars['--surface'] = `color-mix(in oklab, ${page} 88%, white)`;
-      vars['--surface-2'] = `color-mix(in oklab, ${page} 82%, white)`;
-      if (contrast(button, page) < 4.5) vars['--color-brand-700'] = '#a7e3b4';
-    }
-  }
-  return vars as CSSProperties;
 }
