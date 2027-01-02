@@ -33,7 +33,8 @@ export type SiteSettings = {
   /** Null keeps the website's own look. */
   design: PageDesign | null;
   hero: PageHeroSettings;
-  focus_keyword: string;
+  /** Null while nobody set one: then the code's own. Empty when it was taken out. */
+  focus_keyword: string | null;
   other_keywords: string[];
   first_hand: boolean;
   faq_schema: boolean;
@@ -76,7 +77,7 @@ export function settingsFromRow(row: SettingsRow): SiteSettings {
           dark: row.hero_dark,
         })
       : NO_HERO,
-    focus_keyword: text(row.focus_keyword),
+    focus_keyword: (row.focus_keyword as string | null) ?? null,
     other_keywords: Array.isArray(row.other_keywords) ? (row.other_keywords as string[]) : [],
     first_hand: row.first_hand === true,
     faq_schema: row.faq_schema !== false,

@@ -519,16 +519,3 @@ function AddedPart({
     />
   );
 }
-
-/** The parts below the top that carry questions, for the FAQs tab. */
-export const faqTexts = (parts: SpecPart[]) =>
-  parts.flatMap((part) =>
-    part.texts.flatMap((t) => {
-      const list = Object.entries(t.fields).find(
-        ([, f]) =>
-          f.kind === 'list' &&
-          (('question' in f.item && 'answer' in f.item) || ('q' in f.item && 'a' in f.item)),
-      );
-      return list ? [{ part, t, list: list[0] }] : [];
-    }),
-  );

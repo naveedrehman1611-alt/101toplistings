@@ -189,6 +189,29 @@ function ImageView({ node, selected, updateAttributes, deleteNode, editor }: Rea
     });
   }
 
+  if (!a.path) {
+    return (
+      <NodeViewWrapper
+        className={`mt-6 rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 ${selected ? 'ring-3 ring-[#1884E7]' : ''}`}
+      >
+        <div contentEditable={false} className="flex flex-wrap items-center gap-2 text-[13.5px]">
+          <span className="min-w-0 flex-1">
+            Picture to choose: <b className="font-semibold">{str(a.alt)}</b>
+          </span>
+          <button type="button" className={small} onClick={() => setDialog('replace')}>
+            Choose a picture
+          </button>
+          <button type="button" className={small} onClick={deleteNode}>
+            Remove
+          </button>
+        </div>
+        {dialog ? (
+          <ImageDialog title="Choose a picture" onDone={picked} onCancel={() => setDialog(null)} />
+        ) : null}
+      </NodeViewWrapper>
+    );
+  }
+
   const url = mediaUrl(str(a.path));
   const width = { full: '100%', medium: '75%', small: '50%' }[a.size as ImageSize] ?? '100%';
   return (

@@ -82,14 +82,13 @@ export type SiteSpec = {
 export const NO_SEO: SiteSeo = { title: '', description: '', noindex: false, in_sitemap: true };
 export const NO_SPOT: HeaderSpot = { place: 'none', under: '', label: '' };
 
-/** The settings of a page nobody has changed. */
+/** The settings of a page nobody has changed; its keyword comes from site-keywords.ts. */
 export const PLAIN_SETTINGS = {
   short_name: '',
   short_answer: { question: '', answer: '' },
   links: [] as PageLink[],
   design: SITE_DESIGN,
   hero: NO_HERO,
-  focus_keyword: '',
   other_keywords: [] as string[],
   first_hand: false,
   faq_schema: true,
@@ -525,6 +524,19 @@ export function countChanges(changes: Change[]): string {
     .filter(Boolean)
     .join(', ');
 }
+
+/** The parts of the page that carry questions, and the field that holds them. */
+export const faqTexts = (parts: SpecPart[]) =>
+  parts.flatMap((part) =>
+    part.texts.flatMap((t) => {
+      const list = Object.entries(t.fields).find(
+        ([, f]) =>
+          f.kind === 'list' &&
+          (('question' in f.item && 'answer' in f.item) || ('q' in f.item && 'a' in f.item)),
+      );
+      return list ? [{ part, t, list: list[0] }] : [];
+    }),
+  );
 
 /** A free key for a part made here. */
 export function newPartKey(parts: LayoutItem[]): string {

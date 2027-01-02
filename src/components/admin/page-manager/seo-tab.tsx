@@ -8,11 +8,12 @@ import {
   type SchemaType,
 } from '@/lib/custom-page';
 import { mediaUrl } from '@/lib/media';
-import { MAX_DESCRIPTION, MAX_TITLE, metaDescription, titleWithBrand } from '@/lib/meta-text';
+import { MAX_DESCRIPTION, MAX_TITLE, metaDescription, wholeTitle } from '@/lib/meta-text';
 import { customPageSchema } from '@/lib/page-schema';
 import { pageTrail } from '@/lib/page-tree';
 import { ImageField } from '../blog-editor/image-field';
 import { FormField, Section, SwitchField, inputCls, selectCls, textareaCls } from '../kit';
+import { CheckList, type Desk } from './desk';
 import { Choice, Warn, toEditorImage, toPageImage } from './shared';
 import { fieldId, type TabProps } from './types';
 
@@ -33,6 +34,42 @@ function Count({ n, max }: { n: number; max: number }) {
   );
 }
 
+/** What the checks found, and the one thing they cannot see. */
+export function SeoCheck({
+  desk,
+  firstHand,
+  onFirstHand,
+}: {
+  desk: Desk;
+  firstHand: boolean;
+  onFirstHand: (on: boolean) => void;
+}) {
+  const { bad, warn, off } = desk.verdict;
+  return (
+    <Section
+      title="On-page SEO check"
+      description={
+        off && !bad
+          ? 'This page is not in Google, so there is little to check.'
+          : bad || warn
+            ? `${bad ? `${bad} to fix` : 'No mistakes'}, ${warn} to improve. It follows what you write, and it never stops a save.`
+            : 'Everything is fine.'
+      }
+      bodyClassName="flex flex-col gap-3 px-5 pt-2 pb-5"
+    >
+      <CheckList checks={desk.checks} fix={desk.fix} />
+      <div id={fieldId('first_hand')} className="border-t border-[#EEF2F7] pt-2">
+        <SwitchField
+          label="This page has something of our own: experience, our own picture or a real example"
+          help="Google values that most, and no program can check it. Tick it once you have seen to it."
+          checked={firstHand}
+          onChange={onFirstHand}
+        />
+      </div>
+    </Section>
+  );
+}
+
 /** What search engines and shared links show of this one page. */
 export function SeoTab({
   id,
@@ -42,13 +79,10 @@ export function SeoTab({
   tree,
   path,
   track,
+  desk,
   dates,
 }: TabProps & { dates: { updated: string; published: string | null } }) {
-  const made = titleWithBrand(page.seo_title || page.title || 'Page title', options.brand);
-  const title =
-    typeof made === 'string'
-      ? `${made} | ${options.brand}`
-      : (made as { absolute: string }).absolute;
+  const title = wholeTitle(page.seo_title || page.title || 'Page title', options.brand);
   const description = page.seo_description || metaDescription(firstText(page), page.title);
   const url = `${options.siteUrl}${path}`;
   const heroShown = page.hero.place !== 'none' ? page.hero.image : null;
@@ -79,6 +113,11 @@ export function SeoTab({
 
   return (
     <>
+      <SeoCheck
+        desk={desk}
+        firstHand={page.first_hand}
+        onFirstHand={(first_hand) => change({ first_hand })}
+      />
       <Section
         title="Google"
         description={`Only this page: ${page.title || 'New page'}, ${path}`}

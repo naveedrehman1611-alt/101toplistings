@@ -28,6 +28,7 @@ import {
   keepOriginals,
   layoutToStore,
   parseSiteData,
+  plainSettings,
   readOriginals,
   readState,
   readTables,
@@ -38,6 +39,7 @@ import {
   type SiteTables,
 } from './site-edit-data';
 import { PLAIN_SETTINGS, partWords, same, type SiteData, type SiteSpec } from './site-edit';
+import { ownKeyword } from './site-keywords';
 import { SITE_PAGES } from './site-pages';
 import type { SiteSettings } from './site-settings';
 
@@ -136,7 +138,10 @@ export async function saveSitePage(input: {
     // ----- Writing: what may still be refused goes first -----
 
     const added = settingsRow(spec, now);
-    const plain = same(added, settingsRow(spec, { ...now, ...PLAIN_SETTINGS, parts: [] }, true));
+    const plain = same(
+      added,
+      settingsRow(spec, { ...now, ...plainSettings(route), parts: [] }, true),
+    );
     const stored = next === route ? null : next;
     if (settings || !plain || stored) {
       if (plain && !stored && !settings?.path) {
@@ -282,7 +287,8 @@ function settingsRow(spec: SiteSpec, d: SiteData, plain = false) {
     hero_focus_x: d.hero.x,
     hero_focus_y: d.hero.y,
     hero_dark: d.hero.dark,
-    focus_keyword: d.focus_keyword || null,
+    // The code's own needs no copy here, and follows the code.
+    focus_keyword: d.focus_keyword === ownKeyword(spec.route) ? null : d.focus_keyword,
     other_keywords: d.other_keywords,
     first_hand: d.first_hand,
     faq_schema: d.faq_schema,

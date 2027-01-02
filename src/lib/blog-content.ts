@@ -367,23 +367,25 @@ export function parseContent(input: unknown): Doc {
         case 'newsletter':
         case 'authorBio':
           return [{ type: n.type }];
-        case 'image':
-          return UUID.test(String(a.id))
-            ? [
-                {
-                  type: 'image',
-                  attrs: {
-                    id: String(a.id),
-                    path: str(a.path, 300),
-                    alt: str(a.alt, 300),
-                    caption: str(a.caption, 300),
-                    width: size(a.width),
-                    height: size(a.height),
-                    size: oneOf(a.size, IMAGE_SIZES),
-                  } satisfies ImageAttrs,
-                },
-              ]
-            : [];
+        case 'image': {
+          const chosen = UUID.test(String(a.id));
+          // A picture a pasted page asks for keeps its place until one is chosen.
+          if (!chosen && (a.id || !str(a.alt, 300))) return [];
+          return [
+            {
+              type: 'image',
+              attrs: {
+                id: chosen ? String(a.id) : '',
+                path: chosen ? str(a.path, 300) : '',
+                alt: str(a.alt, 300),
+                caption: str(a.caption, 300),
+                width: chosen ? size(a.width) : null,
+                height: chosen ? size(a.height) : null,
+                size: oneOf(a.size, IMAGE_SIZES),
+              } satisfies ImageAttrs,
+            },
+          ];
+        }
         case 'embed':
           return embedFor(a.url)
             ? [
@@ -668,7 +670,7 @@ export function tableOfContents(doc: Doc): TocEntry[] {
 export function mediaIds(doc: Doc): string[] {
   const ids = [...walk(doc)].flatMap((b) =>
     b.type === 'image'
-      ? [String(b.attrs?.id)]
+      ? String(b.attrs?.id || '') || []
       : b.type === 'cards'
         ? ((b.attrs?.items as CardItem[]) ?? []).flatMap((i) => i.image?.id ?? [])
         : [],

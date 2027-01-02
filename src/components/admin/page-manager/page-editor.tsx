@@ -15,7 +15,7 @@ import { Header } from '@/components/header';
 import type { BodyExtras } from '@/components/blog/post-body';
 import { businessKey } from '@/components/blog/post-body';
 import { parseContent, walk, type Doc } from '@/lib/blog-content';
-import type { PageData } from '@/lib/custom-page';
+import { parsePage, type PageData } from '@/lib/custom-page';
 import {
   closePreview,
   copyPage,
@@ -31,30 +31,38 @@ import { slugify } from '@/lib/form-data';
 import type { PageTab } from '@/lib/page-action';
 import { placePage, siteNav } from '@/lib/nav-tree';
 import type { EditablePage, PageEditorOptions, PageVersion } from '@/lib/page-editor-data';
+import { aboveMine, leadsToPage } from '@/lib/page-links';
+import {
+  exportPage,
+  importPage,
+  instructions,
+  pageChanges,
+  paperOnPage,
+  readPaste,
+  readText,
+} from '@/lib/page-paste';
+import { verdictLine } from '@/lib/page-seo';
+import type { Spot } from '@/lib/page-words';
+import type { SeoBase } from '@/lib/seo-index';
 import { cardsInside, heroOf, linkTargets, pageTrail, pathOf, withPage } from '@/lib/page-tree';
 import type { BlogEditorHandle } from '../blog-editor/blog-editor';
 import { Dialog } from '../dialog';
 import { FormField, Pill, btn, inputCls } from '../kit';
 import { useLeaveGuard } from '../leave-guard';
 import { toast } from '../toaster';
+import { AiTab, BEFORE_PASTE, type PasteDone } from './ai-tab';
 import { ContentTab } from './content-tab';
+import { SeoBadge, useDesk, usePageWords } from './desk';
 import { DesignTab } from './design-tab';
 import { FaqsTab } from './faqs-tab';
 import { FullPreview } from './full-preview';
+import { KeywordsTab } from './keywords-tab';
 import { LinksTab } from './links-tab';
 import { LivePreview, type Device } from './live-preview';
 import { MenuTab } from './menu-tab';
+import { asksFor, offered, pasteAbout } from './paste-about';
 import { SeoTab } from './seo-tab';
-import { fieldId, type Tab, type TabProps } from './types';
-
-export const TABS: [Tab, string][] = [
-  ['content', 'Content'],
-  ['faqs', 'FAQs'],
-  ['links', 'Interlinks'],
-  ['design', 'Design'],
-  ['menu', 'Menu'],
-  ['seo', 'SEO'],
-];
+import { TABS, fieldId, type Tab, type TabProps } from './types';
 
 const LOST =
   'The page could not be saved. Check your internet and try again; your text is still here.';
@@ -93,6 +101,7 @@ export function PageEditor({
   options,
   footer,
   firstTab,
+  seo,
   now,
 }: {
   /** Null for a page that has not been saved yet. */
@@ -104,6 +113,7 @@ export function PageEditor({
   /** The website's footer, drawn by the server. */
   footer: ReactNode;
   firstTab: Tab;
+  seo: SeoBase;
   now: string;
 }) {
   const router = useRouter();
@@ -129,6 +139,9 @@ export function PageEditor({
   const [dialog, setDialog] = useState<null | 'delete' | 'history'>(null);
   const [device, setDevice] = useState<Device>('desktop');
   const [full, setFull] = useState(false);
+  const [mark, setMark] = useState(true);
+  /** It opened as a new page, so a paste is the likely start. */
+  const [blank] = useState(!stored && !initial.title.trim());
   const [blocks, setBlocks] = useState<LiveBlocks>({ listings: {} });
 
   const editor = useRef<BlogEditorHandle>(null);
@@ -208,6 +221,29 @@ export function PageEditor({
   const header = placePage(options.header, link, under);
   const nav = siteNav(header, tree, options.frame, true);
 
+  // ----- The checks -----
+
+  const content = useMemo(() => drawn(shown.content), [shown.content]);
+  const words = usePageWords(shown, content, id, path, options);
+  const desk = useDesk({
+    base: seo,
+    words,
+    above: aboveMine(shown, options.pages),
+    leads: leadsToPage(id, path, shown, {
+      nav,
+      tree,
+      linked: options.pages,
+      site: options.site,
+      footer: options.footer,
+      index: seo.index,
+    }),
+    countLeads: true,
+    fix: ({ tab: to, field, block }: Spot) => {
+      open(to, field);
+      if (block !== undefined) editor.current?.goToBlock(block);
+    },
+  });
+
   // ----- Blocks that show live data -----
 
   const wanted = useMemo(
@@ -281,7 +317,7 @@ export function PageEditor({
       seenAt.current = r.savedAt;
       setNotes(r.notes);
       setConflict(null);
-      toast(r.message);
+      toast([r.message, verdictLine(desk.verdict)].filter(Boolean).join(' '));
       if (changes.current === from) setDirty(false);
       if (!stored) {
         setDirty(false);
@@ -321,13 +357,7 @@ export function PageEditor({
       toast(r?.error ?? 'That version could not be opened. Try again.', { tone: 'error' });
       return;
     }
-    const old = latest.current;
-    const back = editor.current ? await editor.current.read() : old.content;
-    const put = (p: PageData) => {
-      setPage(p);
-      editor.current?.replace(p.content);
-      touch();
-    };
+    const old = await onScreen();
     // Its address and place stay as they are now: links and Google know those.
     put({
       ...r.data,
@@ -336,8 +366,51 @@ export function PageEditor({
       parent_path: old.parent_path,
     });
     toast('The earlier version is open here, at the present address. Save to make it the page.', {
-      undo: () => put({ ...old, content: back }),
+      undo: () => put(old),
     });
+  }
+
+  /** The page with the last words typed into it. */
+  async function onScreen(): Promise<PageData> {
+    const typed = await editor.current?.read();
+    return typed ? { ...latest.current, content: typed } : latest.current;
+  }
+  /** Puts another state of the page on the screen, its text in the writing screen too. */
+  function put(p: PageData) {
+    setPage(p);
+    editor.current?.replace(p.content);
+    touch();
+  }
+
+  // ----- AI & paste -----
+
+  const about = pasteAbout({ id, paths: [path] }, options, seo.index, known);
+
+  async function paste(text: string): Promise<PasteDone> {
+    const from = readPaste(text);
+    const old = await onScreen();
+    const { next, skipped } =
+      from.kind === 'html'
+        ? paperOnPage(old, (await import('@/lib/page-html')).readHtml(from.html), about, true)
+        : from.kind === 'text'
+          ? paperOnPage(old, readText(from.text), about, false)
+          : from.kind === 'json'
+            ? importPage(old, from.value, about)
+            : { next: { ...old, schema_custom: from.text }, skipped: [] };
+    // Only what a page may hold, as the server will read it again on saving.
+    const made = parsePage(next);
+    const before = parsePage(old);
+    const changed = pageChanges(before, made);
+    if (changed.length) put(made);
+    return {
+      changes: changed,
+      skipped,
+      undo: async () => {
+        const now = await onScreen();
+        put(old);
+        toast(BEFORE_PASTE, { undo: () => put(now) });
+      },
+    };
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -360,11 +433,11 @@ export function PageEditor({
     nav,
     header,
     editor,
+    desk,
     open,
     track,
   };
 
-  const content = useMemo(() => drawn(shown.content), [shown.content]);
   const mobile = placePage(options.mobile, link, under);
   const hero = heroOf(shown.hero);
   const site = (route: string) => options.site.find((s) => s.route === route);
@@ -378,6 +451,7 @@ export function PageEditor({
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-[#64748B]">
             <Pill tone={live ? 'published' : 'draft'}>{live ? 'Published' : 'Draft'}</Pill>
+            <SeoBadge verdict={desk.verdict} onClick={() => open('seo')} />
             <span className="break-all">{path}</span>
             {live ? (
               <a
@@ -462,6 +536,50 @@ export function PageEditor({
               }}
             />
           </Panel>
+          <Panel name="keywords" tab={tab}>
+            <KeywordsTab
+              desk={desk}
+              keyword={page.focus_keyword}
+              others={page.other_keywords}
+              change={change}
+              saved={Boolean(stored)}
+              mark={mark}
+              onMark={setMark}
+              onMerge={(to) => {
+                change({ redirect_to: to.path, redirect_code: 301 });
+                open('menu', 'redirect');
+                toast(`Visitors of this page will go to “${to.name}” once you save.`);
+              }}
+            />
+          </Panel>
+          <Panel name="ai" tab={tab}>
+            <AiTab
+              desk={desk}
+              blank={blank}
+              byline={{
+                checked: page.design.byline,
+                onChange: (byline) => change({ design: { ...page.design, byline } }),
+              }}
+              copyText={(task, want) =>
+                instructions({
+                  task,
+                  want,
+                  fixes: asksFor(desk, task),
+                  page: exportPage(page, about),
+                  site: false,
+                  addresses: offered(about, seo.index),
+                  services: [...about.services],
+                  limits: seo.rules,
+                })
+              }
+              paste={paste}
+              liveNote={
+                live
+                  ? 'The live page changes when you press “Save changes”.'
+                  : 'Visitors see it once you publish the page.'
+              }
+            />
+          </Panel>
         </div>
 
         <div className="sticky top-0 hidden h-[calc(100vh-150px)] min-w-0 flex-col overflow-hidden rounded-lg border border-[#CBD5E1] bg-white xl:flex">
@@ -492,6 +610,7 @@ export function PageEditor({
           </div>
           <LivePreview
             device={device}
+            mark={tab === 'keywords' && mark ? words.keyword : ''}
             onPart={(part) => {
               const n = Number(part);
               if (part === 'title') open('content', 'title');

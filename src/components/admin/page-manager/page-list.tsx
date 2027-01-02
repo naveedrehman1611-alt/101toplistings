@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Pill, btn, card, rowAct } from '../kit';
+import type { Verdict } from '@/lib/page-seo';
 import { BringBack } from './bring-back';
+import { SeoBadge } from './desk';
 
 export type ListRow = {
   key: string;
@@ -23,6 +25,8 @@ export type ListRow = {
   locked?: boolean;
   /** Where the visitors of a removed page go. */
   removed?: string | null;
+  /** What the SEO check makes of it; a removed page is not checked. */
+  seo: Verdict | null;
 };
 
 const FILTERS = [
@@ -30,29 +34,43 @@ const FILTERS = [
   ['mine', 'My pages'],
   ['draft', 'Drafts'],
   ['site', 'Website pages'],
+  ['fix', 'SEO needs fixing'],
+  ['same', 'Same keyword on two pages'],
   ['changed', 'Website pages I changed'],
   ['removed', 'Removed pages'],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
 
-function fits(r: ListRow, f: Filter): boolean {
+function fits(r: ListRow, f: Filter, same: ReadonlySet<string>): boolean {
   if (f === 'removed') return Boolean(r.removed);
   if (r.removed) return false;
   if (f === 'all') return true;
   if (f === 'draft') return r.status === 'draft';
+  if (f === 'fix') return Boolean(r.seo?.bad);
+  if (f === 'same') return same.has(r.key);
   return f === 'changed' ? Boolean(r.changes) : r.kind === f;
 }
 
 /** Every page of the website, each under the page it stands in. */
-export function PageList({ rows, admin }: { rows: ListRow[]; admin: boolean }) {
+export function PageList({
+  rows,
+  same,
+  admin,
+}: {
+  rows: ListRow[];
+  /** The pages that want a keyword another page wants too. */
+  same: ReadonlySet<string>;
+  admin: boolean;
+}) {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase();
     return rows.filter(
-      (r) => fits(r, filter) && (!words || `${r.title} ${r.path}`.toLowerCase().includes(words)),
+      (r) =>
+        fits(r, filter, same) && (!words || `${r.title} ${r.path}`.toLowerCase().includes(words)),
     );
-  }, [rows, filter, q]);
+  }, [rows, filter, q, same]);
   // Out of its tree a page stands on its own line.
   const flat = filter !== 'all' || Boolean(q.trim());
 
@@ -60,22 +78,22 @@ export function PageList({ rows, admin }: { rows: ListRow[]; admin: boolean }) {
     <div className={card}>
       <div className="flex flex-wrap items-center gap-3 border-b border-[#E2E8F0] px-4 py-3">
         <div className="flex flex-wrap gap-1">
-          {FILTERS.filter(([value]) => value !== 'removed' || rows.some((r) => fits(r, value))).map(
-            ([value, name]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] font-semibold text-[#334155] aria-pressed:border-[#062347] aria-pressed:bg-[#062347] aria-pressed:text-white"
-              >
-                {name}
-                <span className="text-[11.5px] opacity-70">
-                  {rows.filter((r) => fits(r, value)).length}
-                </span>
-              </button>
-            ),
-          )}
+          {FILTERS.filter(
+            ([value]) => value !== 'removed' || rows.some((r) => fits(r, value, same)),
+          ).map(([value, name]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] font-semibold text-[#334155] aria-pressed:border-[#062347] aria-pressed:bg-[#062347] aria-pressed:text-white"
+            >
+              {name}
+              <span className="text-[11.5px] opacity-70">
+                {rows.filter((r) => fits(r, value, same)).length}
+              </span>
+            </button>
+          ))}
         </div>
         <input
           type="search"
@@ -122,6 +140,14 @@ export function PageList({ rows, admin }: { rows: ListRow[]; admin: boolean }) {
                       {r.status === 'published' ? 'Published' : 'Draft'}
                     </Pill>
                   )}
+                  {r.seo && r.edit ? (
+                    <Link
+                      href={`${r.edit}?tab=seo`}
+                      className="hidden hover:no-underline sm:inline-flex"
+                    >
+                      <SeoBadge verdict={r.seo} />
+                    </Link>
+                  ) : null}
                   {r.locked ? (
                     <span className="shrink-0 rounded bg-[#F1F5F9] px-1.5 py-px text-[11px] font-semibold text-[#475569]">
                       Locked
@@ -173,7 +199,11 @@ export function PageList({ rows, admin }: { rows: ListRow[]; admin: boolean }) {
                 ? 'You have not made a page yet.'
                 : filter === 'changed'
                   ? 'Every page of the website is as it was.'
-                  : 'No page here.'}
+                  : filter === 'fix'
+                    ? 'No page has an SEO mistake.'
+                    : filter === 'same'
+                      ? 'No two pages want the same keyword.'
+                      : 'No page here.'}
           </p>
           {filter === 'mine' && !q ? (
             <Link href="/admin/pages/new" className={`${btn.primary} hover:no-underline`}>

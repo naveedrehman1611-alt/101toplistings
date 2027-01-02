@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import type { OwnMeta } from '@/lib/meta-text';
 import type { PageEditorOptions } from '@/lib/page-editor-data';
 import { cardsInside } from '@/lib/page-tree';
 import {
@@ -13,6 +14,19 @@ import {
   type Change,
   type SiteData,
 } from '@/lib/site-edit';
+import { aboveSite } from '@/lib/page-links';
+import {
+  exportSite,
+  importSite,
+  instructions,
+  paperOnSite,
+  readPaste,
+  readText,
+} from '@/lib/page-paste';
+import { PasteError } from '@/lib/page-parts';
+import { verdictLine } from '@/lib/page-seo';
+import type { Spot } from '@/lib/page-words';
+import type { SeoBase } from '@/lib/seo-index';
 import { editSitePage } from '@/lib/site-pages';
 import type { SitePageToEdit } from '@/lib/site-editor-data';
 import {
@@ -28,15 +42,19 @@ import { Dialog } from '../dialog';
 import { FormField, Pill, btn, inputCls, rowAct, selectCls } from '../kit';
 import { useLeaveGuard } from '../leave-guard';
 import { toast } from '../toaster';
+import { AiTab, BEFORE_PASTE, type PasteDone } from './ai-tab';
+import { SeoBadge, useDesk, useSiteWords } from './desk';
 import { DesignTab } from './design-tab';
 import { FullPreview } from './full-preview';
+import { KeywordsTab } from './keywords-tab';
 import type { Device } from './live-preview';
-import { Panel, TABS } from './page-editor';
+import { Panel } from './page-editor';
+import { asksFor, offered, pasteAbout } from './paste-about';
 import { SiteContentTab, trimmed } from './site-content-tab';
 import { SitePreviewFrame } from './site-preview';
-import { SiteFaqsTab, SiteLinksTab, SiteMenuTab, SiteSeoTab, type OwnMeta } from './site-tabs';
+import { SiteFaqsTab, SiteLinksTab, SiteMenuTab, SiteSeoTab, leadsToSite } from './site-tabs';
 import type { SiteTabProps } from './site-types';
-import { fieldId, type Tab } from './types';
+import { TABS, fieldId, type Tab } from './types';
 
 const LOST =
   'The page could not be saved. Check your internet and try again; your changes are still here.';
@@ -61,11 +79,13 @@ export function SitePageEditor({
   page,
   options,
   own,
+  seo,
   firstTab,
 }: {
   page: SitePageToEdit;
   options: PageEditorOptions;
   own: OwnMeta;
+  seo: SeoBase;
   firstTab: Tab;
 }) {
   const { spec, original, locked } = page;
@@ -81,6 +101,9 @@ export function SitePageEditor({
   const [dialog, setDialog] = useState<
     null | 'history' | 'changes' | 'original' | 'remove' | 'conflict'
   >(null);
+  /** The page this one is to be merged into. */
+  const [into, setInto] = useState('');
+  const [mark, setMark] = useState(true);
   const [device, setDevice] = useState<Device>('desktop');
   const [full, setFull] = useState(false);
   const [turn, setTurn] = useState(0);
@@ -141,6 +164,23 @@ export function SitePageEditor({
     else open(c.tab, c.at);
   }
 
+  // ----- The checks -----
+
+  const words = useSiteWords(spec, seen, own, page.path, options);
+  const desk = useDesk({
+    base: seo,
+    words,
+    above: aboveSite(spec.parent),
+    leads: leadsToSite(spec, seen, page, options.pages, seo.index),
+    countLeads: false,
+    fix: ({ tab: to, field, part }: Spot) => {
+      // The questions of its own parts stand in both tabs; the short answer only in FAQs.
+      if (part && !field) openPart(part);
+      else if (to === 'content' && field === 'title') openPart(spec.parts[0].key);
+      else open(to, field);
+    },
+  });
+
   // ----- The preview beside the fields -----
 
   useEffect(() => {
@@ -196,7 +236,7 @@ export function SitePageEditor({
       }
       stamp.current = r.stamp;
       setDialog(null);
-      toast(r.message);
+      toast([r.message, verdictLine(desk.verdict)].filter(Boolean).join(' '));
       // What the server made of the address and the links is what is there now.
       const kept = { ...written(sent), slug: r.data.slug, header: r.data.header };
       setSaved(kept);
@@ -236,6 +276,40 @@ export function SitePageEditor({
     toast(message, { undo: () => edit(() => before, true) });
   }
 
+  // ----- AI & paste -----
+
+  const about = pasteAbout({ id: '', paths: [route, page.path] }, options, seo.index, true);
+  const shownToGoogle = { title: words.title, description: own.description };
+
+  async function paste(text: string): Promise<PasteDone> {
+    const from = readPaste(text);
+    if (from.kind === 'schema') {
+      throw new PasteError(
+        'This is schema. The website writes the schema of this page by itself, so there is no place for it here.',
+      );
+    }
+    const old = await whole();
+    setBusy('');
+    const { next, skipped } =
+      from.kind === 'json'
+        ? importSite(spec, old, from.value, about, shownToGoogle)
+        : paperOnSite(
+            spec,
+            old,
+            from.kind === 'html'
+              ? (await import('@/lib/page-html')).readHtml(from.html)
+              : readText(from.text),
+            about,
+          );
+    const changed = changesOf(spec, old, next);
+    if (changed.length) edit(() => next, true);
+    return {
+      changes: changed.map((c) => (c.added ? `New: ${c.label}` : c.label)),
+      skipped,
+      undo: () => void show(old, BEFORE_PASTE),
+    };
+  }
+
   async function restore(id: string) {
     setDialog(null);
     const r = await readSiteVersion(route, id).catch(() => null);
@@ -273,6 +347,7 @@ export function SitePageEditor({
     page,
     options,
     anew,
+    desk,
     open,
     track,
   };
@@ -286,6 +361,7 @@ export function SitePageEditor({
           <h1 className="font-display m-0 truncate text-[22px] font-bold text-[#062347]">{name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-[#64748B]">
             <Pill tone="published">Website page</Pill>
+            <SeoBadge verdict={desk.verdict} onClick={() => open('seo')} />
             {locked ? <Pill tone="draft">Locked</Pill> : null}
             <span className="break-all">{page.path}</span>
             <a
@@ -425,10 +501,56 @@ export function SitePageEditor({
               />
             </Panel>
             <Panel name="menu" tab={tab}>
-              <SiteMenuTab {...props} onRemove={() => setDialog('remove')} />
+              <SiteMenuTab
+                {...props}
+                onRemove={() => {
+                  setInto('');
+                  setDialog('remove');
+                }}
+              />
             </Panel>
             <Panel name="seo" tab={tab}>
               <SiteSeoTab {...props} own={own} />
+            </Panel>
+            <Panel name="keywords" tab={tab}>
+              <KeywordsTab
+                desk={desk}
+                keyword={data.focus_keyword}
+                others={data.other_keywords}
+                change={(k) => edit((d) => ({ ...d, ...k }))}
+                saved
+                mark={mark}
+                onMark={setMark}
+                onMerge={
+                  options.admin && !spec.fixed
+                    ? (to) => {
+                        setInto(to.path);
+                        setDialog('remove');
+                      }
+                    : null
+                }
+              />
+            </Panel>
+            <Panel name="ai" tab={tab}>
+              <AiTab
+                desk={desk}
+                blank={false}
+                byline={null}
+                copyText={(task, want) =>
+                  instructions({
+                    task,
+                    want,
+                    fixes: asksFor(desk, task),
+                    page: exportSite(spec, data, page.path, shownToGoogle, about),
+                    site: true,
+                    addresses: offered(about, seo.index),
+                    services: [...about.services],
+                    limits: seo.rules,
+                  })
+                }
+                paste={paste}
+                liveNote="The live page changes when you press “Save changes”."
+              />
             </Panel>
           </fieldset>
         </div>
@@ -463,6 +585,7 @@ export function SitePageEditor({
             src={`${src}?view=saved`}
             turn={turn}
             device={device}
+            mark={tab === 'keywords' && mark ? words.keyword : ''}
             onPart={(part) => {
               if (locked) return;
               if (part === 'answer') open('faqs', 'question');
@@ -611,7 +734,7 @@ export function SitePageEditor({
           name={name}
           path={page.path}
           options={options}
-          parent={spec.parent}
+          first={into || (options.site.find((s) => s.route === spec.parent)?.path ?? '')}
           onCancel={() => setDialog(null)}
           onDone={(message) => {
             setData(saved);
@@ -718,7 +841,7 @@ function RemoveDialog({
   name,
   path,
   options,
-  parent,
+  first,
   onCancel,
   onDone,
 }: {
@@ -726,13 +849,14 @@ function RemoveDialog({
   name: string;
   path: string;
   options: PageEditorOptions;
-  parent: string | null;
+  /** Where its visitors may go: the page it stands in, or the one it is merged into. */
+  first: string;
   onCancel: () => void;
   onDone: (message: string) => void;
 }) {
-  // The page it stands in is the nearest thing a visitor may want.
-  const [to, setTo] = useState(() => options.site.find((s) => s.route === parent)?.path ?? '');
-  const [other, setOther] = useState('');
+  const listed = options.linkChoices.some((g) => g.pages.some((p) => p.href === first));
+  const [to, setTo] = useState(first && !listed ? OTHER : first);
+  const [other, setOther] = useState(listed ? '' : first);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (

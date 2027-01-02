@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { inlineText, shownContent, walk } from '@/lib/blog-content';
 import { phrase, type PageLink } from '@/lib/custom-page';
 import { safeHref } from '@/components/markdown';
-import { flatten } from '@/lib/nav-tree';
+import type { LeadsHere } from '@/lib/page-links';
+import { linkable } from '@/lib/page-paste';
 import type { PageEditorOptions } from '@/lib/page-editor-data';
 import type { PageListItem } from '@/lib/page-tree';
 import { FormField, Section, SwitchField, btn, inputCls, rowAct, selectCls } from '../kit';
+import { LinkIdeas, LinkPlaces } from './link-ideas';
 import { Warn } from './shared';
 import { fieldId, type TabProps } from './types';
 
@@ -177,33 +178,29 @@ export function LinkList({
   );
 }
 
-/** Which words of this page lead to which page, and what leads here. */
-export function LinksTab({ id, page, change, options, tree, path, nav, live }: TabProps) {
-  const paragraphs = [...walk(shownContent(page.content))]
-    .filter((b) => b.type === 'paragraph')
-    .map(inlineText);
-  const onPage = (words: string) => paragraphs.some((p) => phrase(words).test(p));
+/** What leads to the page, wherever it is set. */
+export function LeadsList({ leads }: { leads: LeadsHere[] }) {
+  return (
+    <ul className="m-0 list-disc pl-5">
+      {leads.map((l, i) => (
+        <li key={i}>
+          <b className="font-semibold text-[#062347]">{l.name}</b>
+          <span className="text-[#64748B]">
+            : {l.where}
+            {l.live ? '' : ', once it is live'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-  const parent = tree.find((p) => p.id === page.parent_id);
+/** Which words of this page lead to which page, and what leads here. */
+export function LinksTab({ id, page, change, options, tree, path, live, desk }: TabProps) {
+  const paragraphs = linkable(page.content);
   const parentName =
-    parent?.title ?? options.site.find((s) => s.route === page.parent_path)?.name ?? '';
-  const inHeader = flatten(nav).some((x) => x.item.page_id === id);
-  const column = options.footer.find((f) => f.id === page.footer_place)?.heading;
-  const from = [
-    ...(inHeader ? [['Header', 'the menu on every page']] : []),
-    ...(column ? [['Footer', column]] : []),
-    ...(parentName && page.show_on_parent ? [[parentName, 'its card for this page']] : []),
-    ...tree
-      .filter((p) => p.parent_id === id)
-      .map((p) => [p.title, `its breadcrumbs${p.draft ? ', once it is live' : ''}`]),
-    ...options.pages
-      .filter((p) => p.id !== id)
-      .flatMap((p) =>
-        p.links
-          .filter((l) => l.page_id === id || l.href === path)
-          .map((l) => [p.title, `the words “${l.text}”${p.draft ? ', once it is live' : ''}`]),
-      ),
-  ];
+    tree.find((p) => p.id === page.parent_id)?.title ??
+    options.site.find((s) => s.route === page.parent_path)?.name;
 
   return (
     <>
@@ -211,24 +208,22 @@ export function LinksTab({ id, page, change, options, tree, path, nav, live }: T
         self={{ id, paths: [path] }}
         links={page.links}
         onChange={(links) => change({ links })}
-        onPage={onPage}
+        onPage={(words) => paragraphs.some((p) => phrase(words).test(p))}
         options={options}
         tree={tree}
+      />
+      <LinkIdeas
+        desk={desk}
+        links={page.links}
+        onAdd={(l) => change({ links: [...page.links, l] })}
       />
 
       <Section
         title="Links to this page"
         bodyClassName="flex flex-col gap-3 px-5 pt-[18px] pb-5 text-[13.5px]"
       >
-        {from.length ? (
-          <ul className="m-0 list-disc pl-5">
-            {from.map(([name, where], i) => (
-              <li key={i}>
-                <b className="font-semibold text-[#062347]">{name}</b>
-                <span className="text-[#64748B]">: {where}</span>
-              </li>
-            ))}
-          </ul>
+        {desk.leads.length ? (
+          <LeadsList leads={desk.leads} />
         ) : (
           <Warn>
             No page leads here{live ? '' : ' once it is live'}. Put it in the header or the footer
@@ -242,6 +237,7 @@ export function LinksTab({ id, page, change, options, tree, path, nav, live }: T
             onChange={(show_on_parent) => change({ show_on_parent })}
           />
         ) : null}
+        <LinkPlaces desk={desk} />
       </Section>
     </>
   );

@@ -4,17 +4,13 @@ import { useState } from 'react';
 import type { FaqItem } from '@/lib/blog-content';
 import type { ShortAnswer } from '@/lib/custom-page';
 import { parseFaqs } from '@/lib/faq-paste';
+import { sameText } from '@/lib/keywords';
 import { Dialog } from '../dialog';
 import { FormField, Section, btn, inputCls, rowAct, textareaCls } from '../kit';
 import { toast } from '../toaster';
 import { fieldId, type TabProps } from './types';
 
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
-export const sameQuestion = (q: string) =>
-  q
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
 
 /** The short answer, and the questions of every FAQ block of the page. */
 export function FaqsTab({ page, change, editor }: TabProps) {
@@ -35,9 +31,9 @@ export function FaqsTab({ page, change, editor }: TabProps) {
   const total = sections.reduce((n, s) => n + s.items.length, 0);
   const counts = new Map<string, number>();
   for (const q of [answer.question, ...sections.flatMap((s) => s.items.map((i) => i.question))]) {
-    if (sameQuestion(q)) counts.set(sameQuestion(q), (counts.get(sameQuestion(q)) ?? 0) + 1);
+    if (sameText(q)) counts.set(sameText(q), (counts.get(sameText(q)) ?? 0) + 1);
   }
-  const twice = (q: string) => (counts.get(sameQuestion(q)) ?? 0) > 1;
+  const twice = (q: string) => (counts.get(sameText(q)) ?? 0) > 1;
 
   function add(at: number | 'new', items: FaqItem[]) {
     const section = sections.find((s) => s.at === at);

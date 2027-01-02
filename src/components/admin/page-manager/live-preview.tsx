@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { pattern } from '@/lib/keywords';
+import { MARK_STYLE, markWords } from './mark-words';
 
 export const WIDTH = { desktop: 1280, phone: 390 } as const;
 export type Device = keyof typeof WIDTH;
 
 export const MARKS = `
+  ${MARK_STYLE}
   [data-part] { cursor: pointer; }
   [data-part]:hover { outline: 2px dashed #1884e7; outline-offset: 4px; }
   [data-part="title"]:hover, [data-part="hero"]:hover { outline-offset: -4px; }
@@ -20,13 +23,17 @@ export const MARKS = `
 export function LivePreview({
   device,
   onPart,
+  mark = '',
   children,
 }: {
   device: Device;
   onPart: (part: string) => void;
+  /** A keyword to colour wherever it stands. */
+  mark?: string;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const opened = useRef(onPart);
@@ -43,11 +50,17 @@ export function LivePreview({
     return () => seen.disconnect();
   }, []);
 
-  const start = useCallback((frame: HTMLIFrameElement | null) => {
-    if (!frame) return;
+  useEffect(() => {
+    const words = pattern(mark);
+    if (body && frame.current && words) return markWords(frame.current, words);
+  }, [body, mark]);
+
+  const start = useCallback((el: HTMLIFrameElement | null) => {
+    frame.current = el;
+    if (!el) return;
     let sheets: MutationObserver | null = null;
     const load = () => {
-      const doc = frame.contentDocument;
+      const doc = el.contentDocument;
       if (!doc?.body) return;
       sheets?.disconnect();
       // The site's own styles and fonts, as this page has them.
@@ -83,10 +96,10 @@ export function LivePreview({
       doc.addEventListener('submit', (e) => e.preventDefault(), true);
       setBody(doc.body);
     };
-    frame.addEventListener('load', load);
-    if (frame.contentDocument?.readyState === 'complete') load();
+    el.addEventListener('load', load);
+    if (el.contentDocument?.readyState === 'complete') load();
     return () => {
-      frame.removeEventListener('load', load);
+      el.removeEventListener('load', load);
       sheets?.disconnect();
     };
   }, []);

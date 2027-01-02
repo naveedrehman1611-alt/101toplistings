@@ -25,8 +25,9 @@ export async function fillImages(supabase: SupabaseClient, doc: Doc) {
     return { path: m.path, width: m.width, height: m.height };
   };
   for (const b of walk(doc)) {
-    if (b.type === 'image') b.attrs = { ...b.attrs, ...stored(b.attrs?.id) };
-    else if (b.type === 'cards') {
+    if (b.type === 'image') {
+      if (b.attrs?.id) b.attrs = { ...b.attrs, ...stored(b.attrs.id) };
+    } else if (b.type === 'cards') {
       const items = ((b.attrs?.items as CardItem[]) ?? []).map((i) =>
         i.image ? { ...i, image: { ...i.image, ...stored(i.image.id) } } : i,
       );

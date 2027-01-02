@@ -23,6 +23,7 @@ import {
 } from './site-edit';
 import { arrange, isOwnOrder, parseLayout, storedLayout, type LayoutItem } from './site-layout';
 import { navFrame } from './site-nav';
+import { ownKeyword } from './site-keywords';
 import { SITE_PAGES, sitePage } from './site-pages';
 import { hasTop, sectionSwitch, siteParts } from './site-parts';
 import {
@@ -269,6 +270,12 @@ export const stampOf = (state: SiteState, path: string) =>
 
 const lastPart = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
+/** What a page has while nobody changed its settings. */
+export const plainSettings = (route: string) => ({
+  ...PLAIN_SETTINGS,
+  focus_keyword: ownKeyword(route),
+});
+
 /** The state in the form the editor works on: every text whole, every part in its place. */
 export function siteData(spec: SiteSpec, state: SiteState, path: string): SiteData {
   const s = state.settings;
@@ -301,12 +308,12 @@ export function siteData(spec: SiteSpec, state: SiteState, path: string): SiteDa
           links: s.links,
           design: s.design ?? PLAIN_SETTINGS.design,
           hero: s.hero,
-          focus_keyword: s.focus_keyword,
+          focus_keyword: s.focus_keyword ?? ownKeyword(spec.route),
           other_keywords: s.other_keywords,
           first_hand: s.first_hand,
           faq_schema: s.faq_schema,
         }
-      : PLAIN_SETTINGS),
+      : plainSettings(spec.route)),
     seo: state.seo
       ? {
           title: state.seo.title ?? '',
@@ -413,7 +420,7 @@ export function readState(raw: unknown): SiteState {
             links: page.links,
             design: s.design ? page.design : null,
             hero: page.hero,
-            focus_keyword: page.focus_keyword,
+            focus_keyword: typeof s.focus_keyword === 'string' ? page.focus_keyword : null,
             other_keywords: page.other_keywords,
             first_hand: page.first_hand,
             faq_schema: page.faq_schema,

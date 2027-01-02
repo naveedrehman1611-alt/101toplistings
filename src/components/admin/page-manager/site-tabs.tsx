@@ -2,20 +2,30 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { inlineText, shownContent, walk, type Block, type FaqItem } from '@/lib/blog-content';
-import { phrase } from '@/lib/custom-page';
-import { MAX_DESCRIPTION, MAX_TITLE, titleWithBrand, withoutBrandSuffix } from '@/lib/meta-text';
+import type { Block, FaqItem } from '@/lib/blog-content';
+import {
+  MAX_DESCRIPTION,
+  MAX_TITLE,
+  siteTitle,
+  titleWithBrand,
+  type OwnMeta,
+} from '@/lib/meta-text';
 import { placeSitePage, siteNav } from '@/lib/nav-tree';
-import { isHidden, newPartKey } from '@/lib/site-edit';
+import { faqTexts, isHidden, newPartKey } from '@/lib/site-edit';
 import type { LayoutItem } from '@/lib/site-layout';
-import { linkTexts } from '@/lib/text-links';
+import { sameText } from '@/lib/keywords';
+import { linksInTexts, type LeadsHere } from '@/lib/page-links';
+import { onSitePage } from '@/lib/page-paste';
+import type { SeoIndex } from '@/lib/page-seo';
 import { FormField, Section, SwitchField, btn, inputCls, selectCls, textareaCls } from '../kit';
 import { toast } from '../toaster';
-import { FaqSection, PasteDialog, ShortAnswerFields, sameQuestion } from './faqs-tab';
-import { LinkList } from './links-tab';
+import { FaqSection, PasteDialog, ShortAnswerFields } from './faqs-tab';
+import { LinkIdeas, LinkPlaces } from './link-ideas';
+import { LeadsList, LinkList } from './links-tab';
 import { OldAddresses, Order } from './menu-tab';
+import { SeoCheck } from './seo-tab';
 import { Choice, Warn } from './shared';
-import { TextFields, faqTexts } from './site-content-tab';
+import { TextFields } from './site-content-tab';
 import type { SiteTabProps } from './site-types';
 import { fieldId } from './types';
 
@@ -62,9 +72,9 @@ export function SiteFaqsTab(props: SiteTabProps & { close: (key: string) => void
     ...ownQuestions,
     ...added.flatMap((s) => s.items.map((i) => i.question)),
   ]) {
-    if (sameQuestion(q)) counts.set(sameQuestion(q), (counts.get(sameQuestion(q)) ?? 0) + 1);
+    if (sameText(q)) counts.set(sameText(q), (counts.get(sameText(q)) ?? 0) + 1);
   }
-  const twice = (q: string) => (counts.get(sameQuestion(q)) ?? 0) > 1;
+  const twice = (q: string) => (counts.get(sameText(q)) ?? 0) > 1;
 
   /** The blocks of a part made here, changed from this tab: its writing screen starts again. */
   function blocks(key: string, change: (b: Block[]) => Block[]) {
@@ -190,67 +200,58 @@ export function SiteFaqsTab(props: SiteTabProps & { close: (key: string) => void
 // Interlinks
 // ---------------------------------------------------------------------------
 
-export function SiteLinksTab(props: SiteTabProps) {
-  const { spec, data, edit, page, options } = props;
-  const values = Object.fromEntries(Object.entries(data.texts).map(([id, t]) => [id, t.data]));
-  const texts = spec.parts
-    .filter((p) => !hiddenPart(props, p.key))
-    .flatMap((p) => p.texts)
-    .filter((t) => !t.shared && (!t.hideable || data.texts[t.id].on))
-    .map((t) => ({ id: t.id, fields: t.fields }));
-  const written = data.parts
-    .filter((i) => i.content && !i.hidden)
-    .flatMap((i) => [...walk(shownContent(i.content!))])
-    .filter((b) => b.type === 'paragraph')
-    .map(inlineText);
-  const onPage = (words: string) =>
-    linkTexts(texts, values, [{ text: words, href: '/' }]).found.size > 0 ||
-    written.some((p) => phrase(words).test(p));
-
-  const from: [string, string][] = [
+/** What leads to a page of the website: its links are set in more places than one. */
+export function leadsToSite(
+  spec: SiteTabProps['spec'],
+  data: SiteTabProps['data'],
+  page: SiteTabProps['page'],
+  pages: SiteTabProps['options']['pages'],
+  index: SeoIndex,
+): LeadsHere[] {
+  const said = pages.flatMap((p) =>
+    p.links
+      .filter((l) => [spec.route, page.path].includes(l.href))
+      .map((l) => ({ id: p.id, name: p.title, where: `the words “${l.text}”`, live: !p.draft })),
+  );
+  return [
     ...(data.header.place === 'none'
       ? []
-      : [['Header', 'the menu on every page'] as [string, string]]),
-    ...page.from,
-    ...options.pages.flatMap((p): [string, string][] => [
-      ...(p.parent_path === spec.route
-        ? [[p.title, `its breadcrumbs${p.draft ? ', once it is live' : ''}`] as [string, string]]
-        : []),
-      ...p.links
-        .filter((l) => [spec.route, page.path].includes(l.href))
-        .map((l): [string, string] => [
-          p.title,
-          `the words “${l.text}”${p.draft ? ', once it is live' : ''}`,
-        ]),
-    ]),
+      : [{ name: 'Header', where: 'the menu on every page', live: true }]),
+    ...page.from.map(([name, where]) => ({ name, where, live: true })),
+    ...pages
+      .filter((p) => p.parent_path === spec.route)
+      .map((p) => ({ name: p.title, where: 'its breadcrumbs', live: !p.draft })),
+    ...said,
+    ...linksInTexts(spec.route, index, new Set(said.map((l) => l.id))),
   ];
+}
+
+export function SiteLinksTab({ spec, data, edit, page, options, desk }: SiteTabProps) {
   return (
     <>
       <LinkList
         self={{ id: '', paths: [spec.route, page.path] }}
         links={data.links}
         onChange={(links) => edit((d) => ({ ...d, links }))}
-        onPage={onPage}
+        onPage={onSitePage(spec, data)}
         options={options}
         tree={options.pages}
       />
+      <LinkIdeas
+        desk={desk}
+        links={data.links}
+        onAdd={(l) => edit((d) => ({ ...d, links: [...d.links, l] }))}
+      />
       <Section
         title="Links to this page"
-        description="From the header, the footer, breadcrumbs and Interlinks. Links written inside the texts of other pages are not counted here."
-        bodyClassName="px-5 pt-[18px] pb-5 text-[13.5px]"
+        bodyClassName="flex flex-col gap-3 px-5 pt-[18px] pb-5 text-[13.5px]"
       >
-        {from.length ? (
-          <ul className="m-0 list-disc pl-5">
-            {from.map(([name, where], i) => (
-              <li key={i}>
-                <b className="font-semibold text-[#062347]">{name}</b>
-                <span className="text-[#64748B]">: {where}</span>
-              </li>
-            ))}
-          </ul>
+        {desk.leads.length ? (
+          <LeadsList leads={desk.leads} />
         ) : (
-          <Warn>Neither the header, the footer nor an interlink leads here.</Warn>
+          <Warn>Neither the header, the footer nor another page leads here.</Warn>
         )}
+        <LinkPlaces desk={desk} />
       </Section>
     </>
   );
@@ -402,8 +403,6 @@ export function SiteMenuTab({
 // SEO
 // ---------------------------------------------------------------------------
 
-export type OwnMeta = { title: string | { absolute: string }; description: string };
-
 function Count({ n, max }: { n: number; max: number }) {
   return (
     <span className={n > max ? 'font-semibold text-[#B45309]' : 'text-[#64748B]'}>
@@ -412,20 +411,13 @@ function Count({ n, max }: { n: number; max: number }) {
   );
 }
 
-/** The title as search engines read it, brand and all: the same rules as the live page. */
-export function fullTitle(typed: string, own: OwnMeta['title'], route: string, brand: string) {
-  if (!typed) return typeof own === 'string' ? `${own} | ${brand}` : own.absolute;
-  if (route === '/') return typed;
-  const plain = withoutBrandSuffix(typed, brand);
-  return plain.toLowerCase().includes(brand.toLowerCase()) ? plain : `${plain} | ${brand}`;
-}
-
 export function SiteSeoTab({
   spec,
   data,
   edit,
   page,
   options,
+  desk,
   own,
 }: SiteTabProps & { own: OwnMeta }) {
   const { seo } = data;
@@ -440,13 +432,18 @@ export function SiteSeoTab({
       </Section>
     );
   }
-  const title = fullTitle(seo.title.trim(), own.title, spec.route, options.brand);
+  const title = siteTitle(seo.title.trim(), own.title, spec.route, options.brand);
   const plainOwn = typeof own.title === 'string' ? own.title : own.title.absolute;
   const description = seo.description.trim() || own.description;
   // Said only where the brand would not fit after the title.
   const short = titleWithBrand(seo.title || plainOwn, options.brand);
   return (
     <>
+      <SeoCheck
+        desk={desk}
+        firstHand={data.first_hand}
+        onFirstHand={(first_hand) => edit((d) => ({ ...d, first_hand }))}
+      />
       <Section
         title="Google"
         description={`Only this page: ${data.short_name || spec.name}, ${page.path}`}

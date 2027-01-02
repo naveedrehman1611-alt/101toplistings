@@ -28,7 +28,7 @@ export default async function AdminAreas() {
   }));
   // Only cities that have areas get a filter pill; Add offers every city.
   const withAreas = [...new Set(items.map((i) => i.group))].sort();
-  const allCities = (cities ?? []).map((c) => c.name as string);
+  const allCities = [...new Set((cities ?? []).map((c) => c.name as string))];
 
   return (
     <>

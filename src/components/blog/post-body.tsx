@@ -154,7 +154,12 @@ function block(b: Block, x: BodyExtras, id?: string): ReactNode {
       );
     }
     case 'image':
-      return <ImageBlock attrs={a as unknown as ImageAttrs} />;
+      if (a.path) return <ImageBlock attrs={a as unknown as ImageAttrs} />;
+      return x.preview ? (
+        <div className="mt-6 grid min-h-32 place-items-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 text-center text-sm text-[#475569]">
+          Picture still to choose: {String(a.alt)}
+        </div>
+      ) : null;
     case 'embed':
       return <EmbedBlock url={String(a.url)} caption={a.caption as string} />;
     case 'button':

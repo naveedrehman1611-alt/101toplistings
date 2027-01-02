@@ -51,3 +51,20 @@ export function titleWithBrand(title: string, brand: string): Metadata['title'] 
   const plain = withoutBrandSuffix(title, brand);
   return `${plain} | ${brand}`.length > MAX_TITLE ? { absolute: plain } : plain;
 }
+
+/** What titleWithBrand comes to in the <title> of the page. */
+export function wholeTitle(title: string, brand: string): string {
+  const made = titleWithBrand(title, brand);
+  return typeof made === 'string' ? `${made} | ${brand}` : (made as { absolute: string }).absolute;
+}
+
+/** The title and description a page of the website has when nobody wrote any for search engines. */
+export type OwnMeta = { title: string | { absolute: string }; description: string };
+
+/** The <title> of a page of the website: the one written for it, or its own. */
+export function siteTitle(typed: string, own: OwnMeta['title'], route: string, brand: string) {
+  if (!typed) return typeof own === 'string' ? `${own} | ${brand}` : own.absolute;
+  if (route === '/') return typed;
+  const plain = withoutBrandSuffix(typed, brand);
+  return plain.toLowerCase().includes(brand.toLowerCase()) ? plain : `${plain} | ${brand}`;
+}
