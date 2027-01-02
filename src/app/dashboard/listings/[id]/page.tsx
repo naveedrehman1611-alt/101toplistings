@@ -31,6 +31,24 @@ export default async function EditOwnListing({
   const l = value.listing;
   const askReview = l.status === 'draft' ? await siteReviewStep(supabase, user.id) : null;
 
+  const notice =
+    l.status === 'rejected' ? (
+      <div
+        role="note"
+        className="mb-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+      >
+        <p className="font-medium">This listing was not approved.</p>
+        {l.rejection_note ? <p className="mt-1">Reason: {l.rejection_note}</p> : null}
+        <p className="mt-1">
+          Fix the details below and press “Save and resubmit”. It goes straight back into review.
+        </p>
+      </div>
+    ) : l.status === 'draft' ? (
+      <p className="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        This is a draft. Finish it and press “Submit for review” when you are ready.
+      </p>
+    ) : null;
+
   return (
     <div className="max-w-4xl">
       <p className="text-sm">
@@ -40,23 +58,6 @@ export default async function EditOwnListing({
       </p>
       <h1 className="mt-2 text-2xl font-semibold">{l.name}</h1>
       <Notice ok={sp.ok} error={sp.error} />
-      {l.status === 'rejected' ? (
-        <div
-          role="note"
-          className="mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          <p className="font-medium">This listing was not approved.</p>
-          {l.rejection_note ? <p className="mt-1">Reason: {l.rejection_note}</p> : null}
-          <p className="mt-1">
-            Fix the details below and press “Save and resubmit”. It goes straight back into review.
-          </p>
-        </div>
-      ) : null}
-      {l.status === 'draft' ? (
-        <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          This is a draft. Finish it and press “Submit for review” when you are ready.
-        </p>
-      ) : null}
       <div className="mt-6">
         <OwnerListingForm
           // A fresh form after each save, so it starts from what was stored.
@@ -65,6 +66,7 @@ export default async function EditOwnListing({
           value={value}
           options={options}
           askReview={askReview}
+          notice={notice}
         />
       </div>
     </div>

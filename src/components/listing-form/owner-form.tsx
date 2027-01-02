@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { saveOwnListing } from '@/lib/listing-actions';
@@ -32,12 +32,25 @@ type FormProps = {
  * while the form is saving (a renewed sign-in does that), and must then neither
  * hand a new listing a second id nor bring the form back.
  */
-export function OwnerListingForm({ formKey, ...props }: FormProps & { formKey?: string }) {
+export function OwnerListingForm({
+  formKey,
+  notice,
+  ...props
+}: FormProps & {
+  formKey?: string;
+  /** What to do with the form below; gone once the listing is sent. */
+  notice?: ReactNode;
+}) {
   const [id] = useState(props.id);
   /** The business that was just sent: the form is gone, so it cannot be sent again. */
   const [sent, setSent] = useState<string | null>(null);
   if (sent !== null) return <ListingSent name={sent} />;
-  return <OwnerForm key={formKey} {...props} id={id} onSent={setSent} />;
+  return (
+    <>
+      {notice}
+      <OwnerForm key={formKey} {...props} id={id} onSent={setSent} />
+    </>
+  );
 }
 
 function OwnerForm({
