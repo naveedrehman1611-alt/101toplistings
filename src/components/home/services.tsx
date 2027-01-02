@@ -5,6 +5,7 @@ import { isSafeHref } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 import type { Category } from '@/lib/queries';
 import { categoryHref } from './hero';
+import { InlineMarkdown } from '@/components/markdown';
 
 export type ServicesContent = SectionValues<(typeof HOME_PAGE)['sections']['services']>;
 type ServiceCard = ServicesContent['cards'][number];
@@ -42,7 +43,9 @@ export function Services({
         <h2 className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-2">
           {c.heading}
         </h2>
-        <p className="font-body-md text-body-md text-on-surface-variant mt-3">{c.intro}</p>
+        <p className="font-body-md text-body-md text-on-surface-variant mt-3">
+          <InlineMarkdown text={c.intro} />
+        </p>
       </div>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {c.cards.map((s, i) => (

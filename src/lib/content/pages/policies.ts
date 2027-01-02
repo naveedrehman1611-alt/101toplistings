@@ -45,7 +45,7 @@ function policy(d: {
             max: 80,
             hint: 'Change the date whenever the text changes.',
           }),
-          intro: textarea('Intro text', d.intro, { max: 800 }),
+          intro: textarea('Intro text', d.intro, { max: 800, markdown: 'inline' }),
         },
       }),
       policy: defineSection({

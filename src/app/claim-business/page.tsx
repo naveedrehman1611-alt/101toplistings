@@ -104,7 +104,9 @@ function StepsSection({ c }: { c: Content['steps'] }) {
               {c.step_label} {i + 1}
             </span>
             <h3 className="font-title-md text-title-md mt-1">{s.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{s.body}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+              <InlineMarkdown text={s.body} />
+            </p>
           </li>
         ))}
       </ol>

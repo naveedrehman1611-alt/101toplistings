@@ -3,7 +3,9 @@ import { SITE_URL, supabase } from './supabase';
 import { getSettings, settingText } from './queries';
 import { withoutBrandSuffix } from './meta-text';
 import { moved } from './moves';
-import { getMoves } from './site-settings';
+import { renderScope } from './render-scope';
+import { heroOf } from './page-tree';
+import { getMoves, siteSettings } from './site-settings';
 
 /**
  * Per-route SEO overrides for the static public routes (§9.5.4), stored in
@@ -317,7 +319,8 @@ export async function getSeoOverride(route: SeoRoute): Promise<SeoOverride | nul
  * pageMetadata() can leave its canonical out.
  */
 export async function seoMetadata(route: SeoRoute, base: Metadata): Promise<Metadata> {
-  const o = await getSeoOverride(route);
+  const { preview } = renderScope();
+  const o = preview?.ownMeta && preview.route === route ? null : await getSeoOverride(route);
   const merged: Metadata = { ...base };
   if (o) {
     const brand = settingText(await getSettings(), 'brand.name', 'RankYouSite') || 'RankYouSite';
@@ -341,6 +344,13 @@ export async function seoMetadata(route: SeoRoute, base: Metadata): Promise<Meta
       merged.twitter = { ...base.twitter, ...text };
     }
     if (o.noindex) merged.robots = { index: false, follow: true };
+  }
+  // The picture at the top of the page (Admin → Pages) is the one people share.
+  const settings = await siteSettings(route);
+  const hero = settings && heroOf(settings.hero);
+  if (hero && !merged.openGraph?.images) {
+    const { src: url, width, height, alt } = hero.image;
+    merged.openGraph = { ...merged.openGraph, images: [{ url, width, height, alt }] };
   }
   return pageMetadata(moved(route, await getMoves()), merged);
 }

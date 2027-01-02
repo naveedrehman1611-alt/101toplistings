@@ -38,7 +38,7 @@ function headingFields(before: string, highlight: string, after: string, label =
 
 const titleBody = (titleMax = 80, bodyMax = 400) => ({
   title: text('Title', '', { max: titleMax }),
-  body: textarea('Text', '', { max: bodyMax }),
+  body: textarea('Text', '', { markdown: 'inline', max: bodyMax }),
 });
 
 // ---------------------------------------------------------------------------
@@ -60,7 +60,7 @@ export const ABOUT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           '{brand} is a free business directory and SEO agency for businesses in Pakistan, the UK, the USA, the UAE and Europe. Any business can add a free business listing and get found by local customers. When you need more visibility, our team grows your traffic with technical SEO, local SEO, content and ethical link building, and we report every result in plain English.',
-          { max: 800 },
+          { markdown: 'inline', max: 800 },
         ),
         points: list('Checklist', {
           noun: 'point',
@@ -121,7 +121,7 @@ export const ABOUT_PAGE = definePage({
         body: textarea(
           'Text',
           'We are not a generalist marketing agency that offers SEO as an add-on. Search is what we do: getting businesses found on Google, in local map results, in trusted directories and increasingly in AI-generated answers. Unlike many free local business listing sites and SEO listing sites, every profile on {brand} is checked by a person before it goes live.\n\nWhether you are a London law firm, a Texas home-services company or a Berlin e-commerce brand, the process is the same: understand the market, fix what holds the site back, publish content buyers want, and earn authority the honest way.',
-          { max: 1500, hint: PARAGRAPHS_HINT },
+          { markdown: 'inline', max: 1500, hint: PARAGRAPHS_HINT },
         ),
         primary_icon: icon('Main button icon', 'fact_check'),
         primary: link('Main button', { label: 'Get a Free SEO Audit', href: '/seo-audit' }),
@@ -216,7 +216,7 @@ export const ABOUT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'The principles behind every campaign, every client relationship and every decision we make on your behalf.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
         items: list('Values', {
           noun: 'value',
@@ -359,7 +359,7 @@ export const ABOUT_PAGE = definePage({
         body: textarea(
           'Text',
           'Businesses in the UK, the US and Europe choose us for one reason: we connect SEO work to commercial outcomes. You know what we are doing, why we are doing it and what it is worth to your business.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
         primary_icon: icon('Main button icon', 'rocket_launch'),
         primary: link('Main button', { label: 'Start With a Free Audit', href: '/seo-audit' }),
@@ -405,7 +405,7 @@ export const ABOUT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'We do not work from a template. Every campaign is built on six principles that keep the work focused, ethical and accountable.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
         number_label: text('Card number label', 'Principle', {
           max: 30,
@@ -500,7 +500,7 @@ export const CONTACT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           "Have a question, a listing issue, or a partnership idea? Send us a message and we'll get back to you.",
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
       },
     }),
@@ -513,7 +513,7 @@ export const CONTACT_PAGE = definePage({
         body: textarea(
           'Text',
           "Questions about the directory, your account, or how listings work — email us and we'll get back to you.",
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
         email_label: text('Label above the email address', 'Email us', { max: 40 }),
         cta_heading: text('Bottom heading', 'Ready to get listed?', { max: 80 }),
@@ -536,7 +536,7 @@ export const CONTACT_PAGE = definePage({
           max: 10,
           item: {
             question: text('Question', '', { max: 160 }),
-            answer: textarea('Answer', '', { max: 600 }),
+            answer: textarea('Answer', '', { markdown: 'inline', max: 600 }),
             link: link('Link under the answer', { label: '', href: '' }, 'Leave blank for none.'),
           },
           default: [
@@ -625,7 +625,7 @@ export const PRICING_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Listing your business is free. SEO, marketing and website packages have their price on the card, and you get the final price in writing before you pay anything.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
         stat_value: text('First tile, value', 'Free', { max: 14 }),
         stat_label: text('First tile, label', 'Business listing', { max: 40 }),
@@ -644,6 +644,7 @@ export const PRICING_PAGE = definePage({
         jump: text('Link at the top of the page', 'Business listing', { max: 40 }),
         heading: text('Heading', 'Business listing', { max: 80 }),
         intro: textarea('Short text', 'Get found in the directory by category, city and search.', {
+          markdown: 'inline',
           max: 300,
         }),
         plans: list('Plans', {
@@ -700,7 +701,7 @@ export const PRICING_PAGE = definePage({
         intro: textarea(
           'Short text',
           'Pick a package, or start with the free audit. No contract, and no payment before you see the final price.',
-          { max: 300 },
+          { markdown: 'inline', max: 300 },
         ),
         from_label: text('Word before a price', 'From', { max: 20 }),
         packages_button: text('Button on a service with prices', 'See packages', { max: 40 }),
@@ -732,7 +733,7 @@ export const PRICING_PAGE = definePage({
         intro: textarea(
           'Short text',
           'A new website, or help with the one you have. The site and the domain are yours.',
-          { max: 300 },
+          { markdown: 'inline', max: 300 },
         ),
       },
     }),
@@ -791,7 +792,7 @@ export const ADD_BUSINESS_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Adding your business to {brand} creates a free business listing: a page with your description, services, location, contact details and website that customers can find by category or city. Want to list your business online? You will need an account, and the form takes a few minutes.',
-          { max: 800 },
+          { markdown: 'inline', max: 800 },
         ),
         primary_icon: icon('Main button icon', 'add_business'),
         primary: link('Main button', {
@@ -841,7 +842,7 @@ export const ADD_BUSINESS_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'The more complete your submit business listing form is, the easier it is for customers to trust and contact you.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
         items: list('Checklist', {
           noun: 'item',
@@ -869,7 +870,7 @@ export const ADD_BUSINESS_PAGE = definePage({
         body: textarea(
           'Text',
           'Every listing is reviewed before it goes live. You can edit your listing afterwards, but its published status is decided by our team, not by the owner. If the business already appears in the directory, claim it instead of adding a duplicate.',
-          { max: 1000 },
+          { markdown: 'inline', max: 1000 },
         ),
       },
     }),
@@ -893,7 +894,7 @@ export const CLAIM_BUSINESS_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'To claim a business listing means asking to take over management of a listing that already exists for your business. Once verified, you can update its details, photos and opening hours and reply to reviews. Claiming is free.',
-          { max: 800 },
+          { markdown: 'inline', max: 800 },
         ),
       },
     }),
@@ -978,7 +979,7 @@ export const FEATURED_BUSINESSES_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'A featured business listing is a directory listing that has been given extra visibility. Featured businesses are shown first in the business directory, ahead of other listings, so customers see them before they scroll. Featuring changes where a listing appears, not how it is reviewed: every listing is checked before it goes live.',
-          { max: 800 },
+          { markdown: 'inline', max: 800 },
         ),
         stat_label: text('Stat label', 'Featured listings', {
           max: 40,

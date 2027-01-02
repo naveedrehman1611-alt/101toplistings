@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
@@ -7,6 +8,8 @@ import { defaultSection, readStoredSection } from '@/lib/content/schema';
 import { resetContent, saveContent } from '@/lib/content-actions';
 import { ContentEditor } from '@/components/admin/content-editor';
 import type { MediaOption } from '@/components/admin/media-select';
+import { editSitePage } from '@/lib/site-pages';
+import { pageOfText } from '@/lib/site-parts';
 import { BackLink, btn, card } from '@/components/admin/kit';
 import { ConfirmButton } from '@/components/admin/dialog';
 
@@ -23,6 +26,7 @@ export default async function EditContent({
   const spec = sectionFor(page, section);
   if (!spec || !isPageId(page)) notFound();
   const pageSpec = CONTENT_PAGES[page];
+  const whole = pageOfText(`${page}.${section}`);
 
   const supabase = await createClient();
   const [{ data: row }, { data: media }] = await Promise.all([
@@ -56,6 +60,11 @@ export default async function EditContent({
             </span>
           ) : null}
           <div className="ml-auto flex gap-2">
+            {whole ? (
+              <Link href={editSitePage(whole)} className={`${btn.secondary} hover:no-underline`}>
+                Open in Pages
+              </Link>
+            ) : null}
             <a
               href={pageSpec.path}
               target="_blank"

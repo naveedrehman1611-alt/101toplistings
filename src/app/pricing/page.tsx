@@ -148,7 +148,9 @@ function Part({
         {heading}
       </h2>
       {intro ? (
-        <p className="mt-2 max-w-2xl leading-relaxed text-[var(--text-muted)]">{intro}</p>
+        <p className="mt-2 max-w-2xl leading-relaxed text-[var(--text-muted)]">
+          <InlineMarkdown text={intro} />
+        </p>
       ) : null}
       <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">{children}</div>
     </section>
@@ -253,7 +255,9 @@ function FactorsSection({ c }: { c: Content['factors'] }) {
         {c.items.map((f, i) => (
           <div key={i} className="surface-card p-6">
             <h3 className="font-title-md text-title-md">{f.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{f.body}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+              <InlineMarkdown text={f.body} />
+            </p>
           </div>
         ))}
       </div>

@@ -11,6 +11,8 @@ import { checkMedia, cleanSection } from './content/clean';
 import { sectionFor } from './content/registry';
 import { defaultSection, readStoredSection } from './content/schema';
 import { checkSite } from './footer-check';
+import { keepOriginals, refuseLocked } from './site-edit-data';
+import { pageOfText } from './site-parts';
 
 // Admin → Content. Each action re-checks the role: a Server Action is a public
 // endpoint, so the admin layout's check does not protect it. RLS (0027)
@@ -65,6 +67,8 @@ export async function saveContent(page: string, section: string, fd: FormData): 
     await checkMedia(supabase, media);
 
     const key = `${page}.${section}`;
+    await refuseLocked(supabase, pageOfText(key));
+    if (page !== 'site') await keepOriginals(supabase);
     const { data: before } = await supabase
       .from('site_content')
       .select('key, data, is_enabled')
@@ -113,6 +117,8 @@ export async function resetContent(page: string, section: string, fd?: FormData)
       await checkSite(supabase, { [section]: { data: defaultSection(spec), visible: true } });
     }
     const key = `${page}.${section}`;
+    await refuseLocked(supabase, pageOfText(key));
+    if (page !== 'site') await keepOriginals(supabase);
     const { data: before, error } = await supabase
       .from('site_content')
       .delete()

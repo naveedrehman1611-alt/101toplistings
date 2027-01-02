@@ -13,10 +13,14 @@ export type InsideCards = Record<string, { name: string; cards: PageCard[] }>;
  */
 export function PagesInside({ pages }: { pages: InsideCards }) {
   const here = pages[usePathname()];
-  if (!here) return null;
+  return here ? <InsideList {...here} /> : null;
+}
+
+/** The cards themselves, for the preview too. */
+export function InsideList({ name, cards }: InsideCards[string]) {
   return (
     <div className="container-page [&_h2]:font-display py-12 [&_h2]:m-0 [&_h2]:text-2xl [&_h2]:font-bold">
-      <PageCards pages={here.cards} layout="grid" heading={`More about ${here.name}`} />
+      <PageCards pages={cards} layout="grid" heading={`More about ${name}`} />
     </div>
   );
 }

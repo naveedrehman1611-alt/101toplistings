@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
 import { saveSeoOverride } from '@/lib/seo-actions';
 import { SEO_ROUTES } from '@/lib/seo';
+import { editSitePage, sitePage } from '@/lib/site-pages';
 import {
   CellText,
   FormField,
@@ -121,69 +122,80 @@ export default async function AdminSeo() {
         ),
       ],
       actions: (
-        <ModalForm
-          trigger="Edit"
-          triggerClassName={rowAct.base}
-          title={`SEO · ${label}`}
-          body={route}
-          action={saveSeoOverride}
-          ok="Save"
-        >
-          <input type="hidden" name="route" value={route} />
-          <FormField
-            label="SEO title"
-            htmlFor={`st-${route}`}
-            help={
-              route === '/'
-                ? 'Used as the whole title.'
-                : 'The brand name is added after it automatically. Blank keeps the page’s own title.'
-            }
+        <>
+          {sitePage(route) ? (
+            <Link
+              href={editSitePage(route, 'seo')}
+              aria-label={`Open ${label} in Pages`}
+              className={`${rowAct.base} hover:no-underline`}
+            >
+              Open in Pages
+            </Link>
+          ) : null}
+          <ModalForm
+            trigger="Edit"
+            triggerClassName={rowAct.base}
+            title={`SEO · ${label}`}
+            body={route}
+            action={saveSeoOverride}
+            ok="Save"
           >
-            <input
-              id={`st-${route}`}
-              name="title"
-              maxLength={120}
-              defaultValue={v.title}
-              className={inputCls}
-            />
-          </FormField>
-          <FormField
-            label="Meta description"
-            htmlFor={`sd-${route}`}
-            help="Up to about 160 characters."
-          >
-            <textarea
-              id={`sd-${route}`}
-              name="description"
-              rows={3}
-              maxLength={320}
-              defaultValue={v.description}
-              className={textareaCls}
-            />
-          </FormField>
-          {isSearch ? (
-            <>
-              <p className="m-0 text-xs text-[#64748B]">
-                Search results are always hidden from search engines and never in the sitemap.
-              </p>
-              <input type="hidden" name="in_sitemap" value="on" />
-            </>
-          ) : (
-            <>
-              <SwitchField
-                name="noindex"
-                label="Hide from search engines (noindex)"
-                defaultChecked={v.noindex}
-                help="Also leaves the page out of the sitemap."
+            <input type="hidden" name="route" value={route} />
+            <FormField
+              label="SEO title"
+              htmlFor={`st-${route}`}
+              help={
+                route === '/'
+                  ? 'Used as the whole title.'
+                  : 'The brand name is added after it automatically. Blank keeps the page’s own title.'
+              }
+            >
+              <input
+                id={`st-${route}`}
+                name="title"
+                maxLength={120}
+                defaultValue={v.title}
+                className={inputCls}
               />
-              <SwitchField
-                name="in_sitemap"
-                label="Include in sitemap"
-                defaultChecked={v.inSitemap}
+            </FormField>
+            <FormField
+              label="Meta description"
+              htmlFor={`sd-${route}`}
+              help="Up to about 160 characters."
+            >
+              <textarea
+                id={`sd-${route}`}
+                name="description"
+                rows={3}
+                maxLength={320}
+                defaultValue={v.description}
+                className={textareaCls}
               />
-            </>
-          )}
-        </ModalForm>
+            </FormField>
+            {isSearch ? (
+              <>
+                <p className="m-0 text-xs text-[#64748B]">
+                  Search results are always hidden from search engines and never in the sitemap.
+                </p>
+                <input type="hidden" name="in_sitemap" value="on" />
+              </>
+            ) : (
+              <>
+                <SwitchField
+                  name="noindex"
+                  label="Hide from search engines (noindex)"
+                  defaultChecked={v.noindex}
+                  help="Also leaves the page out of the sitemap."
+                />
+                <SwitchField
+                  name="in_sitemap"
+                  label="Include in sitemap"
+                  defaultChecked={v.inSitemap}
+                />
+              </>
+            )}
+          </ModalForm>
+        </>
       ),
     };
   });
@@ -216,7 +228,7 @@ export default async function AdminSeo() {
           { value: 'noindex', label: 'Noindex', count: noindex },
         ]}
         searchPlaceholder="Search pages…"
-        actionsWidth="100px"
+        actionsWidth="210px"
       />
     </>
   );

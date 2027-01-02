@@ -222,8 +222,14 @@ export function placePage(
     parent_id: parent?.id ?? null,
     page_id: page.id,
   };
+  return settle(rows, old, row);
+}
+
+/** The rows with this one in its old place, else before Blog. */
+function settle(rows: MenuRow[], old: MenuRow | undefined, row: MenuRow): MenuRow[] {
   if (old && old.parent_id === row.parent_id) return rows.map((r) => (r === old ? row : r));
 
+  const rest = rows.filter((r) => r !== old);
   const beside = rest
     .filter((r) => r.parent_id === row.parent_id)
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -235,4 +241,69 @@ export function placePage(
     const sort_order = order.get(r);
     return sort_order === undefined || sort_order === r.sort_order ? r : { ...r, sort_order };
   });
+}
+
+/** Where a page of the website stands in the header. `under` is the address of the link above it. */
+export type HeaderSpot = { place: 'none' | 'own' | 'link'; under: string; label: string };
+
+/** Whether a menu link opens one of these addresses. One to a place on a page does not count. */
+const leadsTo = (r: MenuRow, addresses: string[]) =>
+  !r.page_id && !/[?#]/.test(r.url) && addresses.includes(address(r.url));
+
+/** The link of a page of the website in a menu, by its address: such links carry no page id. */
+export function spotOf(rows: MenuRow[], addresses: string[]): HeaderSpot {
+  const row = rows.find((r) => leadsTo(r, addresses));
+  if (!row) return { place: 'none', under: '', label: '' };
+  const above = row.parent_id ? rows.find((r) => r.id === row.parent_id) : undefined;
+  return above
+    ? { place: 'link', under: address(above.url), label: row.label }
+    : { place: 'own', under: '', label: row.label };
+}
+
+/** The same as placePage for a page of the website: the menu with its link where `spot` says. */
+export function placeSitePage(
+  rows: MenuRow[],
+  page: { addresses: string[]; url: string },
+  spot: HeaderSpot,
+): MenuRow[] {
+  if (spot.place === 'none') return rows.filter((r) => !leadsTo(r, page.addresses));
+  const old = rows.find((r) => leadsTo(r, page.addresses));
+  const parent =
+    spot.place === 'link'
+      ? rows.find((r) => r !== old && !r.parent_id && address(r.url) === address(spot.under))
+      : undefined;
+  if (!old && page.url === '/') {
+    // The homepage is the first link until someone moves it.
+    const sort_order = Math.min(0, ...rows.map((r) => r.sort_order)) - 10;
+    const home = { id: '', label: spot.label.slice(0, 60), url: '/', sort_order };
+    return [{ ...home, parent_id: null, page_id: null }, ...rows];
+  }
+  return settle(rows, old, {
+    id: old?.id ?? '',
+    label: spot.label.slice(0, 60),
+    url: old?.url ?? page.url,
+    sort_order: old?.sort_order ?? 0,
+    parent_id: parent?.id ?? null,
+    page_id: null,
+  });
+}
+
+/**
+ * What the phone menu does when a page's link in the header changes: it follows
+ * when the link comes, goes or moves, and takes the new name when it had the old
+ * one. Null: it stays as it is.
+ */
+export function phoneSpot(
+  rows: MenuRow[],
+  addresses: string[],
+  before: HeaderSpot,
+  now: HeaderSpot,
+): HeaderSpot | null {
+  if (before.place === now.place && before.under === now.under) {
+    const here = spotOf(rows, addresses);
+    return here.place !== 'none' && here.label === before.label && before.label !== now.label
+      ? { ...here, label: now.label }
+      : null;
+  }
+  return now;
 }

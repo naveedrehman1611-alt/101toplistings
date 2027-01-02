@@ -15,6 +15,8 @@ export type SitePreview = {
   /** Saved texts replaced for this render; null means the website's own words. */
   rows: ReadonlyMap<string, ContentRow | null>;
   settings: SiteSettings | null;
+  /** Read the title and description of the code instead of the ones saved for search engines. */
+  ownMeta?: boolean;
   /** Parts carry data-part, so that a click can open them in the editor. */
   marked: boolean;
 };

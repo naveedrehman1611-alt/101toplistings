@@ -113,8 +113,8 @@ export function MenuTab(props: TabProps & { oldAddresses: OldAddress[] }) {
         ) : null}
       </Section>
 
-      <Order nav={nav} id={id} />
-      <OldAddresses {...props} />
+      <Order nav={nav} isMine={(x) => x.page_id === id} />
+      <OldAddresses {...props} admin={options.admin} />
 
       <Section
         title="Send this page elsewhere"
@@ -156,7 +156,14 @@ export function MenuTab(props: TabProps & { oldAddresses: OldAddress[] }) {
 }
 
 /** Every link of the header in order. The arrows save at once. */
-function Order({ nav, id }: { nav: NavItem[]; id: string }) {
+export function Order({
+  nav,
+  isMine,
+}: {
+  nav: NavItem[];
+  /** Whether a link is the one of the page being edited. */
+  isMine: (item: NavItem) => boolean;
+}) {
   const [busy, start] = useTransition();
   const movable = nav.filter((x) => x.id);
   const move = (item: NavItem, dir: 'up' | 'down') =>
@@ -175,7 +182,7 @@ function Order({ nav, id }: { nav: NavItem[]; id: string }) {
         {nav.map((item, i) => {
           const under = flatten(item.children);
           const at = movable.indexOf(item);
-          const mine = item.page_id === id;
+          const mine = isMine(item);
           return (
             <li key={item.id || `${item.url}${i}`} className="px-5 py-2.5 text-[13.5px]">
               <div className="flex items-center gap-2">
@@ -218,7 +225,7 @@ function Order({ nav, id }: { nav: NavItem[]; id: string }) {
                     <li
                       key={k}
                       style={{ paddingLeft: 14 + depth * 14 }}
-                      className={c.page_id === id ? 'font-bold text-[#0C6B1F]' : undefined}
+                      className={isMine(c) ? 'font-bold text-[#0C6B1F]' : undefined}
                     >
                       ↳ {c.label}
                       {c.draft ? <DraftNote /> : null}
@@ -240,12 +247,18 @@ const DraftNote = () => (
   </span>
 );
 
-function OldAddresses({
+export function OldAddresses({
   id,
   path,
-  options,
+  admin,
   oldAddresses,
-}: TabProps & { oldAddresses: OldAddress[] }) {
+}: {
+  /** A page made here, or the route of a page of the website. */
+  id: string;
+  path: string;
+  admin: boolean;
+  oldAddresses: OldAddress[];
+}) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [busy, start] = useTransition();
@@ -281,7 +294,7 @@ function OldAddresses({
               <span className="text-[12px] text-[#64748B]">
                 opened {a.hits} time{a.hits === 1 ? '' : 's'}
               </span>
-              {options.admin ? (
+              {admin ? (
                 <button
                   type="button"
                   aria-label={`Remove ${a.source}`}
@@ -298,7 +311,7 @@ function OldAddresses({
       ) : null}
       {!saved ? (
         <p className="m-0 text-[13px] text-[#64748B]">Save the page first, then add them here.</p>
-      ) : options.admin ? (
+      ) : admin ? (
         <div className="flex gap-2">
           <input
             aria-label="Old address"

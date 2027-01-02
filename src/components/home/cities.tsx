@@ -6,6 +6,7 @@ import type { HOME_PAGE } from '@/lib/content/pages/home';
 import { MIN_CITY_LISTINGS_TO_INDEX } from '@/lib/seo';
 import { CityPhoto } from './city-photo';
 import { CityTabs } from './city-tabs';
+import { InlineMarkdown } from '@/components/markdown';
 
 export type CitiesContent = SectionValues<(typeof HOME_PAGE)['sections']['cities']>;
 
@@ -274,7 +275,7 @@ export function Cities({
               {c.heading}
             </h2>
             <p className="font-body-md text-body-md text-on-surface-variant mt-2 max-w-2xl">
-              {c.intro}
+              <InlineMarkdown text={c.intro} />
             </p>
           </div>
         </div>

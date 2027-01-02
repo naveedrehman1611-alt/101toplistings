@@ -76,6 +76,10 @@ export const sitePage = (route: string): SitePage | undefined => BY_ROUTE.get(ro
  * Pages a new page can be made inside. Not the homepage or the ones for signing
  * in; and what stands under the blog and the projects is made on their screens.
  */
+/** Where a page of the website is edited. */
+export const editSitePage = (route: string, tab?: string) =>
+  `/admin/pages/site${route === '/' ? '' : route}${tab ? `?tab=${tab}` : ''}`;
+
 export const PARENT_PAGES = SITE_PAGES.filter(
   (p) => !/^\/(?:$|login$|register$|projects$|blog(?:\/|$))/.test(p.route),
 );

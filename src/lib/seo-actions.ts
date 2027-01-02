@@ -8,6 +8,8 @@ import { FormError, bool, num, required, text, uuid } from './form-data';
 import { checkLink, checkRedirectSource } from './link-rules';
 import { MAX_SOURCE_LENGTH } from './redirects';
 import { NOINDEX_ROBOTS, isSeoRoute } from './seo';
+import { writeSeo } from './seo-write';
+import { keepOriginals, refuseLocked } from './site-edit-data';
 
 // Each action re-checks the role itself: a Server Action is a public endpoint,
 // so the admin layout's check does not protect it. RLS enforces it a third time.
@@ -29,45 +31,19 @@ export async function saveSeoOverride(fd: FormData) {
   await runAndReturn('/admin/seo', async () => {
     const supabase = await createClient();
     const route = seoRoute(fd);
-    const row = {
+    await refuseLocked(supabase, route);
+    await keepOriginals(supabase);
+    const done = await writeSeo(supabase, user.id, route, {
       title: text(fd, 'title', 120),
       description: text(fd, 'description', 320),
       robots: bool(fd, 'noindex') ? NOINDEX_ROBOTS : null,
       in_sitemap: bool(fd, 'in_sitemap'),
-      updated_at: new Date().toISOString(),
-    };
-    const before = check(
-      await supabase.from('seo_meta').select('*').eq('route', route).maybeSingle(),
-    );
-
-    // A row that overrides nothing is removed, so the table only ever holds
-    // real overrides and "no row" keeps meaning "page defaults".
-    const isDefault = !row.title && !row.description && !row.robots && row.in_sitemap;
-    if (isDefault) {
-      if (!before) return `${route} already uses its defaults.`;
-      check(await supabase.from('seo_meta').delete().eq('id', before.id));
-      await writeAudit(user.id, 'delete', 'seo_meta', before.id, before, null);
-      return `${route} is back to its defaults.`;
-    }
-
-    // Updated or inserted by hand: the route index is partial (where route is
-    // not null), which PostgREST's upsert cannot target.
-    if (before) {
-      const after = check(
-        await supabase.from('seo_meta').update(row).eq('id', before.id).select('*').maybeSingle(),
-      );
-      await writeAudit(user.id, 'update', 'seo_meta', before.id, before, after);
-    } else {
-      const after = check(
-        await supabase
-          .from('seo_meta')
-          .insert({ ...row, route })
-          .select('*')
-          .single(),
-      );
-      await writeAudit(user.id, 'create', 'seo_meta', after.id, null, after);
-    }
-    return `Saved SEO for ${route}.`;
+    });
+    return done === 'same'
+      ? `${route} already uses its defaults.`
+      : done === 'default'
+        ? `${route} is back to its defaults.`
+        : `Saved SEO for ${route}.`;
   });
 }
 

@@ -336,7 +336,9 @@ function InfoCard({ c, email }: { c: Content['info']; email: string }) {
         {c.heading}
       </h2>
       {c.body ? (
-        <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">{c.body}</p>
+        <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">
+          <InlineMarkdown text={c.body} />
+        </p>
       ) : null}
       {email ? (
         <a

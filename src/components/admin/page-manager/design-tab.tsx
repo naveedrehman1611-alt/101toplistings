@@ -10,7 +10,7 @@ import {
 } from '@/lib/custom-page';
 import { FormField, Section, SwitchField, btn, selectCls } from '../kit';
 import { Warn } from './shared';
-import { fieldId, type TabProps } from './types';
+import { fieldId } from './types';
 
 const COLOURS: [keyof PageColours, string][] = [
   ['button', 'Buttons and links'],
@@ -19,9 +19,17 @@ const COLOURS: [keyof PageColours, string][] = [
 ];
 
 /** Fonts, colours and width of this one page; the rest of the website stays as it is. */
-export function DesignTab({ page, change }: TabProps) {
-  const { design } = page;
-  const set = (p: Partial<PageDesign>) => change({ design: { ...design, ...p } });
+export function DesignTab({
+  design,
+  onChange,
+  site = false,
+}: {
+  design: PageDesign;
+  onChange: (d: PageDesign) => void;
+  /** A page of the website itself: its backgrounds and its width are its own. */
+  site?: boolean;
+}) {
+  const set = (p: Partial<PageDesign>) => onChange({ ...design, ...p });
   const { fonts, colours } = design;
 
   return (
@@ -89,7 +97,7 @@ export function DesignTab({ page, change }: TabProps) {
         {colours ? (
           <>
             <div className="grid gap-4 sm:grid-cols-3">
-              {COLOURS.map(([k, name]) => (
+              {COLOURS.filter(([k]) => !site || k !== 'page').map(([k, name]) => (
                 <FormField key={k} label={name} htmlFor={fieldId(`colour-${k}`)}>
                   <span className="flex items-center gap-2">
                     <input
@@ -119,29 +127,33 @@ export function DesignTab({ page, change }: TabProps) {
       </Section>
 
       <Section title="Layout" bodyClassName="flex flex-col gap-4 px-5 pt-[18px] pb-5">
-        <FormField label="Page width" htmlFor={fieldId('width')}>
-          <select
-            id={fieldId('width')}
-            value={design.width}
-            onChange={(e) => set({ width: e.target.value as PageDesign['width'] })}
-            className={selectCls}
-          >
-            <option value="wide">Wide</option>
-            <option value="narrow">Narrow, easier to read</option>
-          </select>
-        </FormField>
+        {site ? null : (
+          <FormField label="Page width" htmlFor={fieldId('width')}>
+            <select
+              id={fieldId('width')}
+              value={design.width}
+              onChange={(e) => set({ width: e.target.value as PageDesign['width'] })}
+              className={selectCls}
+            >
+              <option value="wide">Wide</option>
+              <option value="narrow">Narrow, easier to read</option>
+            </select>
+          </FormField>
+        )}
         <SwitchField
           label="Show breadcrumbs"
           help="The small line above the title: Home › this page."
           checked={design.crumbs}
           onChange={(crumbs) => set({ crumbs })}
         />
-        <SwitchField
-          label="Show the writer and the update date"
-          help="Under the page, with a link to the About page."
-          checked={design.byline}
-          onChange={(byline) => set({ byline })}
-        />
+        {site ? null : (
+          <SwitchField
+            label="Show the writer and the update date"
+            help="Under the page, with a link to the About page."
+            checked={design.byline}
+            onChange={(byline) => set({ byline })}
+          />
+        )}
       </Section>
     </>
   );

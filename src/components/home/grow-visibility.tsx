@@ -36,7 +36,9 @@ export function GrowVisibility({ content: c }: { content: GrowVisibilityContent 
               </div>
               <div className="font-body-md text-body-md text-on-surface-variant space-y-4">
                 {paragraphs(c.why_body).map((p, i) => (
-                  <p key={i}>{p}</p>
+                  <p key={i}>
+                    <InlineMarkdown text={p} />
+                  </p>
                 ))}
               </div>
             </div>

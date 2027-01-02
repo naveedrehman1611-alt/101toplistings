@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 import type { SectionValues } from '@/lib/content/schema';
 import { paragraphs } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
@@ -28,7 +29,9 @@ export function HelpingCustomers({ content: c }: { content: HelpingCustomersCont
         ) : null}
         <div className="font-body-md text-body-md text-on-surface-variant mt-6 space-y-4">
           {paragraphs(c.body).map((p, i) => (
-            <p key={i}>{p}</p>
+            <p key={i}>
+              <InlineMarkdown text={p} />
+            </p>
           ))}
         </div>
         {c.report_text || hasLink ? (

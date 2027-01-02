@@ -25,10 +25,10 @@ import {
   savePage,
   savePreview,
   type OldAddress,
-  type PageTab,
   type SavePageResult,
 } from '@/lib/custom-page-actions';
 import { slugify } from '@/lib/form-data';
+import type { PageTab } from '@/lib/page-action';
 import { placePage, siteNav } from '@/lib/nav-tree';
 import type { EditablePage, PageEditorOptions, PageVersion } from '@/lib/page-editor-data';
 import { cardsInside, heroOf, linkTargets, pageTrail, pathOf, withPage } from '@/lib/page-tree';
@@ -448,7 +448,7 @@ export function PageEditor({
             <LinksTab {...props} />
           </Panel>
           <Panel name="design" tab={tab}>
-            <DesignTab {...props} />
+            <DesignTab design={page.design} onChange={(design) => change({ design })} />
           </Panel>
           <Panel name="menu" tab={tab}>
             <MenuTab {...props} oldAddresses={oldAddresses} />
@@ -632,7 +632,7 @@ export function PageEditor({
 
       {full ? (
         <FullPreview
-          id={id}
+          src={`/page-preview/${id}?with=${id}`}
           title={page.title || 'New page'}
           live={live}
           busy={busy}
@@ -726,7 +726,7 @@ export function PageEditor({
   );
 }
 
-function Panel({ name, tab, children }: { name: Tab; tab: Tab; children: ReactNode }) {
+export function Panel({ name, tab, children }: { name: Tab; tab: Tab; children: ReactNode }) {
   return (
     <div
       role="tabpanel"

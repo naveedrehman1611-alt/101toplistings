@@ -29,10 +29,12 @@ import { siteRouteMetadata, siteRoutePage } from '@/components/site-routes';
  * of the services. Each asks here before it answers with a 404.
  */
 
-/** The page of the website that was moved to this address. */
+/** The page of the website that was moved to this address; one removed since leads on. */
 async function movedHere(path: string): Promise<string | null> {
   for (const s of (await getSiteSettings()).values()) {
-    if (s.path === path && !s.deleted_at) return s.route;
+    if (s.path !== path) continue;
+    if (!s.deleted_at) return s.route;
+    permanentRedirect((await getMoves()).to.get(path) ?? '/');
   }
   return null;
 }

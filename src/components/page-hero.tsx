@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { HeroPhoto, type Hero } from '@/components/hero-image';
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 
 export type HeroStat = { value: ReactNode; label: string };
 
@@ -113,7 +114,14 @@ export function PageHero({
                 hero?.place === 'behind' ? 'text-white/85' : 'text-white/60'
               }`}
             >
-              {subheading}
+              {typeof subheading === 'string' ? (
+                <InlineMarkdown
+                  text={subheading}
+                  linkClassName="text-hero-green-light hover:underline"
+                />
+              ) : (
+                subheading
+              )}
             </p>
           ) : null}
           {children ? <div className="mt-6">{children}</div> : null}

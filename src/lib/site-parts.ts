@@ -3,6 +3,7 @@ import { CONTENT_PAGES, sectionFor, type PageId } from './content/registry';
 import { serviceKey } from './content/pages/services';
 import { POLICIES } from './policy-pages';
 import { SERVICE_PAGES, WEB_DEVELOPMENT_BASE, type ServicePage } from './service-pages';
+import { SITE_PAGES } from './site-pages';
 
 /**
  * What each page of the website is made of, from top to bottom: its parts and
@@ -338,4 +339,17 @@ export function sectionSwitch(part: SitePart): string | null {
   if (!only) return null;
   const [page, section] = only.split('.');
   return sectionFor(page, section)?.hideable === false ? null : only;
+}
+
+let owners: Map<string, string> | null = null;
+/** The one page of the website a text belongs to; none for words several pages share. */
+export function pageOfText(id: string): string | null {
+  owners ??= new Map(
+    SITE_PAGES.flatMap(({ route }) =>
+      siteParts(route).flatMap((p) =>
+        p.texts.flatMap((t) => (t.shared ? [] : [[t.id, route] as const])),
+      ),
+    ),
+  );
+  return owners.get(id) ?? null;
 }

@@ -1,4 +1,4 @@
-import type { Field, Fields } from './content/schema';
+import { showsLinks, type Field, type Fields } from './content/schema';
 import { phrase } from './custom-page';
 
 /**
@@ -35,7 +35,7 @@ function linkOne(text: string, waiting: Waiting[], found: Set<TextLink>): string
 
 function visit(field: Field, value: unknown, waiting: Waiting[], found: Set<TextLink>): unknown {
   if (!waiting.length) return value;
-  if ((field.kind === 'text' || field.kind === 'textarea') && field.markdown) {
+  if (showsLinks(field)) {
     return typeof value === 'string' ? linkOne(value, waiting, found) : value;
   }
   if (field.kind === 'list' && Array.isArray(value)) {

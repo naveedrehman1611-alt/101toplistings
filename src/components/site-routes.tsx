@@ -104,3 +104,33 @@ export async function siteRoutePage(route: string, preview: SitePreview | null =
   const Page = (await found.load()).default as ComponentType<Props>;
   return <Page params={Promise.resolve(found.params)} searchParams={Promise.resolve({})} />;
 }
+
+/**
+ * The title and description the page has without the ones saved for search
+ * engines, for the editor: they are what an empty field gives.
+ */
+export async function ownMetadata(route: string): Promise<{
+  title: string | { absolute: string };
+  description: string;
+}> {
+  const scope = renderScope();
+  const before = { ...scope };
+  Object.assign(scope, {
+    at: route,
+    preview: { route, rows: new Map(), settings: null, ownMeta: true, marked: false },
+  });
+  try {
+    const { title, description } = (await siteRouteMetadata(route)) ?? {};
+    return {
+      title:
+        title && typeof title === 'object' && 'absolute' in title && title.absolute
+          ? { absolute: title.absolute }
+          : typeof title === 'string'
+            ? title
+            : '',
+      description: description ?? '',
+    };
+  } finally {
+    Object.assign(scope, before);
+  }
+}

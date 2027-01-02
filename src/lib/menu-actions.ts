@@ -7,6 +7,7 @@ import { check, runAndReturn } from './action-flow';
 import { FormError, bool, required, text, uuid } from './form-data';
 import { checkLink } from './link-rules';
 import { moveInMenu } from './menu-order';
+import { keepOriginals } from './site-edit-data';
 
 // Each action re-checks the role itself: a Server Action is a public endpoint,
 // so the admin layout's check does not protect it. RLS enforces it a third time.
@@ -37,6 +38,7 @@ export async function saveMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
     const supabase = await createClient();
+    await keepOriginals(supabase);
     const id = uuid(fd, 'id');
     const label = required(fd, 'label', 'Label', 80);
     const link = checkLink(required(fd, 'url', 'URL', 500), 'URL');
@@ -122,6 +124,7 @@ export async function deleteMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
     const supabase = await createClient();
+    await keepOriginals(supabase);
     const id = uuid(fd, 'id');
     if (!id) throw new FormError('Nothing selected.');
     const before = await loadItem(supabase, id);
@@ -142,6 +145,7 @@ export async function toggleMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
     const supabase = await createClient();
+    await keepOriginals(supabase);
     const id = uuid(fd, 'id');
     if (!id) throw new FormError('Nothing selected.');
     const before = await loadItem(supabase, id);

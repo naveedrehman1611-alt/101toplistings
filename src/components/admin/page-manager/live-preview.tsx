@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-const WIDTH = { desktop: 1280, phone: 390 } as const;
+export const WIDTH = { desktop: 1280, phone: 390 } as const;
 export type Device = keyof typeof WIDTH;
 
-const MARKS = `
+export const MARKS = `
   [data-part] { cursor: pointer; }
   [data-part]:hover { outline: 2px dashed #1884e7; outline-offset: 4px; }
   [data-part="title"]:hover, [data-part="hero"]:hover { outline-offset: -4px; }

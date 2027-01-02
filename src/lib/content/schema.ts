@@ -41,6 +41,8 @@ export type TextareaField = Base & {
   default: string;
   max?: number;
   markdown?: MarkdownMode;
+  /** The page shows [words](/path) here, though the admin gives no toolbar for it. */
+  links?: boolean;
 };
 export type LinkField = Base & { kind: 'link'; default: LinkValue };
 /** `default.src` is a path under /public, used until an image is chosen from Media. */
@@ -151,7 +153,7 @@ export const text = (
   def: string,
   opts: TextOpts & { required?: boolean; slugOf?: string } = {},
 ) => ({ kind: 'text', label, default: def, ...opts }) as const satisfies TextField;
-export const textarea = (label: string, def: string, opts: TextOpts = {}) =>
+export const textarea = (label: string, def: string, opts: TextOpts & { links?: boolean } = {}) =>
   ({ kind: 'textarea', label, default: def, ...opts }) as const satisfies TextareaField;
 export const link = (label: string, def: LinkValue, hint?: string) =>
   ({ kind: 'link', label, default: def, hint }) as const satisfies LinkField;
@@ -289,3 +291,8 @@ export function lines(text: string | null | undefined): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+/** Whether the page draws [words](/path) in this field as a link. */
+export const showsLinks = (field: Field): boolean =>
+  (field.kind === 'text' && Boolean(field.markdown)) ||
+  (field.kind === 'textarea' && Boolean(field.markdown || field.links));

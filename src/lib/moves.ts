@@ -33,6 +33,8 @@ export function readMoves(pages: readonly Moved[]): Moves {
   for (const p of pages) {
     const next = p.deleted_at ? p.redirect_to : p.path;
     if (next && next !== p.route) to.set(p.route, next);
+    // Removed after it was moved: links to its later address lead on too.
+    if (next && p.deleted_at && p.path) to.set(p.path, next);
   }
   // A removed page may lead to one that was moved or removed after it.
   for (const [from, first] of to) {
@@ -47,7 +49,9 @@ export function readMoves(pages: readonly Moved[]): Moves {
   }
   return {
     to,
-    removed: new Set(pages.filter((p) => p.deleted_at).map((p) => p.route)),
+    removed: new Set(
+      pages.flatMap((p) => (p.deleted_at ? [p.route, ...(p.path ? [p.path] : [])] : [])),
+    ),
     names: new Map(pages.flatMap((p) => (p.short_name ? [[p.route, p.short_name] as const] : []))),
   };
 }

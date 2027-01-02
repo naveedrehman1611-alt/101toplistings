@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Pill, btn, card, rowAct } from '../kit';
+import { BringBack } from './bring-back';
 
 export type ListRow = {
   key: string;
@@ -12,11 +13,16 @@ export type ListRow = {
   /** A page made here, or one of the website's own. */
   kind: 'mine' | 'site';
   status: 'draft' | 'published' | null;
-  /** Where its editor is; a website page has none yet. */
+  /** Where its editor is; a removed page has none. */
   edit: string | null;
   /** What a page inside it starts from. */
   inside: string | null;
   notes: string[];
+  /** What changed on a page of the website since the page manager came. */
+  changes?: string;
+  locked?: boolean;
+  /** Where the visitors of a removed page go. */
+  removed?: string | null;
 };
 
 const FILTERS = [
@@ -24,14 +30,21 @@ const FILTERS = [
   ['mine', 'My pages'],
   ['draft', 'Drafts'],
   ['site', 'Website pages'],
+  ['changed', 'Website pages I changed'],
+  ['removed', 'Removed pages'],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
 
-const fits = (r: ListRow, f: Filter) =>
-  f === 'all' || (f === 'draft' ? r.status === 'draft' : r.kind === f);
+function fits(r: ListRow, f: Filter): boolean {
+  if (f === 'removed') return Boolean(r.removed);
+  if (r.removed) return false;
+  if (f === 'all') return true;
+  if (f === 'draft') return r.status === 'draft';
+  return f === 'changed' ? Boolean(r.changes) : r.kind === f;
+}
 
 /** Every page of the website, each under the page it stands in. */
-export function PageList({ rows }: { rows: ListRow[] }) {
+export function PageList({ rows, admin }: { rows: ListRow[]; admin: boolean }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const shown = useMemo(() => {
@@ -47,20 +60,22 @@ export function PageList({ rows }: { rows: ListRow[] }) {
     <div className={card}>
       <div className="flex flex-wrap items-center gap-3 border-b border-[#E2E8F0] px-4 py-3">
         <div className="flex flex-wrap gap-1">
-          {FILTERS.map(([value, name]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
-              className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] font-semibold text-[#334155] aria-pressed:border-[#062347] aria-pressed:bg-[#062347] aria-pressed:text-white"
-            >
-              {name}
-              <span className="text-[11.5px] opacity-70">
-                {rows.filter((r) => fits(r, value)).length}
-              </span>
-            </button>
-          ))}
+          {FILTERS.filter(([value]) => value !== 'removed' || rows.some((r) => fits(r, value))).map(
+            ([value, name]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => setFilter(value)}
+                className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] font-semibold text-[#334155] aria-pressed:border-[#062347] aria-pressed:bg-[#062347] aria-pressed:text-white"
+              >
+                {name}
+                <span className="text-[11.5px] opacity-70">
+                  {rows.filter((r) => fits(r, value)).length}
+                </span>
+              </button>
+            ),
+          )}
         </div>
         <input
           type="search"
@@ -107,6 +122,16 @@ export function PageList({ rows }: { rows: ListRow[] }) {
                       {r.status === 'published' ? 'Published' : 'Draft'}
                     </Pill>
                   )}
+                  {r.locked ? (
+                    <span className="shrink-0 rounded bg-[#F1F5F9] px-1.5 py-px text-[11px] font-semibold text-[#475569]">
+                      Locked
+                    </span>
+                  ) : null}
+                  {r.changes ? (
+                    <span className="shrink-0 rounded bg-[#FEF3C7] px-1.5 py-px text-[11px] font-semibold text-[#92400E]">
+                      {r.changes}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="truncate text-[12.5px] text-[#64748B]">
                   {[r.path, ...r.notes].join(' · ')}
@@ -125,7 +150,8 @@ export function PageList({ rows }: { rows: ListRow[] }) {
                   Edit
                 </Link>
               ) : null}
-              {r.status !== 'draft' ? (
+              {r.removed && admin ? <BringBack route={r.key} className={rowAct.ok} /> : null}
+              {r.status !== 'draft' && !r.removed ? (
                 <a
                   href={r.path}
                   target="_blank"
@@ -141,7 +167,13 @@ export function PageList({ rows }: { rows: ListRow[] }) {
       ) : (
         <div className="px-5 py-10 text-center text-[13.5px] text-[#64748B]">
           <p className="m-0 mb-3">
-            {filter === 'mine' && !q ? 'You have not made a page yet.' : 'No page matches.'}
+            {q
+              ? 'No page matches.'
+              : filter === 'mine'
+                ? 'You have not made a page yet.'
+                : filter === 'changed'
+                  ? 'Every page of the website is as it was.'
+                  : 'No page here.'}
           </p>
           {filter === 'mine' && !q ? (
             <Link href="/admin/pages/new" className={`${btn.primary} hover:no-underline`}>

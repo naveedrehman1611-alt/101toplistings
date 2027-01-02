@@ -23,7 +23,9 @@ export function Faq({ content: c }: { content: FaqContent }) {
         <h2 className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-2">
           {c.heading}
         </h2>
-        <p className="font-body-md text-body-md text-on-surface-variant mt-2">{c.intro}</p>
+        <p className="font-body-md text-body-md text-on-surface-variant mt-2">
+          <InlineMarkdown text={c.intro} />
+        </p>
       </div>
       <div className="space-y-3.5" id="faq-accordion">
         {faqs.map((item, i) => (

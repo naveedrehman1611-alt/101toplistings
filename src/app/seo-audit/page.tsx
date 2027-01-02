@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/icon';
 import { ActionForm, SubmitButton } from '@/components/action-form';
 import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
+import { InlineMarkdown } from '@/components/markdown';
 import { getPageContent } from '@/lib/content/get';
 import { LIVE_TOOLS, toolHref } from '@/lib/free-tools';
 import { shownTools } from '@/lib/shown-pages';
@@ -110,7 +111,9 @@ export default async function SeoAuditPage() {
               {quick.heading}
             </h2>
             {quick.intro ? (
-              <p className="mt-2 max-w-3xl text-[var(--text-muted)]">{quick.intro}</p>
+              <p className="mt-2 max-w-3xl text-[var(--text-muted)]">
+                <InlineMarkdown text={quick.intro} />
+              </p>
             ) : null}
             <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {quickTools.map((t) => (
@@ -141,7 +144,9 @@ export default async function SeoAuditPage() {
                     <Icon name={c.icon} size={26} />
                   </div>
                   <h3 className="font-title-md text-title-md">{c.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{c.body}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+                    <InlineMarkdown text={c.body} />
+                  </p>
                 </div>
               ))}
             </div>
@@ -157,7 +162,9 @@ export default async function SeoAuditPage() {
               {form.heading}
             </h2>
             {form.intro ? (
-              <p className="mt-2 text-sm text-[var(--text-muted)]">{form.intro}</p>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
+                <InlineMarkdown text={form.intro} />
+              </p>
             ) : null}
             <ActionForm action={submitAudit} className="mt-6 space-y-5">
               <input type="hidden" name="subject" value="SEO services" />

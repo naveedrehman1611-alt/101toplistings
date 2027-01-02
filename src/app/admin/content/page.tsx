@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
 import { CONTENT_PAGES } from '@/lib/content/registry';
 import type { PageSpec } from '@/lib/content/schema';
+import { editSitePage } from '@/lib/site-pages';
+import { pageOfText } from '@/lib/site-parts';
 import { resetContent } from '@/lib/content-actions';
 import { ErrorNotice, PageHeader, btn, card } from '@/components/admin/kit';
 import { ConfirmButton } from '@/components/admin/dialog';
@@ -24,6 +26,11 @@ export default async function AdminContent({
   const rows = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
   const pages = Object.entries(CONTENT_PAGES as Record<string, PageSpec>);
   const [pageId, page] = pages.find(([id]) => id === sp.page) ?? pages[0] ?? [];
+
+  // The page these texts are part of, where all of it can be changed at once.
+  const whole = Object.keys(page?.sections ?? {})
+    .map((s) => pageOfText(`${pageId}.${s}`))
+    .find(Boolean);
 
   return (
     <>
@@ -69,6 +76,11 @@ export default async function AdminContent({
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex items-center gap-3">
               <h2 className="font-display m-0 flex-1 text-lg font-bold">{page.label}</h2>
+              {whole ? (
+                <Link href={editSitePage(whole)} className="text-[13px] font-semibold">
+                  Open in Pages
+                </Link>
+              ) : null}
               <a
                 href={page.path}
                 target="_blank"

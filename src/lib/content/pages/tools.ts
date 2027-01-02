@@ -46,6 +46,7 @@ function heroSection(d: { eyebrow: string; heading: string; intro: string }) {
       eyebrow: text('Small label above the title', d.eyebrow, { max: 60 }),
       heading: text('Page title (H1)', d.heading, { max: 120 }),
       intro: textarea('Intro', d.intro, {
+        links: true,
         max: 600,
         hint: 'Also used as the tool’s description for search engines (WebApplication structured data).',
       }),
@@ -65,7 +66,7 @@ function stepsSection(steps: Step[]) {
         max: 6,
         item: {
           title: text('Title', '', { max: 80 }),
-          body: textarea('Text', '', { max: 400 }),
+          body: textarea('Text', '', { max: 400, links: true }),
         },
         default: steps,
       }),
@@ -83,7 +84,7 @@ function guideSection(guide: Guide[]) {
         max: 10,
         item: {
           heading: text('Heading', '', { max: 120 }),
-          body: textarea('Text', '', { max: 4000, hint: BLOCKS_HINT }),
+          body: textarea('Text', '', { max: 4000, hint: BLOCKS_HINT, links: true }),
         },
         default: guide,
       }),
@@ -103,7 +104,7 @@ function faqSection(faqs: Faq[]) {
         max: 30,
         item: {
           question: text('Question', '', { max: 200 }),
-          answer: textarea('Answer', '', { max: 1200 }),
+          answer: textarea('Answer', '', { max: 1200, links: true }),
         },
         default: faqs,
       }),
@@ -272,7 +273,7 @@ const FREE_TOOLS_PAGE = definePage({
         intro: textarea(
           'Intro',
           'Quick, practical checks and generators for small businesses and SEOs. Every tool runs in your browser, so there is no account to create, no limit to hit and nothing saved on our side. Test a page’s speed, preview how it looks in Google, check keyword use or generate schema and robots.txt in seconds.',
-          { max: 600 },
+          { max: 600, markdown: 'inline' },
         ),
         badge: text('Badge', 'Free · No signup · Nothing stored', { max: 80 }),
         badge_icon: icon('Badge icon', 'rocket_launch'),
@@ -311,7 +312,7 @@ const FREE_TOOLS_PAGE = definePage({
           item: {
             icon: icon('Icon', 'check_circle'),
             title: text('Title', '', { max: 80 }),
-            body: textarea('Text', '', { max: 500 }),
+            body: textarea('Text', '', { max: 500, markdown: 'inline' }),
           },
           default: [
             {

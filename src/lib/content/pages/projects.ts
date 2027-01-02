@@ -22,7 +22,7 @@ export const PROJECTS_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Real client websites we planned, built and optimised. Open a project to see what the client needed and what we did.',
-          { max: 500 },
+          { markdown: 'inline', max: 500 },
         ),
         empty: text('Text while there are no projects', 'Our first projects will be here soon.', {
           max: 160,

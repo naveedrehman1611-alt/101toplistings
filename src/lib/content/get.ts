@@ -9,7 +9,7 @@ import { getLivePages } from '../custom-pages';
 import { linkTargets } from '../page-tree';
 import { renderScope, type ContentRow, type SitePreview } from '../render-scope';
 import { arrange } from '../site-layout';
-import { siteParts } from '../site-parts';
+import { pageOfText, siteParts } from '../site-parts';
 import { getMoves, getSiteSettings, siteSettings } from '../site-settings';
 import { linkTexts } from '../text-links';
 import { CONTENT_PAGES, sectionFor, type PageId } from './registry';
@@ -17,6 +17,7 @@ import {
   fillBrand,
   isUuid,
   readStoredSection,
+  showsLinks,
   type Field,
   type ImageField,
   type ImageValue,
@@ -87,20 +88,6 @@ export async function linksLeft(route: string): Promise<{ text: string; href: st
   return (await linked(route, renderScope().preview)).left;
 }
 
-/** The page of the website each section belongs to. */
-const ownerOf = (() => {
-  let owners: Map<string, string> | null = null;
-  return (key: string, routes: Iterable<string>) => {
-    owners ??= new Map();
-    for (const route of routes) {
-      for (const part of siteParts(route)) {
-        for (const t of part.texts) if (!t.shared) owners.set(t.id, route);
-      }
-    }
-    return owners.get(key);
-  };
-})();
-
 function collectMediaIds(field: Field, value: unknown, out: Set<string>) {
   if (field.kind === 'image') {
     const id = (value as StoredImage).media_id;
@@ -142,7 +129,7 @@ function resolveField(
     case 'text':
     case 'textarea': {
       const text = fillBrand(value as string, brand);
-      return field.markdown ? movedText(text, moves) : text;
+      return showsLinks(field) ? movedText(text, moves) : text;
     }
     case 'link': {
       const l = value as { label: string; href: string };
@@ -204,7 +191,7 @@ const read = cache(async function read(page: PageId, preview: SitePreview | null
     Object.entries(sections).map(async ([name, section]) => {
       const key = `${page}.${name}`;
       const row = rowOf(rows, preview, key);
-      const owner = withLinks.length ? ownerOf(key, withLinks) : undefined;
+      const owner = withLinks.length ? pageOfText(key) : null;
       const words = owner && withLinks.includes(owner) ? (await linked(owner, preview)).values : {};
       return {
         name,

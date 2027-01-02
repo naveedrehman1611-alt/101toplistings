@@ -159,7 +159,11 @@ const BUSINESS_DIRECTORY = definePage({
           max: 120,
           hint: `The page H1, also the last breadcrumb. ${PAGES_HEADER_HINT}`,
         }),
-        intro: textarea('Intro text', '', { max: 400, hint: 'Leave blank for none.' }),
+        intro: textarea('Intro text', '', {
+          markdown: 'inline',
+          max: 400,
+          hint: 'Leave blank for none.',
+        }),
         stat_businesses_listed: text('Figure label: live listings', 'Businesses listed', {
           max: 30,
           hint: 'Figures are live and match the homepage and About page.',
@@ -280,7 +284,7 @@ const BUSINESS_DIRECTORY = definePage({
           max: 30,
           item: {
             question: text('Question', '', { max: 200 }),
-            answer: textarea('Answer', '', { max: 1200 }),
+            answer: textarea('Answer', '', { markdown: 'inline', max: 1200 }),
           },
           default: [
             {
@@ -373,7 +377,7 @@ const LOCATIONS = definePage({
         intro: textarea(
           'Intro text',
           'Use this business directory by country and city to find companies near you or in the market you are researching. Choose a city to see the businesses listed there.',
-          { max: 500 },
+          { markdown: 'inline', max: 500 },
         ),
         stat_country: text('Figure label: one country', 'Country', { max: 30 }),
         stat_countries: text('Figure label: several countries', 'Countries', { max: 30 }),
@@ -981,7 +985,11 @@ const BLOG = definePage({
           max: 120,
           hint: `The page H1, also the last breadcrumb. ${PAGES_HEADER_HINT}`,
         }),
-        intro: textarea('Intro text', '', { max: 400, hint: 'Leave blank for none.' }),
+        intro: textarea('Intro text', '', {
+          markdown: 'inline',
+          max: 400,
+          hint: 'Leave blank for none.',
+        }),
         stat_article: text('Figure label: one article', 'Article', { max: 30 }),
         stat_articles: text('Figure label: several articles', 'Articles', { max: 30 }),
         stat_hubs: text('Figure label: guide hubs', 'Guide Hubs', { max: 30 }),
@@ -1028,7 +1036,7 @@ function cluster(
         hint: 'The breadcrumb, and the link to this hub on the blog page.',
       }),
       heading: text('Heading', d.heading, { max: 120, hint: 'The page H1.' }),
-      intro: textarea('Intro text', d.intro, { max: 800 }),
+      intro: textarea('Intro text', d.intro, { markdown: 'inline', max: 800 }),
       links: list('Related services', {
         noun: 'link',
         max: 8,

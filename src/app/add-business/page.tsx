@@ -7,6 +7,7 @@ import { getPageContent } from '@/lib/content/get';
 import type { SectionValues } from '@/lib/content/schema';
 import type { ADD_BUSINESS_PAGE } from '@/lib/content/pages/company';
 import { HighlightedHeading } from '@/components/company/highlighted';
+import { InlineMarkdown } from '@/components/markdown';
 
 export const revalidate = 3600;
 
@@ -86,7 +87,9 @@ function WhySection({ c }: { c: Content['why'] }) {
               <Icon name={w.icon} size={26} />
             </div>
             <h3 className="font-title-md text-title-md">{w.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{w.body}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+              <InlineMarkdown text={w.body} />
+            </p>
           </div>
         ))}
       </div>
@@ -98,7 +101,11 @@ function GoodListingSection({ c }: { c: Content['good_listing'] }) {
   return (
     <>
       <h2 className="font-headline-md text-headline-md">{c.heading}</h2>
-      {c.intro ? <p className="mt-3 max-w-3xl text-[var(--text-muted)]">{c.intro}</p> : null}
+      {c.intro ? (
+        <p className="mt-3 max-w-3xl text-[var(--text-muted)]">
+          <InlineMarkdown text={c.intro} />
+        </p>
+      ) : null}
       <ul className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2">
         {c.items.map((item, i) => (
           <li key={i} className="surface-card flex items-start gap-3 p-4 text-sm">
@@ -119,7 +126,9 @@ function ReviewSection({ c }: { c: Content['review'] }) {
   return (
     <>
       <h2 className="font-headline-md text-headline-md">{c.heading}</h2>
-      <p className="mt-3 max-w-3xl leading-relaxed text-[var(--text-muted)]">{c.body}</p>
+      <p className="mt-3 max-w-3xl leading-relaxed text-[var(--text-muted)]">
+        <InlineMarkdown text={c.body} />
+      </p>
     </>
   );
 }

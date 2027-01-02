@@ -22,7 +22,8 @@ import {
 import type { Moves } from '@/lib/moves';
 import { shownTools } from '@/lib/shown-pages';
 import { getMoves } from '@/lib/site-settings';
-import { RichBlocks, type RichClasses } from './rich-text';
+import { RichBlocks, RichInline, type RichClasses } from './rich-text';
+import { stripMarkdown } from '@/lib/markdown-links';
 
 /**
  * Metadata for a tool page: the title and description in Admin → SEO when one
@@ -116,7 +117,7 @@ export async function ToolPage({
           '@type': 'WebApplication',
           name: tool.name,
           url: `${SITE_URL}${path}`,
-          description: c.hero.intro,
+          description: stripMarkdown(c.hero.intro),
           applicationCategory: 'SEO tool',
           operatingSystem: 'Any (runs in the browser)',
           isAccessibleForFree: true,
@@ -165,7 +166,7 @@ export async function ToolPage({
                       {step.title}
                     </h3>
                     <p className="font-body-md text-body-md text-on-surface-variant mt-2">
-                      {step.body}
+                      <RichInline text={step.body} classes={rich} />
                     </p>
                   </li>
                 ))}
@@ -200,7 +201,7 @@ export async function ToolPage({
                       />
                     </summary>
                     <p className="font-body-md text-body-md text-on-surface-variant mt-3">
-                      {f.answer}
+                      <RichInline text={f.answer} classes={rich} />
                     </p>
                   </details>
                 ))}

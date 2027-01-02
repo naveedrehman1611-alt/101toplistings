@@ -59,6 +59,7 @@ const SEO_SERVICES_PAGE = definePage({
           'Intro text',
           '{brand} is an SEO agency and SEO company offering professional, affordable SEO services for small business and growing brands worldwide. We help you rank higher, earn more organic traffic and turn visits into leads.',
           {
+            markdown: 'inline',
             max: 600,
             hint: '{brand} becomes the brand name. Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.',
           },
@@ -171,7 +172,7 @@ const SEO_AUDIT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'A website SEO audit finds what is holding your site back in search: technical faults, weak pages, thin content, poor internal links and a lack of authority. Start with the free SEO audit tools below, or request a full audit from our team.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
         stat_checks: text('Figure 1 label (number of quick checks)', 'Free Quick Checks', {
           max: 40,
@@ -200,7 +201,7 @@ const SEO_AUDIT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'These free SEO audit tools run in your browser. Each one checks a single area, so they are a starting point rather than a complete audit.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
       },
     }),
@@ -215,7 +216,7 @@ const SEO_AUDIT_PAGE = definePage({
           item: {
             icon: icon('Icon', 'fact_check'),
             title: text('Title', '', { max: 80 }),
-            body: textarea('Text', '', { max: 400 }),
+            body: textarea('Text', '', { markdown: 'inline', max: 400 }),
           },
           default: [
             {
@@ -255,7 +256,7 @@ const SEO_AUDIT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Tell us about your site and what you want from search. We will reply by email with the next step. After you send the form you will see a confirmation on our contact page.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
         name_label: text('Name label', 'Your name', { max: 60 }),
         email_label: text('Email label', 'Email address', { max: 60 }),
@@ -303,6 +304,7 @@ function serviceSection(p: ServicePage) {
     fields: {
       h1: text('Page heading (H1)', p.h1, { max: 120 }),
       intro: textarea('Intro under the heading', p.intro, {
+        markdown: 'inline',
         max: 1200,
         hint: 'Answer what the service is in the first sentence.',
       }),
@@ -322,7 +324,7 @@ function serviceSection(p: ServicePage) {
         max: 12,
         item: {
           title: text('Title', '', { max: 100 }),
-          body: textarea('Text', '', { max: 1000 }),
+          body: textarea('Text', '', { markdown: 'inline', max: 1000 }),
         },
         default: p.includes,
       }),
@@ -332,7 +334,7 @@ function serviceSection(p: ServicePage) {
         hint: 'Leave empty to hide the “How it works” block on this page.',
         item: {
           title: text('Title', '', { max: 100 }),
-          body: textarea('Text', '', { max: 800 }),
+          body: textarea('Text', '', { markdown: 'inline', max: 800 }),
         },
         default: p.steps ?? DEFAULT_STEPS,
       }),
@@ -342,7 +344,7 @@ function serviceSection(p: ServicePage) {
         hint: 'Leave empty to hide the FAQ block on this page.',
         item: {
           q: text('Question', '', { max: 200 }),
-          a: textarea('Answer', '', { max: 1500 }),
+          a: textarea('Answer', '', { markdown: 'inline', max: 1500 }),
         },
         default: p.faq,
       }),
@@ -552,7 +554,7 @@ const DIGITAL_MARKETING_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Each part of digital marketing has its own page, so you can start with the one that fits your goal.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
       },
     }),
@@ -578,7 +580,7 @@ const WEB_DEVELOPMENT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Each type of website has its own page, so you can start with the one that fits your project.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
       },
     }),
@@ -592,7 +594,7 @@ const WEB_DEVELOPMENT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'We pick the stack that suits your site, your team and your budget, not the other way round.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
         items: list('Technologies', {
           noun: 'technology',

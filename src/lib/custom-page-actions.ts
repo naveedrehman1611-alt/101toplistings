@@ -1,30 +1,35 @@
 'use server';
 
-import { revalidatePath, updateTag } from 'next/cache';
 import { check } from './action-flow';
 import { writeAudit } from './audit';
-import { getCurrentUser, roleAtLeast } from './auth';
-import { ContentError, MAX_CONTENT_CHARS, parseContent, unfinished } from './blog-content';
+import { MAX_CONTENT_CHARS, parseContent, unfinished } from './blog-content';
 import {
   hasRatingSchema,
   pageQuestions,
   parsePage,
   readSchema,
   type PageData,
-  type PageImage,
 } from './custom-page';
 import { PAGE_COLUMNS, pageExtras, pageFromRow, type PageRow } from './custom-pages';
 import { fillImages } from './doc-images';
-import { FormError, errorMessage, slugify } from './form-data';
+import { FormError, slugify } from './form-data';
 import { notifyIndexNow } from './indexnow';
 import { checkLink, checkRedirectSource } from './link-rules';
 import { moveInMenu } from './menu-order';
 import { placePage, type MenuRow } from './nav-tree';
+import {
+  ConflictError,
+  PageError,
+  asEditor,
+  checkImages,
+  refresh,
+  type Db,
+  type PageTab,
+  type Result,
+} from './page-action';
 import { addressTaken, checkLength, leadsBack, pathnameOf } from './page-address';
 import type { BodyExtras } from '@/components/blog/post-body';
-import { canHoldPages } from './site-pages';
-import { SEARCH_TAG } from './supabase';
-import { createClient } from './supabase-server';
+import { canHoldPages, sitePage } from './site-pages';
 
 /**
  * What Admin → Pages does to the pages made there. Each is a public endpoint,
@@ -32,24 +37,7 @@ import { createClient } from './supabase-server';
  * redirecting: a redirect would take the unsaved page with it.
  */
 
-type Db = Awaited<ReturnType<typeof createClient>>;
-type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Which tab the admin has to open to put the mistake right. */
-export type PageTab = 'content' | 'menu' | 'seo';
-class ConflictError extends FormError {}
-class PageError extends FormError {
-  constructor(
-    message: string,
-    readonly tab: PageTab,
-    readonly field?: string,
-    readonly href?: string,
-  ) {
-    super(message);
-  }
-}
 
 export type SavePageResult =
   | {
@@ -72,40 +60,6 @@ export type SavePageResult =
       href?: string;
     };
 
-async function asEditor<T>(
-  run: (db: Db, user: { id: string; admin: boolean }) => Promise<T>,
-): Promise<Result<T>> {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      throw new FormError(
-        'You have been signed out. Sign in again in another tab, then try again here. Your page is still on this screen.',
-      );
-    }
-    if (!roleAtLeast(user.role, 'editor')) {
-      throw new FormError('You do not have permission to do that.');
-    }
-    const admin = roleAtLeast(user.role, 'admin');
-    return { ok: true, ...(await run(await createClient(), { id: user.id, admin })) };
-  } catch (e) {
-    if (e instanceof ContentError) return { ok: false, error: e.message };
-    if (e instanceof ConflictError) {
-      return { ok: false, error: e.message, conflict: true } as Result<T>;
-    }
-    if (e instanceof PageError) {
-      return { ok: false, error: e.message, tab: e.tab, field: e.field, href: e.href } as Result<T>;
-    }
-    if (!(e instanceof FormError)) console.error('[pages]', e);
-    return { ok: false, error: errorMessage(e) };
-  }
-}
-
-/** A page can be in the header of every other page. */
-function refresh() {
-  updateTag(SEARCH_TAG);
-  revalidatePath('/', 'layout');
-}
-
 async function rowOf(db: Db, id: string): Promise<PageRow | null> {
   return check(
     await db.from('custom_pages').select(PAGE_COLUMNS).eq('id', id).maybeSingle(),
@@ -126,20 +80,6 @@ function readData(json: string): PageData {
     throw new FormError('The page could not be read. Reload it and try again.');
   }
   return parsePage(raw);
-}
-
-/** Pictures by id, with the address and size the media library has for them. */
-async function checkImages(db: Db, list: (PageImage | null)[]) {
-  const ids = [...new Set(list.flatMap((i) => i?.id ?? []))];
-  if (!ids.length) return;
-  const rows = check(await db.from('media').select('id').in('id', ids)) as { id: string }[];
-  if (rows.length < ids.length) {
-    throw new PageError(
-      'A picture of this page is no longer in the media library. Choose it again.',
-      'content',
-      'hero',
-    );
-  }
 }
 
 async function basePath(db: Db, p: PageData): Promise<string> {
@@ -547,6 +487,7 @@ export type OldAddress = { id: string; source: string; hits: number };
 
 /** An address that opens this page from now on. It is a rule in Redirects like any other. */
 export async function addOldAddress(
+  /** A page made here by its id, or a page of the website by its route. */
   pageId: string,
   raw: string,
 ): Promise<Result<{ address: OldAddress }>> {
@@ -554,7 +495,18 @@ export async function addOldAddress(
     if (!user.admin) throw new FormError('Only an admin can add an old address.');
     const page = UUID.test(pageId)
       ? check(await db.from('custom_pages').select('path').eq('id', pageId).maybeSingle())
-      : null;
+      : sitePage(pageId)
+        ? {
+            path:
+              check(
+                await db
+                  .from('site_page_settings')
+                  .select('path')
+                  .eq('route', pageId)
+                  .maybeSingle(),
+              )?.path ?? pageId,
+          }
+        : null;
     if (!page) throw new FormError('Save the page first.');
     // A whole address of this site pasted from the browser is fine too.
     const typed = raw.trim().replace(/^https?:\/\/(?:www\.)?rankyousite\.com(?=\/|$)/i, '') || '/';

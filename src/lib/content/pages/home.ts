@@ -31,7 +31,7 @@ const hero = defineSection({
     intro: textarea(
       'Intro text',
       '{brand} is a free business directory where you can add a free business listing in minutes and get found by customers in Pakistan, the UK, the USA, the UAE and Europe. Want more traffic and leads? Our SEO & digital marketing services help your business rank higher on Google and AI search.',
-      { max: 400 },
+      { markdown: 'inline', max: 400 },
     ),
     primary: link('Main button', { label: 'Add Your Business', href: '/add-business' }),
     secondary: link('Second button', { label: 'Get an SEO Audit', href: '/seo-audit' }),
@@ -276,7 +276,7 @@ const story = defineSection({
     intro: textarea(
       'Intro text',
       'Local businesses in Pakistan, the UK, the US, the UAE and Europe. Search for what you need where you are, then contact the business directly: we do not sit in between.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     highlights: list('Highlights', {
       noun: 'highlight',
@@ -285,7 +285,7 @@ const story = defineSection({
       item: {
         icon: icon('Icon', 'travel_explore'),
         title: text('Title', '', { max: 80 }),
-        body: textarea('Text', '', { max: 300 }),
+        body: textarea('Text', '', { markdown: 'inline', max: 300 }),
       },
       default: [
         {
@@ -339,7 +339,7 @@ const why_choose = defineSection({
     intro: textarea(
       'Intro text',
       "Looking for a business shouldn't mean scrolling through endless results. {brand} sorts listings by category and location for faster, more relevant results.",
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     cards: list('Why choose us cards', {
       noun: 'card',
@@ -348,7 +348,7 @@ const why_choose = defineSection({
       item: {
         icon: icon('Icon', 'manage_search'),
         title: text('Title', '', { max: 80 }),
-        body: textarea('Text', '', { max: 400 }),
+        body: textarea('Text', '', { markdown: 'inline', max: 400 }),
       },
       default: [
         {
@@ -381,7 +381,7 @@ const cities = defineSection({
     intro: textarea(
       'Intro text',
       'Find local businesses and service providers in top cities across Pakistan, the UK, the USA, the UAE and India. Select a city to explore available categories and business listings.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     all_tab: text('"All" tab', 'All', { max: 30 }),
     listing_one: text('Count word, one listing', 'Listing', {
@@ -410,7 +410,7 @@ const services = defineSection({
     intro: textarea(
       'Intro text',
       'From daily essentials to specialized services, these are the categories people search for most often in cities worldwide.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     link_label: text('Link text on every card', 'Explore directory', { max: 40 }),
     cards: list('Service cards', {
@@ -523,7 +523,7 @@ const how_it_works = defineSection({
     intro: textarea(
       'Intro text',
       '{brand} is a global business directory — helping users search, compare, and connect with local businesses quickly and easily.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     steps: list('Steps', {
       noun: 'step',
@@ -532,7 +532,7 @@ const how_it_works = defineSection({
       item: {
         icon: icon('Icon', 'search'),
         title: text('Title', '', { max: 80 }),
-        body: textarea('Text', '', { max: 400 }),
+        body: textarea('Text', '', { markdown: 'inline', max: 400 }),
       },
       default: [
         {
@@ -565,14 +565,14 @@ const grow_visibility = defineSection({
     intro: textarea(
       'Intro text',
       'Customers search online before choosing a local service provider. You can [add free listing](/add-business) details in a few minutes, and a complete profile helps them find you first.',
-      { max: 500, hint: 'A link is written as [text](/page).' },
+      { markdown: 'inline', max: 500, hint: 'A link is written as [text](/page).' },
     ),
     why_icon: icon('Left panel heading icon', 'visibility'),
     why_heading: text('Left panel heading', 'Why a Complete Profile Matters', { max: 100 }),
     why_body: textarea(
       'Left panel text',
       'Customers increasingly search online before choosing a local service provider. A complete business profile helps potential customers understand what your business offers, where it operates, and how they can contact you.\n\nBusiness owners can use {brand} to present their company name, service category, business description, phone number, address, operating hours, images, website, and other useful details. Accurate and complete information can make a listing more helpful to customers and improve confidence before they make contact.',
-      { max: 2000, hint: 'Leave a blank line between paragraphs.' },
+      { markdown: 'inline', max: 2000, hint: 'Leave a blank line between paragraphs.' },
     ),
     why_note: text(
       'Left panel footnote',
@@ -630,7 +630,7 @@ const helping_customers = defineSection({
     body: textarea(
       'Text',
       'Every profile on {brand} brings together the details people usually look for across several websites: what a business does, where it is, when it is open and how to reach it. Business owners provide and update this information, so it is always worth checking that it is current.\n\nFor medical, financial, legal and other important services, confirm opening hours, prices, qualifications or licences, availability and service terms with the business directly before you visit, book or pay.\n\nIf you notice a phone number, address, opening time or any other detail that is wrong or out of date, let us know through our contact page so we can review and correct the listing.',
-      { max: 3000, hint: 'Leave a blank line between paragraphs.' },
+      { markdown: 'inline', max: 3000, hint: 'Leave a blank line between paragraphs.' },
     ),
     report_icon: icon('Report bar icon', 'report'),
     report_text: text('Report bar text', 'Spotted an out-of-date number or address?', {
@@ -686,7 +686,7 @@ const faq = defineSection({
     intro: textarea(
       'Intro text',
       'Answers to common questions about finding businesses and listing your business on {brand}.',
-      { max: 400 },
+      { markdown: 'inline', max: 400 },
     ),
     items: list('Questions', {
       noun: 'question',
@@ -694,7 +694,7 @@ const faq = defineSection({
       hint: 'The first answer starts open.',
       item: {
         question: text('Question', '', { max: 200 }),
-        answer: textarea('Answer', '', { max: 1500 }),
+        answer: textarea('Answer', '', { markdown: 'inline', max: 1500 }),
       },
       default: [
         {

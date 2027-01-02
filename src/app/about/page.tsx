@@ -238,7 +238,9 @@ async function Hero({
             <Icon name={p.icon} size={24} />
           </span>
           <h2 className="font-display text-on-surface mt-4 text-lg font-extrabold">{p.title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{p.body}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+            <InlineMarkdown text={p.body} />
+          </p>
         </li>
       ))}
     </ul>
@@ -283,7 +285,10 @@ async function Hero({
             <p
               className={`mt-5 text-base leading-[1.75] ${behind ? 'text-white/85' : 'text-[var(--text-muted)]'}`}
             >
-              {subheading || c.intro}
+              <InlineMarkdown
+                text={subheading || c.intro}
+                linkClassName={behind ? 'text-white underline hover:no-underline' : undefined}
+              />
             </p>
             {c.points.length ? (
               <ul className="mt-6 space-y-3">
@@ -385,7 +390,7 @@ function Positioning({
               key={i}
               className={`${i === 0 ? 'mt-5' : 'mt-4'} text-base leading-[1.75] text-white/70`}
             >
-              {p}
+              <InlineMarkdown text={p} linkClassName="text-white underline hover:no-underline" />
             </p>
           ))}
           <ButtonRow
@@ -572,7 +577,7 @@ function StoryAndValues({ story, values }: { story: Content['story']; values: Co
                     <div className="px-4 py-4">
                       <p className="text-on-surface text-sm font-bold">{s.title}</p>
                       <p className="mt-1 text-sm leading-relaxed text-[var(--text-muted)]">
-                        {s.body}
+                        <InlineMarkdown text={s.body} />
                       </p>
                     </div>
                   </li>
@@ -588,7 +593,7 @@ function StoryAndValues({ story, values }: { story: Content['story']; values: Co
             </h2>
             {values.intro ? (
               <p className="mt-3 text-[15px] leading-relaxed text-[var(--text-muted)]">
-                {values.intro}
+                <InlineMarkdown text={values.intro} />
               </p>
             ) : null}
             <ul className="mt-6 space-y-4">
@@ -603,7 +608,7 @@ function StoryAndValues({ story, values }: { story: Content['story']; values: Co
                   <div>
                     <h3 className="text-on-surface text-[15px] font-bold">{v.title}</h3>
                     <p className="mt-1 text-sm leading-relaxed text-[var(--text-muted)]">
-                      {v.body}
+                      <InlineMarkdown text={v.body} />
                     </p>
                   </div>
                 </li>
@@ -636,7 +641,12 @@ function Why({ c }: { c: Content['why'] }) {
               <HighlightedHeading c={c} className={DARK} />
             </h2>
             {c.body ? (
-              <p className="mt-5 text-[15px] leading-[1.75] text-white/70">{c.body}</p>
+              <p className="mt-5 text-[15px] leading-[1.75] text-white/70">
+                <InlineMarkdown
+                  text={c.body}
+                  linkClassName="text-white underline hover:no-underline"
+                />
+              </p>
             ) : null}
             <ButtonRow
               primary={c.primary}
@@ -657,7 +667,12 @@ function Why({ c }: { c: Content['why'] }) {
                 </span>
                 <div>
                   <h3 className="text-[15px] font-bold text-white">{r.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-white/65">{r.body}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-white/65">
+                    <InlineMarkdown
+                      text={r.body}
+                      linkClassName="text-white underline hover:no-underline"
+                    />
+                  </p>
                 </div>
               </li>
             ))}
@@ -679,7 +694,9 @@ function Approach({ c }: { c: Content['approach'] }) {
             {c.heading_line2 ? <span className="block">{c.heading_line2}</span> : null}
           </h2>
           {c.intro ? (
-            <p className="mt-4 text-[15px] leading-relaxed text-[var(--text-muted)]">{c.intro}</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-[var(--text-muted)]">
+              <InlineMarkdown text={c.intro} />
+            </p>
           ) : null}
         </div>
         <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -718,7 +735,10 @@ function Approach({ c }: { c: Content['approach'] }) {
                     dark ? 'text-white/70' : 'text-[var(--text-muted)]'
                   }`}
                 >
-                  {p.body}
+                  <InlineMarkdown
+                    text={p.body}
+                    linkClassName={dark ? 'text-white underline hover:no-underline' : undefined}
+                  />
                 </p>
               </li>
             );

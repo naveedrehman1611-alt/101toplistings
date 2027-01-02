@@ -4,6 +4,7 @@ import { ServicePageView } from '@/components/service-page';
 import { hiddenParts, openSitePage } from '@/components/site-page';
 import { HubSectionHeader } from '@/components/services-hub/hub-section-header';
 import { ServiceCard } from '@/components/services-hub/service-card';
+import { InlineMarkdown } from '@/components/markdown';
 import { getPageContent } from '@/lib/content/get';
 import { serviceKey } from '@/lib/content/pages/services';
 import { MENU_SERVICE_PAGES, servicePage } from '@/lib/service-pages';
@@ -61,7 +62,9 @@ export default async function DigitalMarketingPage() {
               count={`${subServices.length} ${c.count}`}
             />
             {c.intro ? (
-              <p className="-mt-2 mb-6 max-w-3xl text-[var(--text-muted)]">{c.intro}</p>
+              <p className="-mt-2 mb-6 max-w-3xl text-[var(--text-muted)]">
+                <InlineMarkdown text={c.intro} />
+              </p>
             ) : null}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {subServices.map((s) => (

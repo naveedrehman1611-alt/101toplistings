@@ -9,6 +9,7 @@ import { getPageContent } from '@/lib/content/get';
 import { getMoves } from '@/lib/site-settings';
 import { categoryField } from '@/lib/content/pages/tools';
 import { toolsWithCopy, type HubContent } from '@/components/tools/tool-page';
+import { InlineMarkdown } from '@/components/markdown';
 import { TOOLS_BASE, TOOL_CATEGORIES, toolHref, type ShownTool } from '@/lib/free-tools';
 
 const TITLE = 'Free SEO Tools — No Signup';
@@ -192,7 +193,7 @@ export default async function FreeToolsPage() {
                       {item.title}
                     </h3>
                     <p className="font-body-md text-body-md text-on-surface-variant mt-2">
-                      {item.body}
+                      <InlineMarkdown text={item.body} />
                     </p>
                   </li>
                 ))}
