@@ -99,7 +99,7 @@ export default async function AdminProjects() {
         title="Projects"
         description="Work you completed for clients. Each project has its own page, and you choose where else its card is shown."
         actions={[
-          { label: 'Edit headings', href: '/admin/content/projects' },
+          { label: 'Edit headings', href: '/admin/content?page=projects' },
           { label: 'Add project', href: '/admin/projects/new', primary: true },
         ]}
       />
