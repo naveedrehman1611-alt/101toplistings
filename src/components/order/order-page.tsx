@@ -3,6 +3,7 @@ import { Icon } from '@/components/icon';
 import { InlineMarkdown } from '@/components/markdown';
 import { PageHero } from '@/components/page-hero';
 import { TermsList } from '@/components/pricing/price-cards';
+import { getPageContent } from '@/lib/content/get';
 import { getPolicy } from '@/lib/policies';
 import { getSettings, settingText } from '@/lib/queries';
 import { PRICES_ID, type PriceCard, type ServicePrices } from '@/lib/service-pricing';
@@ -20,10 +21,11 @@ export async function OrderPage({
   prices: ServicePrices;
   card?: PriceCard | null;
 }) {
-  const [settings, serviceTerms, refunds] = await Promise.all([
+  const [settings, serviceTerms, refunds, { prices: words }] = await Promise.all([
     getSettings(),
     getPolicy('service_terms'),
     getPolicy('refund_policy'),
+    getPageContent('service_template'),
   ]);
   const ready = card?.facts.find((f) => /^ready in$/i.test(f.label))?.value;
   const noContract = card?.facts.some((f) => /^contract$/i.test(f.label));
@@ -112,7 +114,7 @@ export async function OrderPage({
           prices.terms.length || policies.length ? (
             <div className="surface-card p-6">
               <h2 className="font-display text-on-surface text-lg font-extrabold">
-                {card ? `Terms for ${card.name}` : 'Before you order'}
+                {card ? `Terms for ${card.name}` : words.terms_heading}
               </h2>
               <TermsList terms={prices.terms} />
               {policies.map(({ title, policy }) => (

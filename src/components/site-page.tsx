@@ -43,6 +43,16 @@ export async function hiddenParts(route: string): Promise<ReadonlySet<string>> {
   return new Set(layout.filter((i) => i.hidden).map((i) => i.key));
 }
 
+/** The page's own parts that are on it now, in the order the admin gave them. */
+export async function shownParts(route: string): Promise<string[]> {
+  const keys = siteParts(route)
+    .slice(hasTop(route) ? 1 : 0)
+    .map((p) => p.key);
+  return arrange(keys, (await siteSettings(route))?.layout ?? null)
+    .filter((i) => !i.hidden && !i.content)
+    .map((i) => i.key);
+}
+
 type Trail = { label: string; href?: string }[];
 
 /**

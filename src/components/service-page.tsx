@@ -279,7 +279,7 @@ export async function ServicePageView({
               </ul>
             </section>
           ) : null,
-          prices: prices ? <PriceCards prices={prices} /> : null,
+          prices: prices ? <PriceCards prices={prices} words={t.prices} /> : null,
           projects:
             t.projects.visible && projects.some((p) => p.on_web) ? (
               <ProjectsSection

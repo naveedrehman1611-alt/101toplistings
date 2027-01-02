@@ -1,24 +1,33 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 import { HUB_BUTTON } from '@/components/services-hub/hub-cta-band';
+import { lines, type SectionValues } from '@/lib/content/schema';
+import type { SERVICES_PAGES } from '@/lib/content/pages/services';
 import {
   PRICES_ID,
   orderHelpPath,
   orderPath,
   type PriceCard,
+  type PriceExtra,
   type ServicePrices,
 } from '@/lib/service-pricing';
 
-/**
- * A service's price cards with the extras, the short terms and the "not sure"
- * box under them. Everything is in the page's HTML and works without JavaScript.
+/*
+ * The price cards. A service page shows its own, /pricing shows every service's,
+ * and both draw them here. Everything is in the page's HTML and works without
+ * JavaScript.
  */
-export function PriceCards({ prices }: { prices: ServicePrices }) {
-  const { cards, extras, terms, footnote } = prices;
-  // One or two cards keep a card's width instead of stretching across the page.
-  const width =
-    cards.length === 1 ? 'mx-auto max-w-md' : cards.length === 2 ? 'mx-auto max-w-3xl' : '';
 
+/** Content → Service pages: shared labels → Words around the price cards. */
+export type PriceWords = SectionValues<
+  (typeof SERVICES_PAGES)['service_template']['sections']['prices']
+>;
+
+/** The cards of a service page with the extras, the terms and the "not sure" box under them. */
+export function PriceCards({ prices, words }: { prices: ServicePrices; words: PriceWords }) {
+  const { extras, terms } = prices;
   return (
     <section
       id={PRICES_ID}
@@ -26,88 +35,228 @@ export function PriceCards({ prices }: { prices: ServicePrices }) {
       className="bg-hero-strip scroll-mt-20 py-16 lg:py-20"
     >
       <div className="container-page">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2
-            id="sp-prices"
-            className="font-display text-on-surface text-[26px] leading-tight font-extrabold sm:text-[32px]"
-          >
-            {prices.heading}
-          </h2>
-          {prices.intro ? (
-            <p className="mt-3 text-base leading-relaxed text-[var(--text-muted)]">
-              {prices.intro}
-            </p>
-          ) : null}
-          <ul className="text-on-surface mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] font-semibold">
-            {['No payment now', 'Price in writing first', 'WhatsApp or email'].map((t) => (
-              <li key={t} className="inline-flex items-center gap-1.5">
-                <Icon name="check_circle" size={17} className="text-primary-container" />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div
-          className={`mt-10 grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-stretch gap-6 ${width}`}
-        >
-          {cards.map((card) => (
-            <Card key={card.slug} card={card} href={orderPath(prices.service, card.slug)} />
-          ))}
-        </div>
-        {footnote ? (
-          <p className="mx-auto mt-6 max-w-3xl text-center text-sm text-[var(--text-muted)]">
-            {footnote}
-          </p>
-        ) : null}
+        <PriceHead
+          id="sp-prices"
+          heading={prices.heading}
+          intro={prices.intro}
+          ticks={words.ticks}
+        />
+        <ServiceCards prices={prices} words={words} />
 
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           {extras.length ? (
             <div className="surface-card p-6">
-              <h3 className="font-display text-on-surface text-lg font-extrabold">
-                {prices.extrasHeading}
-              </h3>
-              <dl className="mt-3 divide-y divide-[var(--border)] text-sm">
-                {extras.map((e) => (
-                  <div key={e.name} className="flex items-baseline justify-between gap-4 py-2.5">
-                    <dt className="min-w-0 wrap-break-word">{e.name}</dt>
-                    <dd className="text-on-surface shrink-0 font-bold">{e.price}</dd>
-                  </div>
-                ))}
-              </dl>
+              <Extras heading={prices.extrasHeading} extras={extras} />
             </div>
           ) : null}
           {terms.length ? (
             <div className="surface-card p-6">
               <h3 className="font-display text-on-surface text-lg font-extrabold">
-                Before you order
+                {words.terms_heading}
               </h3>
               <TermsList terms={terms} />
             </div>
           ) : null}
-          <div
-            className={`border-brand-200 bg-brand-50 flex flex-col items-start justify-center rounded-2xl border p-6 ${
-              extras.length && terms.length ? 'lg:col-span-2' : ''
-            }`}
-          >
-            <h3 className="font-display text-on-surface text-lg font-extrabold">
-              Not sure which one you need?
-            </h3>
-            <p className="text-on-surface mt-2 text-sm leading-relaxed">
-              Tell us the problem in your own words. We look at it and tell you which package fits,
-              or if you need none. Asking is free.
-            </p>
-            <Link
-              href={orderHelpPath(prices.service)}
-              className={`${HUB_BUTTON} bg-hero-navy hover:bg-ink-800 focus-visible:outline-hero-navy! mt-4 text-white`}
+          {words.help_heading || words.help_button ? (
+            <div
+              className={`border-brand-200 bg-brand-50 flex flex-col items-start justify-center rounded-2xl border p-6 ${
+                extras.length && terms.length ? 'lg:col-span-2' : ''
+              }`}
             >
-              <Icon name="chat" size={18} />
-              Ask before you buy
-            </Link>
-          </div>
+              <h3 className="font-display text-on-surface text-lg font-extrabold">
+                {words.help_heading}
+              </h3>
+              <p className="text-on-surface mt-2 text-sm leading-relaxed">{words.help_body}</p>
+              {words.help_button ? (
+                <Link
+                  href={orderHelpPath(prices.service)}
+                  className={`${HUB_BUTTON} bg-hero-navy hover:bg-ink-800 focus-visible:outline-hero-navy! mt-4 text-white`}
+                >
+                  <Icon name="chat" size={18} />
+                  {words.help_button}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>
+  );
+}
+
+/** One service's prices among the others on /pricing: the same cards, with the rest in short. */
+export function PriceGroup({
+  prices,
+  words,
+  service,
+}: {
+  prices: ServicePrices;
+  words: PriceWords;
+  /** With the name and address the page has now. */
+  service: { name: string; path: string };
+}) {
+  const id = prices.service;
+  const more = words.more.replaceAll('{service}', service.name).trim();
+  return (
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-28">
+      <PriceHead
+        id={`${id}-heading`}
+        name={service.name}
+        heading={prices.heading}
+        intro={prices.intro}
+        ticks={words.ticks}
+      />
+      <ServiceCards prices={prices} words={words} />
+      {prices.extras.length || prices.terms.length ? (
+        <div className="surface-card mt-8 divide-y divide-[var(--border)]">
+          {prices.extras.length ? (
+            <div className="p-6">
+              <Extras heading={prices.extrasHeading} extras={prices.extras} wide />
+            </div>
+          ) : null}
+          {prices.terms.length ? (
+            <details className="group px-6 py-5">
+              <summary className="font-display text-on-surface flex cursor-pointer list-none items-center justify-between gap-3 text-base font-extrabold [&::-webkit-details-marker]:hidden">
+                {words.terms_heading}
+                <Icon
+                  name="expand_more"
+                  size={22}
+                  className="shrink-0 transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <TermsList terms={prices.terms} />
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+      {more ? (
+        <p className="mt-6 text-center text-sm">
+          <Link
+            href={service.path}
+            className="text-brand-700 inline-flex items-center gap-1 font-semibold hover:underline"
+          >
+            {more}
+            <Icon name="arrow_forward" size={16} />
+          </Link>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+export function PriceHead({
+  id,
+  name,
+  heading,
+  intro,
+  ticks = '',
+}: {
+  id: string;
+  /** Above the heading, where a page has the prices of several services. */
+  name?: string;
+  heading: string;
+  intro: string;
+  ticks?: string;
+}) {
+  const shown = lines(ticks);
+  return (
+    <div className="mx-auto max-w-2xl text-center">
+      <h2
+        id={id}
+        className="font-display text-on-surface text-[26px] leading-tight font-extrabold text-balance sm:text-[32px]"
+      >
+        {name ? (
+          <>
+            <span className="text-brand-700 mb-2.5 block text-[13px] leading-snug tracking-[1.5px] uppercase">
+              {name}
+              <span className="sr-only">:</span>
+            </span>{' '}
+          </>
+        ) : null}
+        {heading}
+      </h2>
+      {intro ? (
+        <p className="mt-3 text-base leading-relaxed text-[var(--text-muted)]">
+          <InlineMarkdown text={intro} />
+        </p>
+      ) : null}
+      {shown.length ? (
+        <ul className="text-on-surface mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] font-semibold">
+          {shown.map((t, i) => (
+            <li key={i} className="inline-flex items-center gap-1.5">
+              <Icon name="check_circle" size={17} className="text-primary-container" />
+              {t}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** One or two cards keep a card's width, and four stand in pairs or in one row. */
+export function CardGrid({ count, children }: { count: number; children: ReactNode }) {
+  const columns =
+    count === 4
+      ? 'sm:grid-cols-2 xl:grid-cols-4'
+      : 'grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]';
+  const width = count === 1 ? 'mx-auto max-w-md' : count === 2 ? 'mx-auto max-w-3xl' : '';
+  return <div className={`mt-10 grid items-stretch gap-6 ${columns} ${width}`}>{children}</div>;
+}
+
+function ServiceCards({ prices, words }: { prices: ServicePrices; words: PriceWords }) {
+  return (
+    <>
+      <CardGrid count={prices.cards.length}>
+        {prices.cards.map((card) => (
+          <Card
+            key={card.slug}
+            card={card}
+            label={words.recommended}
+            actions={[
+              // Order pages are not for search results, so crawlers need not follow.
+              { label: card.button, href: orderPath(prices.service, card.slug), rel: 'nofollow' },
+            ]}
+          />
+        ))}
+      </CardGrid>
+      {prices.footnote ? (
+        <p className="mx-auto mt-6 max-w-3xl text-center text-sm text-[var(--text-muted)]">
+          {prices.footnote}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function Extras({
+  heading,
+  extras,
+  wide = false,
+}: {
+  heading: string;
+  extras: PriceExtra[];
+  /** In columns, for a box as wide as the page. */
+  wide?: boolean;
+}) {
+  return (
+    <>
+      <h3 className="font-display text-on-surface text-lg font-extrabold">{heading}</h3>
+      <dl
+        className={`mt-3 text-sm ${
+          wide
+            ? 'grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3 [&>div]:border-b [&>div]:border-[var(--border)]'
+            : 'divide-y divide-[var(--border)]'
+        }`}
+      >
+        {extras.map((e) => (
+          <div key={e.name} className="flex items-baseline justify-between gap-4 py-2.5">
+            <dt className="min-w-0 wrap-break-word">{e.name}</dt>
+            <dd className="text-on-surface shrink-0 font-bold">{e.price}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 
@@ -124,8 +273,21 @@ export function TermsList({ terms }: { terms: string[] }) {
   );
 }
 
-function Card({ card, href }: { card: PriceCard; href: string }) {
+/** A card's buttons: the first fills its width, a second stands under it in outline. */
+type CardAction = { label: string; href: string; rel?: string };
+
+export function Card({
+  card,
+  label,
+  actions,
+}: {
+  card: Omit<PriceCard, 'slug' | 'button'>;
+  /** On the recommended card. */
+  label: string;
+  actions: CardAction[];
+}) {
   const navy = card.recommended;
+  const shown = actions.filter((a) => a.label && a.href);
   const muted = navy ? 'text-white/75' : 'text-[var(--text-muted)]';
   return (
     <article
@@ -135,9 +297,9 @@ function Card({ card, href }: { card: PriceCard; href: string }) {
           : 'text-on-surface border-[var(--border)] bg-white shadow-sm'
       }`}
     >
-      {navy ? (
+      {navy && label ? (
         <p className="bg-hero-green-light text-hero-navy absolute -top-3 left-6 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wide uppercase">
-          Recommended
+          {label}
         </p>
       ) : null}
       <div className="flex items-center gap-3">
@@ -153,10 +315,15 @@ function Card({ card, href }: { card: PriceCard; href: string }) {
         </h3>
       </div>
       <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-display min-w-0 text-[38px] leading-none font-extrabold tracking-tight wrap-break-word">
+        {/* A price in words, such as "Quote on request", is smaller to stay on one line. */}
+        <span
+          className={`font-display min-w-0 font-extrabold tracking-tight wrap-break-word ${
+            card.price.length > 9 ? 'text-[26px] leading-[38px]' : 'text-[38px] leading-none'
+          }`}
+        >
           {card.price}
         </span>
-        <span className={`text-sm font-semibold ${muted}`}>{card.per}</span>
+        {card.per ? <span className={`text-sm font-semibold ${muted}`}>{card.per}</span> : null}
       </p>
       {card.body ? <p className={`mt-3 text-sm leading-relaxed ${muted}`}>{card.body}</p> : null}
 
@@ -188,19 +355,29 @@ function Card({ card, href }: { card: PriceCard; href: string }) {
         ))}
       </ul>
 
-      <Link
-        href={href}
-        // Order pages are not for search results, so crawlers need not follow.
-        rel="nofollow"
-        className={`${HUB_BUTTON} mt-auto w-full text-center ${
-          navy
-            ? 'bg-hero-green-light text-hero-navy hover:bg-white'
-            : 'bg-primary-container hover:bg-primary focus-visible:outline-primary-container! text-white'
-        }`}
-      >
-        {card.button}
-        <Icon name="arrow_forward" size={18} />
-      </Link>
+      {shown.length ? (
+        <div className="mt-auto flex flex-col gap-2.5">
+          {shown.map((a, i) => (
+            <Link
+              key={i}
+              href={a.href}
+              rel={a.rel}
+              className={`${HUB_BUTTON} w-full text-center ${
+                i
+                  ? navy
+                    ? 'border border-white/40 text-white hover:bg-white/10'
+                    : 'border-primary-container text-primary-container hover:bg-brand-50 focus-visible:outline-primary-container! border'
+                  : navy
+                    ? 'bg-hero-green-light text-hero-navy hover:bg-white'
+                    : 'bg-primary-container hover:bg-primary focus-visible:outline-primary-container! text-white'
+              }`}
+            >
+              {a.label}
+              {i ? null : <Icon name="arrow_forward" size={18} />}
+            </Link>
+          ))}
+        </div>
+      ) : null}
     </article>
   );
 }

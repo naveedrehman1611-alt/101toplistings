@@ -7,6 +7,7 @@ import {
   list,
   text,
   textarea,
+  toggle,
   type PageSpec,
 } from '../schema';
 
@@ -638,7 +639,7 @@ export const PRICING_PAGE = definePage({
       },
     }),
     plans: defineSection({
-      label: 'Part 1: business listing',
+      label: 'Business listing',
       description: 'The free and featured listing cards.',
       fields: {
         jump: text('Link at the top of the page', 'Business listing', { max: 40 }),
@@ -654,8 +655,21 @@ export const PRICING_PAGE = definePage({
             icon: icon('Icon', 'add_business'),
             name: text('Name', '', { max: 60 }),
             price: text('Price', '', { max: 40 }),
+            per: text('Per', '', {
+              max: 40,
+              hint: 'Shown next to the price, such as "per month". Leave blank for none.',
+            }),
             body: textarea('Description', '', { max: 400 }),
+            facts: textarea('Facts', '', {
+              max: 800,
+              hint: 'One per line, written as Label: value. Example: Featured label: Yes',
+            }),
             points: textarea('Included', '', { max: 800, hint: 'One point per line.' }),
+            recommended: toggle(
+              'Recommended (navy card)',
+              false,
+              'Only one card is shown as recommended: the first one ticked.',
+            ),
             primary: link('Main button', { label: '', href: '' }, 'Leave blank for none.'),
             secondary: link(
               'Second button (outlined)',
@@ -668,9 +682,12 @@ export const PRICING_PAGE = definePage({
               icon: 'add_business',
               name: 'Free listing',
               price: 'Free',
+              per: '',
               body: 'A standard business listing in the directory, reviewed before it goes live.',
+              facts: 'Place in the lists: Standard\nFeatured label: No\nContract: None',
               points:
                 'Your own listing page\nCategory and city placement\nEdit your details any time',
+              recommended: false,
               primary: { label: 'Create listing', href: '/register?next=/dashboard/listings/new' },
               secondary: { label: '', href: '' },
             },
@@ -678,9 +695,13 @@ export const PRICING_PAGE = definePage({
               icon: 'star',
               name: 'Featured listing',
               price: 'Quote on request',
+              per: '',
               body: 'Extra visibility: featured listings are shown first and are always labelled.',
+              facts:
+                'Place in the lists: Shown first\nFeatured label: Yes\nPrice: In writing first',
               points:
-                'Shown first in the directory, and on city, category and search pages\nListed on the featured businesses page\nA Featured label on your listing',
+                'Everything in Free listing\nShown first in the directory, and on city, category and search pages\nListed on the featured businesses page\nA Featured label on your listing',
+              recommended: true,
               primary: {
                 label: 'Request a quote',
                 href: '/contact?subject=partnership%20or%20advertising',
@@ -691,50 +712,21 @@ export const PRICING_PAGE = definePage({
         }),
       },
     }),
-    seo: defineSection({
-      label: 'Part 2: SEO and marketing',
-      description:
-        'A card for each service with prices. The prices come from Content → Service prices; the texts here go around them.',
+    other: defineSection({
+      label: 'Every other SEO service',
+      description: 'The box for the services without a package price.',
       fields: {
-        jump: text('Link at the top of the page', 'SEO and marketing', { max: 40 }),
-        heading: text('Heading', 'SEO and marketing', { max: 80 }),
-        intro: textarea(
-          'Short text',
-          'Pick a package, or start with the free audit. No contract, and no payment before you see the final price.',
-          { markdown: 'inline', max: 300 },
-        ),
-        from_label: text('Word before a price', 'From', { max: 20 }),
-        packages_button: text('Button on a service with prices', 'See packages', { max: 40 }),
-        ask_price: text('Shown when a service’s prices are hidden', 'Ask for a price', { max: 40 }),
-        other_name: text('Last card, name', 'Every other SEO service', { max: 60 }),
-        other_price: text('Last card, price', 'Free audit, then a written price', { max: 60 }),
-        other_body: textarea(
-          'Last card, text',
+        jump: text('Link at the top of the page', 'Other SEO services', { max: 40 }),
+        icon: icon('Icon', 'monitoring'),
+        heading: text('Heading', 'Every other SEO service', { max: 80 }),
+        price: text('Price', 'Free audit, then a written price', { max: 60 }),
+        body: textarea(
+          'Text',
           'Local, technical, on-page and ecommerce SEO depend on the state of your website. We check it first, then send you the price in writing.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
-        other_primary: link('Last card, main button', {
-          label: 'Get a free audit',
-          href: '/seo-audit',
-        }),
-        other_secondary: link('Last card, second button', {
-          label: 'View SEO services',
-          href: '/seo-services',
-        }),
-      },
-    }),
-    web: defineSection({
-      label: 'Part 3: websites',
-      description:
-        'A card for each website service. The prices come from Content → Service prices; the button and “From” words are shared with part 2.',
-      fields: {
-        jump: text('Link at the top of the page', 'Websites', { max: 40 }),
-        heading: text('Heading', 'Websites', { max: 80 }),
-        intro: textarea(
-          'Short text',
-          'A new website, or help with the one you have. The site and the domain are yours.',
-          { markdown: 'inline', max: 300 },
-        ),
+        primary: link('Main button', { label: 'Get a free audit', href: '/seo-audit' }),
+        secondary: link('Second button', { label: 'View SEO services', href: '/seo-services' }),
       },
     }),
     factors: defineSection({

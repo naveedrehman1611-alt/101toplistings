@@ -49,6 +49,14 @@ const ALL_TOOLS = 'every list of the free tools';
 /** Services with prices in Admin → Content → Service prices. */
 const hasPrices = (slug: string) => Object.hasOwn(CONTENT_PAGES.service_pricing.sections, slug);
 
+/** A service's price cards on the Pricing page. The part's key is the service's slug. */
+const priceCards = (slug: string): SitePart => ({
+  key: slug,
+  label: `Prices: ${label(`service_pricing.${slug}`)}`,
+  texts: [{ id: `service_pricing.${slug}`, shared: 'its service page and its order pages' }],
+  working: 'Each card leads to its order page.',
+});
+
 function serviceParts(s: ServicePage): SitePart[] {
   const mine = (...fields: string[]): PartText => ({ id: `service.${serviceKey(s.slug)}`, fields });
   const shared = (section: string): PartText => ({
@@ -79,6 +87,18 @@ function serviceParts(s: ServicePage): SitePart[] {
               {
                 id: `service_pricing.${s.slug}`,
                 shared: 'the Pricing page and the order pages',
+              },
+              {
+                id: 'service_template.prices',
+                fields: [
+                  'ticks',
+                  'recommended',
+                  'terms_heading',
+                  'help_heading',
+                  'help_body',
+                  'help_button',
+                ],
+                shared: 'the Pricing page and every service page with prices',
               },
             ],
             working: 'Each card leads to its order page.',
@@ -178,10 +198,22 @@ const MAIN: Record<string, SitePart[]> = {
     own('featured_businesses', 'listings', { working: 'A live list of businesses.' }),
   ],
   '/pricing': [
-    own('pricing', 'hero'),
+    {
+      key: 'hero',
+      label: 'Top of the page',
+      texts: [
+        { id: 'pricing.hero' },
+        {
+          id: 'service_template.prices',
+          fields: ['ticks', 'recommended', 'terms_heading', 'more'],
+          shared: 'every service page with prices',
+        },
+      ],
+    },
     own('pricing', 'plans'),
-    own('pricing', 'seo', { working: 'The prices come from Content → Service prices.' }),
-    own('pricing', 'web', { working: 'The prices come from Content → Service prices.' }),
+    ...['digital-marketing', 'content-marketing', 'link-building'].map(priceCards),
+    own('pricing', 'other'),
+    ...['web-development', 'wordpress-development'].map(priceCards),
     own('pricing', 'factors'),
   ],
   [TOOLS_BASE]: [

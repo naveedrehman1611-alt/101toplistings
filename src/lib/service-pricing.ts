@@ -2,6 +2,7 @@ import { cache } from 'react';
 import type { IconName } from '@/components/icon';
 import { getPageContent } from './content/get';
 import { lines } from './content/schema';
+import { slugify } from './form-data';
 import { dollars } from './order';
 
 /**
@@ -46,6 +47,13 @@ function pair(line: string, mark: string): [string, string] {
   return at < 0 ? [line, ''] : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
 }
 
+/** A card's "Label: value" lines. */
+export const factLines = (text: string) =>
+  lines(text).map((l) => {
+    const [label, value] = pair(l, ':');
+    return { label, value };
+  });
+
 /** Null for a service without prices, or whose prices are hidden in the admin. */
 export const getServicePrices = cache(async function getServicePrices(
   service: string,
@@ -57,19 +65,17 @@ export const getServicePrices = cache(async function getServicePrices(
 
   const recommended = c.cards.findIndex((card) => card.recommended && card.name && card.price);
   const cards = c.cards.flatMap((card, i) =>
-    card.name && card.price && card.slug
+    card.name && card.price
       ? [
           {
-            slug: card.slug,
+            // A new card gets its address when it is saved; until then the preview shows it too.
+            slug: card.slug || slugify(card.name) || `card-${i + 1}`,
             icon: card.icon,
             name: card.name,
             price: card.price,
             per: card.per,
             body: card.body,
-            facts: lines(card.facts).map((l) => {
-              const [label, value] = pair(l, ':');
-              return { label, value };
-            }),
+            facts: factLines(card.facts),
             points: lines(card.points),
             button: card.button || 'Order now',
             recommended: i === recommended,

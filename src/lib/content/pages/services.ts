@@ -439,6 +439,38 @@ const SERVICE_TEMPLATE_PAGE = definePage({
         count_many: text('Count label, several', 'Deliverables', { max: 30 }),
       },
     }),
+    prices: defineSection({
+      label: 'Words around the price cards',
+      description:
+        'The same on every service page with prices and on the Pricing page. The cards themselves are in Content → Service prices.',
+      hideable: false,
+      fields: {
+        ticks: textarea(
+          'Ticks above the cards',
+          'No payment now\nPrice in writing first\nWhatsApp or email',
+          { max: 300, hint: 'One per line. Leave blank for none.' },
+        ),
+        recommended: text('Label on the recommended card', 'Recommended', {
+          max: 30,
+          hint: 'Leave blank for no label. Which card it is, is chosen on the card.',
+        }),
+        more: text('Link under the cards on the Pricing page', 'More about {service}', {
+          max: 60,
+          hint: 'It opens the service’s own page, with the extras and terms. {service} becomes its name. Leave blank for none.',
+        }),
+        terms_heading: text('Heading over the terms', 'Before you order', { max: 80 }),
+        help_heading: text('Help box, heading', 'Not sure which one you need?', { max: 80 }),
+        help_body: textarea(
+          'Help box, text',
+          'Tell us the problem in your own words. We look at it and tell you which package fits, or if you need none. Asking is free.',
+          { max: 400 },
+        ),
+        help_button: text('Help box, button', 'Ask before you buy', {
+          max: 40,
+          hint: 'It opens the form where a visitor describes the problem. Leave blank for none.',
+        }),
+      },
+    }),
     steps: defineSection({
       label: 'How it works',
       fields: {
