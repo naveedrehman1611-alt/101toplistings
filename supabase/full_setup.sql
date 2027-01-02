@@ -1,12 +1,12 @@
--- full_setup.sql — every migration in supabase/migrations/, 0001 through 0025, in order.
+-- full_setup.sql — every migration in supabase/migrations/, 0001 through 0044, in order.
 --
 -- For rebuilding an EMPTY database in one step (paste into the Supabase SQL Editor
 -- and Run). It is not a migration and must not be run on a database that already
 -- has this schema: the create type / create table statements would fail.
 --
 -- Wrapped in one transaction, so a failure part-way leaves the database untouched.
--- Regenerate after adding a migration:
---   (header; for f in supabase/migrations/*.sql; do cat "$f"; done) > supabase/full_setup.sql
+-- Regenerate after adding a migration: this header, then every file in order without its
+-- own begin and commit, then one commit.
 
 begin;
 
@@ -92,6 +92,7 @@ create type audit_action as enum ('create', 'update', 'delete', 'approve', 'reje
 
 -- §7.5.5 sort options. Kept as an enum so the URL contract is explicit.
 create type listing_sort as enum ('nearest', 'newest', 'oldest', 'rating', 'alphabetical');
+
 
 -- =====================================================================
 -- 0002_taxonomy_and_geo.sql
@@ -233,6 +234,7 @@ create view location_slugs as
 
 -- Slugs must be unique across levels for the flat route to be unambiguous.
 -- Enforced by trigger in 0007 rather than a constraint, since it spans four tables.
+
 
 -- =====================================================================
 -- 0003_profiles_and_listings.sql
@@ -449,6 +451,7 @@ create table listing_amenities (
 
 create index listing_amenities_amenity_idx on listing_amenities(amenity_id);
 
+
 -- =====================================================================
 -- 0004_reviews_and_engagement.sql
 -- =====================================================================
@@ -508,6 +511,7 @@ create table claims (
 
 create index claims_status_idx  on claims(status, created_at desc);
 create index claims_listing_idx on claims(listing_id);
+
 
 -- =====================================================================
 -- 0005_blog.sql
@@ -571,6 +575,7 @@ create index blog_posts_published_idx on blog_posts(published_at desc) where is_
 create index blog_posts_category_idx  on blog_posts(category_id);
 create index blog_posts_featured_idx  on blog_posts(is_featured) where is_featured and is_published;
 create index blog_post_tags_tag_idx   on blog_post_tags(tag_id);
+
 
 -- =====================================================================
 -- 0006_cms_and_settings.sql
@@ -811,6 +816,7 @@ create table audit_logs (
 create index audit_logs_entity_idx on audit_logs(entity_type, entity_id, created_at desc);
 create index audit_logs_actor_idx  on audit_logs(actor_id, created_at desc);
 create index audit_logs_recent_idx on audit_logs(created_at desc);
+
 
 -- =====================================================================
 -- 0007_functions_and_views.sql
@@ -1121,6 +1127,7 @@ as $$
               5);
 $$;
 
+
 -- =====================================================================
 -- 0008_rls_policies.sql
 -- =====================================================================
@@ -1402,6 +1409,7 @@ create policy not_found_staff on not_found_log
 create policy audit_logs_staff_read on audit_logs
   for select using (has_min_role('admin'));
 
+
 -- =====================================================================
 -- 0009_security_hardening.sql
 -- =====================================================================
@@ -1452,6 +1460,7 @@ revoke execute on function recalc_listing_rating() from anon, authenticated;
 -- SRID definitions, no application data.
 revoke all on table spatial_ref_sys from anon, authenticated;
 
+
 -- =====================================================================
 -- 0010_profile_on_signup.sql
 -- =====================================================================
@@ -1488,6 +1497,7 @@ select u.id, 'user', split_part(u.email, '@', 1)
   left join public.profiles p on p.id = u.id
  where p.id is null;
 
+
 -- =====================================================================
 -- 0011_audit_log_insert_policy.sql
 -- =====================================================================
@@ -1503,6 +1513,7 @@ select u.id, 'user', split_part(u.email, '@', 1)
 create policy audit_logs_staff_insert on audit_logs
   for insert
   with check (has_min_role('moderator') and actor_id = auth.uid());
+
 
 -- =====================================================================
 -- 0012_search_performance.sql
@@ -1651,6 +1662,7 @@ begin
 end;
 $$;
 
+
 -- =====================================================================
 -- 0013_base_content.sql
 -- =====================================================================
@@ -1774,6 +1786,7 @@ select m.id, i.label, i.url, i.sort_order
   join menus m on m.location = i.location::menu_location and m.name = i.menu_name
  where not exists (select 1 from menu_items x where x.menu_id = m.id);
 
+
 -- =====================================================================
 -- 0014_review_author_name.sql
 -- =====================================================================
@@ -1790,6 +1803,7 @@ alter table reviews add column if not exists author_name text;
 alter table reviews drop constraint if exists reviews_author_name_length;
 alter table reviews add constraint reviews_author_name_length
   check (author_name is null or char_length(author_name) <= 80);
+
 
 -- =====================================================================
 -- 0015_media_storage.sql
@@ -1954,6 +1968,7 @@ create policy media_listing_photo_delete on media
     and (uploaded_by = auth.uid() or public.has_min_role('moderator'))
   );
 
+
 -- =====================================================================
 -- 0016_seo_redirects.sql
 -- =====================================================================
@@ -1993,6 +2008,7 @@ $$;
 -- the default PUBLIC grant is safe and actually takes effect.
 revoke all on function resolve_redirect(text) from public;
 grant execute on function resolve_redirect(text) to anon, authenticated;
+
 
 -- =====================================================================
 -- 0017_seed_pakistan_and_categories.sql
@@ -2094,6 +2110,7 @@ insert into categories (slug, name, description, sort_order, is_featured) values
   ('home-services',     'Home Services',        'Cleaning, pest control, movers and carpenters.',        220, false)
 on conflict (slug) do nothing;
 
+
 -- =====================================================================
 -- 0018_brand_name_and_new_pages.sql
 -- =====================================================================
@@ -2157,6 +2174,7 @@ select p.id, 'header', 'page_header'::section_type, 10,
  where p.slug = 'services'
 on conflict (page_id, section_key) do nothing;
 
+
 -- =====================================================================
 -- 0018_review_criteria.sql
 -- =====================================================================
@@ -2184,6 +2202,7 @@ alter table reviews add constraint reviews_rating_hospitality_range
 alter table reviews drop constraint if exists reviews_rating_pricing_range;
 alter table reviews add constraint reviews_rating_pricing_range
   check (rating_pricing is null or rating_pricing between 1 and 5);
+
 
 -- =====================================================================
 -- 0018_seed_uk_us_uae.sql
@@ -2304,6 +2323,7 @@ update cities    set is_featured = false
  where is_featured and region_id in (
    select r.id from regions r join countries c on c.id = r.country_id where c.slug = 'pakistan');
 
+
 -- =====================================================================
 -- 0019_profile_from_oauth.sql
 -- =====================================================================
@@ -2342,6 +2362,7 @@ begin
 end;
 $$;
 
+
 -- =====================================================================
 -- 0020_categories_for_uk_us_uae.sql
 -- =====================================================================
@@ -2371,6 +2392,7 @@ update categories c
   ) as v(slug, old_description, new_description)
  where c.slug = v.slug
    and c.description = v.old_description;
+
 
 -- =====================================================================
 -- 0021_smartbizdir_homepage.sql
@@ -3234,7 +3256,6 @@ select s.id, i.sort_order, i.ref_type,
   join pages p on p.id = s.page_id and p.slug = 'home'
  where not exists (select 1 from section_items x where x.section_id = s.id);
 
-commit;
 
 -- =====================================================================
 -- 0022_seo_strategy_urls.sql
@@ -3254,7 +3275,6 @@ commit;
 --
 -- Safe to re-run.
 
-begin;
 
 update seo_meta set route = '/business-directory'
  where route = '/listings'
@@ -3306,7 +3326,6 @@ update page_sections s set heading = null, subheading = null
    and s.heading = 'SEO services for local businesses'
    and s.subheading like '% helps businesses across Pakistan get found on Google%';
 
-commit;
 
 -- =====================================================================
 -- 0023_seed_europe.sql
@@ -3330,7 +3349,6 @@ commit;
 -- raises before an ON CONFLICT arbiter would be consulted.
 -- Coordinates are city centres, good enough for distance and "near me".
 
-begin;
 
 insert into countries (slug, name, iso2, iso3, phone_code, latitude, longitude)
 select c.slug, c.name, c.iso2, c.iso3, c.phone_code, c.lat, c.lng
@@ -3376,7 +3394,6 @@ select g.id, x.slug, x.name, x.lat, x.lng, x.featured
     on c.slug = x.country_slug and g.slug = x.region_slug
  where not exists (select 1 from location_slugs l where l.slug = x.slug);
 
-commit;
 
 -- =====================================================================
 -- 0024_header_menu_order.sql
@@ -3392,7 +3409,6 @@ commit;
 -- Safe to re-run, and it never overwrites an admin edit: a menu is changed only
 -- while it still holds exactly the links 0021 seeded (with 0022's URLs).
 
-begin;
 
 with pristine as (
   select m.id, d.location
@@ -3429,8 +3445,6 @@ select p.id, n.label, n.url, n.sort_order
     ('Free SEO Tools', '/free-tools',   40)
   ) as n(label, url, sort_order);
 
-commit;
-
 
 -- =====================================================================
 -- 0025_footer_trust_line.sql
@@ -3447,3 +3461,2751 @@ commit;
 insert into settings (key, value, "group") values
   ('footer.trust_line', to_jsonb(''::text), 'footer')
 on conflict (key) do nothing;
+
+
+-- =====================================================================
+-- 0026_brand_name_again.sql
+-- =====================================================================
+
+-- 0026 — one brand name, again
+--
+-- 0018 normalised every stored spelling to "RankYouSite", the name that matches
+-- the domain (rankyousite.com). Text edited in admin since then brought the old
+-- spellings back: the live Organization schema says "RankYourSite" and the home
+-- description says "Rank You Site". Search engines read those as different
+-- names, so this repeats 0018's renames with a pattern that also catches the
+-- half-spaced forms ("RankYou Site", "Rank YouSite"), and adds blog posts.
+--
+-- Safe to re-run: each update only touches text that still has an old spelling.
+
+update settings
+   set value = to_jsonb(regexp_replace(value #>> '{}', 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')),
+       updated_at = now()
+ where jsonb_typeof(value) = 'string'
+   and value #>> '{}' ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update page_sections
+   set heading    = regexp_replace(heading,    'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       subheading = regexp_replace(subheading, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       body       = regexp_replace(body,       'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       cta_label  = regexp_replace(cta_label,  'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       updated_at = now()
+ where concat_ws(' ', heading, subheading, body, cta_label) ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update seo_meta
+   set title       = regexp_replace(title,       'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       description = regexp_replace(description, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where concat_ws(' ', title, description) ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update menu_items
+   set label = regexp_replace(label, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where label ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update pages
+   set title = regexp_replace(title, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where title ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+update blog_posts
+   set title      = regexp_replace(title,      'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       standfirst = regexp_replace(standfirst, 'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi'),
+       body       = regexp_replace(body,       'Rank ?Your ?Site|Rank You ?Site|RankYou Site', 'RankYouSite', 'gi')
+ where concat_ws(' ', title, standfirst, body) ~* 'Rank ?Your ?Site|Rank You ?Site|RankYou Site';
+
+
+-- =====================================================================
+-- 0027_site_content.sql
+-- =====================================================================
+
+-- 0027 — site content overrides
+--
+-- Every piece of copy, every link and every image on the public pages has a
+-- default in code (src/lib/content/pages/*.ts). A row here overrides one
+-- section of one page: `key` is "<page>.<section>", such as "home.hero", and
+-- `data` holds the edited field values. Deleting a row restores the defaults,
+-- so the site renders the same with this table empty as it did before it
+-- existed. The field schema lives in code, not here, so the app validates
+-- every write and drops anything it does not recognise on read.
+--
+-- Safe to re-run.
+
+create table if not exists site_content (
+  key        text primary key check (key ~ '^[a-z0-9_-]+\.[a-z0-9_-]+$'),
+  data       jsonb not null default '{}'::jsonb,
+  is_enabled boolean not null default true,
+  updated_by uuid references profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table site_content enable row level security;
+
+-- World-readable: the public pages render it. Editors and above may change it,
+-- the same as the SEO manager.
+drop policy if exists site_content_public_read on site_content;
+create policy site_content_public_read on site_content for select using (true);
+
+drop policy if exists site_content_editor_write on site_content;
+create policy site_content_editor_write on site_content
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+
+-- =====================================================================
+-- 0028_final_link_urls_and_lowercase_slugs.sql
+-- =====================================================================
+
+-- 0028 — stored links point at final URLs; public slugs are lowercase
+--
+-- 1. Menu items, page section buttons, section items and the header CTA
+--    setting can hold URLs that answer with a redirect: the paths moved by
+--    next.config.ts (/listings, /categories, /services, /about-us, the
+--    WordPress /listing-category/... paths, the merged service pages), a
+--    trailing slash (Next.js 308s "/a/" to "/a"), and the sign-in-only listing
+--    form /dashboard/listings/new, seeded as "Add your business" in 0013 and
+--    as header.cta_url in 0021, which is a 307 to /login for every signed-out
+--    visitor and crawler. Each is rewritten to the page that answers 200; the
+--    listing form becomes /add-business, the public page that leads to it.
+--    The site also rewrites these at read time (src/lib/legacy-redirects.ts),
+--    so this only makes the stored data say what is rendered.
+--
+-- 2. Listing, category, city and blog post slugs are saved lowercase by the
+--    app (slugify), but rows imported or edited by hand may carry capitals,
+--    and audits flag those URLs. Each such slug is lowercased and a 301 from
+--    the old path is stored in `redirects`, so old links keep working. A row is
+--    left alone when its lowercase slug is already taken (another row in the
+--    same table, or, for cities, any location level: see the
+--    assert_location_slug_unique trigger in 0007), and when the slug has
+--    characters a URL would percent-encode, since the stored redirect source
+--    must match the encoded request path exactly.
+--
+-- Safe to re-run: every statement only touches rows that still need it.
+--
+-- Each step is one self-contained statement (no temp tables, no session-only
+-- functions), so it gives the same result whether the script runs as one
+-- transaction or the Supabase SQL Editor commits statement by statement.
+
+
+-- ---------------------------------------------------------------------------
+-- 1. Final URLs for stored links
+-- ---------------------------------------------------------------------------
+
+-- Mirrors LEGACY_REDIRECTS in src/lib/legacy-redirects.ts (and next.config.ts).
+create or replace function public.m0028_final_url(u text) returns text
+language plpgsql immutable as $$
+declare
+  path text;
+  rest text;
+begin
+  if u is null or u !~ '^/' or u ~ '^//' then
+    return u;
+  end if;
+  path := substring(u from '^[^?#]*');
+  rest := substr(u, length(path) + 1);
+  if length(path) > 1 then
+    path := regexp_replace(path, '/+$', '');
+    if path = '' then path := '/'; end if;
+  end if;
+  path := case
+    when path ~* '^/listing-category/[^/]+$' then regexp_replace(path, '^/listing-category/', '/category/', 'i')
+    when path ~* '^/listing-location/[^/]+$' then regexp_replace(path, '^/listing-location/', '/city/', 'i')
+    when lower(path) = '/listing-top-filter' then '/business-directory'
+    when lower(path) = '/listings' then '/business-directory'
+    when lower(path) = '/categories' then '/business-categories'
+    when lower(path) = '/services' then '/seo-services'
+    when lower(path) in ('/submission', '/dashboard/listings/new') then '/add-business'
+    when lower(path) = '/about-us' then '/about'
+    when lower(path) = '/contact-us' then '/contact'
+    when lower(path) in ('/seo-services/global-seo', '/seo-services/multilingual-seo')
+      then '/seo-services/international-seo'
+    when lower(path) = '/seo-services/seo-reseller' then '/seo-services/white-label-seo'
+    when lower(path) = '/seo-services/bespoke-seo' then '/seo-services/custom-seo'
+    when lower(path) = '/seo-services/seo-for-online-stores' then '/seo-services/ecommerce-seo'
+    when lower(path) = '/seo-services/nationwide-seo' then '/seo-services/multi-location-seo'
+    else path
+  end;
+  return path || rest;
+end;
+$$;
+
+update menu_items
+   set url = public.m0028_final_url(url)
+ where not is_external
+   and url is distinct from public.m0028_final_url(url);
+
+update page_sections
+   set cta_url = public.m0028_final_url(cta_url), updated_at = now()
+ where cta_url is distinct from public.m0028_final_url(cta_url);
+
+update section_items
+   set url = public.m0028_final_url(url)
+ where url is distinct from public.m0028_final_url(url);
+
+update settings
+   set value = to_jsonb(public.m0028_final_url(value #>> '{}'))
+ where key in ('header.cta_url', 'header.login_url', 'header.register_url')
+   and jsonb_typeof(value) = 'string'
+   and value #>> '{}' is distinct from public.m0028_final_url(value #>> '{}');
+
+drop function public.m0028_final_url(text);
+
+-- ---------------------------------------------------------------------------
+-- 2. Lowercase public slugs, with a 301 from each old path
+-- ---------------------------------------------------------------------------
+-- One statement per table. Every part of a statement reads the same snapshot,
+-- so `r` (the rows to rename, taken before any change) drives the rename, the
+-- repointing of stored redirects and menu links at the old path, and the new
+-- 301 from the old path. For cities the clash check covers every location
+-- level (location_slugs), matching the assert_location_slug_unique trigger.
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/listing/' || t.slug as old_path, '/listing/' || lower(t.slug) as new_path
+    from listings t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from listings o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update listings t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/category/' || t.slug as old_path, '/category/' || lower(t.slug) as new_path
+    from categories t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from categories o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update categories t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/city/' || t.slug as old_path, '/city/' || lower(t.slug) as new_path
+    from cities t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from location_slugs o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update cities t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+with r as (
+  select t.id, lower(t.slug) as new_slug,
+         '/blog/' || t.slug as old_path, '/blog/' || lower(t.slug) as new_path
+    from blog_posts t
+   where t.slug ~ '[A-Z]' and t.slug ~ '^[A-Za-z0-9._~-]+$'
+     and not exists (select 1 from blog_posts o where o.id <> t.id and lower(o.slug) = lower(t.slug))
+),
+renamed as (
+  update blog_posts t set slug = r.new_slug from r where t.id = r.id
+),
+repointed as (
+  update redirects d set destination = r.new_path from r where d.destination = r.old_path
+),
+menus as (
+  update menu_items m set url = r.new_path from r where m.url = r.old_path
+)
+insert into redirects (source, destination, status_code)
+select old_path, new_path, 301 from r
+on conflict (source) do nothing;
+
+
+-- =====================================================================
+-- 0029_listing_notifications_and_live_status.sql
+-- =====================================================================
+
+-- 0029 — listing notifications, live status and resubmission
+--
+-- 1. listing_owner_contacts(ids): the sign-in email of each listing's owner,
+--    for the "approved" and "not approved" emails. Emails live in auth.users,
+--    which the app cannot read, so this SECURITY DEFINER function reads them
+--    and returns rows only to moderators and above: anyone else gets nothing.
+--
+-- 2. Realtime on listings, so an owner's dashboard updates the moment a
+--    moderator approves or rejects their listing. Realtime applies the same
+--    RLS as a normal read: an owner receives changes to their own rows, the
+--    public only to approved rows, which they can already read.
+--
+-- 3. An owner may resubmit a rejected listing: the owner update policy now
+--    allows status rejected -> pending, and nothing else. Owners still can
+--    never approve, verify or feature their own listing.
+--
+-- Safe to re-run: every statement replaces or checks before it adds.
+-- Runs as-is in the Supabase SQL Editor.
+
+-- 1 -------------------------------------------------------------------------
+
+create or replace function public.listing_owner_contacts(p_ids uuid[])
+returns table (listing_id uuid, email text, display_name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.id, u.email::text, p.display_name
+    from public.listings l
+    join auth.users u on u.id = l.owner_user_id
+    left join public.profiles p on p.id = l.owner_user_id
+   where l.id = any(p_ids)
+     and public.has_min_role('moderator'::public.user_role);
+$$;
+
+revoke execute on function public.listing_owner_contacts(uuid[]) from public, anon;
+grant execute on function public.listing_owner_contacts(uuid[]) to authenticated;
+
+-- 2 -------------------------------------------------------------------------
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'listings'
+     ) then
+    alter publication supabase_realtime add table public.listings;
+  end if;
+end $$;
+
+-- 3 -------------------------------------------------------------------------
+
+drop policy if exists listings_owner_update on listings;
+
+create policy listings_owner_update on listings
+  for update
+  using (owner_user_id = auth.uid())
+  with check (
+    owner_user_id = auth.uid()
+    and (
+      status = (select l.status from listings l where l.id = listings.id)
+      or (
+        status = 'pending'
+        and (select l.status from listings l where l.id = listings.id) = 'rejected'
+      )
+    )
+    and verification = (select l.verification from listings l where l.id = listings.id)
+    and is_featured  = (select l.is_featured  from listings l where l.id = listings.id)
+  );
+
+
+-- =====================================================================
+-- 0030_listing_form_fields.sql
+-- =====================================================================
+
+-- 0030 — fields and drafts for the new listing form
+--
+-- 1. listings gets the form's new fields. All may stay empty, so every listing
+--    already on the site keeps working; what is required is checked by the form
+--    and the server, not here. requested_* hold the place a client typed under
+--    "Other": only staff use them, to pick or add the right city.
+--
+-- 2. public_listings, which every public page reads, gets services, the Google
+--    Maps link and the WhatsApp number with its digits masked. The full number
+--    and requested_* are left out on purpose.
+--
+-- 3. A client may save a draft and submit it later. Owners still can never
+--    approve, verify or feature their own listing.
+--
+-- Safe to re-run: every statement replaces or checks before it adds.
+-- Runs as-is in the Supabase SQL Editor.
+
+
+-- 1 -------------------------------------------------------------------------
+
+alter table listings
+  add column if not exists whatsapp          text,
+  add column if not exists services          text[] not null default '{}',
+  add column if not exists google_maps_url   text,
+  add column if not exists requested_country text,
+  add column if not exists requested_region  text,
+  add column if not exists requested_city    text;
+
+alter table listings drop constraint if exists listings_services_max;
+alter table listings add constraint listings_services_max check (cardinality(services) <= 15);
+
+-- 2 -------------------------------------------------------------------------
+
+-- The same rule as maskPhone() in src/lib/phone.ts: the first four digits stay,
+-- never more than half of them, and every later digit becomes a dot.
+create or replace function public.mask_phone(p_phone text)
+returns text
+language plpgsql
+immutable
+strict
+set search_path = ''
+as $$
+declare
+  visible integer := least(4, length(regexp_replace(p_phone, '\D', '', 'g')) / 2);
+  seen    integer := 0;
+  result  text := '';
+  ch      text;
+begin
+  foreach ch in array coalesce(string_to_array(p_phone, null), '{}') loop
+    if ch ~ '[0-9]' then
+      seen := seen + 1;
+      result := result || case when seen <= visible then ch else '•' end;
+    else
+      result := result || ch;
+    end if;
+  end loop;
+  return nullif(trim(result), '');
+end;
+$$;
+
+-- "create or replace" may only add columns at the end, which is all this does.
+create or replace view public_listings
+with (security_invoker = true)
+as
+  select
+    l.id, l.slug, l.name, l.tagline, l.description,
+    l.category_id, l.subcategory_id,
+    l.phone_primary, l.phone_secondary, l.email, l.website,
+    l.address, l.postal_code,
+    l.country_id, l.region_id, l.city_id, l.area_id,
+    l.latitude, l.longitude, l.geo,
+    l.social_links, l.is_featured,
+    l.rating_average, l.review_count,
+    l.seo_title, l.seo_description,
+    l.verification,
+    l.published_at, l.created_at, l.updated_at,
+    l.services, l.google_maps_url,
+    public.mask_phone(l.whatsapp) as whatsapp_masked
+  from listings l
+  where l.status = 'approved';
+
+-- 3 -------------------------------------------------------------------------
+
+drop policy if exists listings_owner_insert on listings;
+
+create policy listings_owner_insert on listings
+  for insert with check (
+    owner_user_id = auth.uid()
+    and status in ('draft', 'pending')
+    and verification = 'unverified'
+    and not is_featured
+  );
+
+drop policy if exists listings_owner_update on listings;
+
+create policy listings_owner_update on listings
+  for update
+  using (owner_user_id = auth.uid())
+  with check (
+    owner_user_id = auth.uid()
+    and (
+      status = (select l.status from listings l where l.id = listings.id)
+      or (
+        status = 'pending'
+        and (select l.status from listings l where l.id = listings.id) in ('draft', 'rejected')
+      )
+    )
+    and verification = (select l.verification from listings l where l.id = listings.id)
+    and is_featured  = (select l.is_featured  from listings l where l.id = listings.id)
+  );
+
+-- Amenities of a listing that is not live yet: its owner and staff must see
+-- what they ticked when they open the form again.
+drop policy if exists listing_amenities_read on listing_amenities;
+
+create policy listing_amenities_read on listing_amenities
+  for select using (exists (
+    select 1 from listings l where l.id = listing_id
+      and (l.status = 'approved' or l.owner_user_id = auth.uid() or has_min_role('moderator'))));
+
+
+-- PostgREST learns about the new columns at once.
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0031_more_locations.sql
+-- =====================================================================
+
+-- 0031 — more countries, states and cities
+--
+-- The listing form asks for a country, then a state, then a city. This adds the
+-- places it offers and the site did not have: 32 countries, 140 states and
+-- 225 cities. Nothing that exists is renamed, moved or removed.
+--
+-- Location slugs are unique across countries, states and cities (0007
+-- trigger), so a second place with the same name carries its state, as in
+-- portland-maine, and a state named like its city carries "-region" or
+-- "-state". Existing places are matched by name inside their country or state, whatever
+-- their slug.
+--
+-- Safe to re-run. "where not exists" rather than "on conflict", because the
+-- slug trigger raises before an ON CONFLICT arbiter would be consulted.
+
+
+insert into countries (slug, name, iso2, iso3, phone_code)
+select c.slug, c.name, c.iso2, c.iso3, '+' || c.dial
+  from (values
+    ('argentina', 'Argentina', 'AR', 'ARG', '54'),
+    ('austria', 'Austria', 'AT', 'AUT', '43'),
+    ('brazil', 'Brazil', 'BR', 'BRA', '55'),
+    ('china', 'China', 'CN', 'CHN', '86'),
+    ('colombia', 'Colombia', 'CO', 'COL', '57'),
+    ('czech-republic', 'Czech Republic', 'CZ', 'CZE', '420'),
+    ('egypt', 'Egypt', 'EG', 'EGY', '20'),
+    ('greece', 'Greece', 'GR', 'GRC', '30'),
+    ('hong-kong', 'Hong Kong', 'HK', 'HKG', '852'),
+    ('ireland', 'Ireland', 'IE', 'IRL', '353'),
+    ('israel', 'Israel', 'IL', 'ISR', '972'),
+    ('japan', 'Japan', 'JP', 'JPN', '81'),
+    ('kenya', 'Kenya', 'KE', 'KEN', '254'),
+    ('kuwait', 'Kuwait', 'KW', 'KWT', '965'),
+    ('lithuania', 'Lithuania', 'LT', 'LTU', '370'),
+    ('malaysia', 'Malaysia', 'MY', 'MYS', '60'),
+    ('mexico', 'Mexico', 'MX', 'MEX', '52'),
+    ('new-zealand', 'New Zealand', 'NZ', 'NZL', '64'),
+    ('nigeria', 'Nigeria', 'NG', 'NGA', '234'),
+    ('norway', 'Norway', 'NO', 'NOR', '47'),
+    ('oman', 'Oman', 'OM', 'OMN', '968'),
+    ('philippines', 'Philippines', 'PH', 'PHL', '63'),
+    ('portugal', 'Portugal', 'PT', 'PRT', '351'),
+    ('qatar', 'Qatar', 'QA', 'QAT', '974'),
+    ('saudi-arabia', 'Saudi Arabia', 'SA', 'SAU', '966'),
+    ('serbia', 'Serbia', 'RS', 'SRB', '381'),
+    ('south-africa', 'South Africa', 'ZA', 'ZAF', '27'),
+    ('south-korea', 'South Korea', 'KR', 'KOR', '82'),
+    ('sweden', 'Sweden', 'SE', 'SWE', '46'),
+    ('switzerland', 'Switzerland', 'CH', 'CHE', '41'),
+    ('thailand', 'Thailand', 'TH', 'THA', '66'),
+    ('turkey', 'Turkey', 'TR', 'TUR', '90')
+  ) as c(slug, name, iso2, iso3, dial)
+ where not exists (select 1 from location_slugs l where l.slug = c.slug)
+   and not exists (select 1 from countries x where x.iso2 = c.iso2 or lower(x.name) = lower(c.name));
+
+insert into regions (country_id, slug, name)
+select c.id, r.slug, r.name
+  from (values
+    ('argentina', 'buenos-aires-region', 'Buenos Aires'),
+    ('argentina', 'cordoba-region', 'Cordoba'),
+    ('argentina', 'santa-fe', 'Santa Fe'),
+    ('australia', 'victoria', 'Victoria'),
+    ('australia', 'western-australia', 'Western Australia'),
+    ('austria', 'salzburg-region', 'Salzburg'),
+    ('austria', 'styria', 'Styria'),
+    ('austria', 'vienna-region', 'Vienna'),
+    ('bangladesh', 'chattogram', 'Chattogram'),
+    ('bangladesh', 'khulna-region', 'Khulna'),
+    ('belgium', 'brussels-region', 'Brussels'),
+    ('brazil', 'amazonas', 'Amazonas'),
+    ('brazil', 'bahia', 'Bahia'),
+    ('brazil', 'ceara', 'Ceara'),
+    ('brazil', 'federal-district', 'Federal District'),
+    ('brazil', 'goias', 'Goias'),
+    ('brazil', 'parana', 'Parana'),
+    ('brazil', 'pernambuco', 'Pernambuco'),
+    ('brazil', 'rio-de-janeiro-state', 'Rio de Janeiro'),
+    ('brazil', 'rio-grande-do-norte', 'Rio Grande do Norte'),
+    ('brazil', 'rio-grande-do-sul', 'Rio Grande do Sul'),
+    ('brazil', 'santa-catarina', 'Santa Catarina'),
+    ('brazil', 'sao-paulo-state', 'Sao Paulo'),
+    ('canada', 'manitoba', 'Manitoba'),
+    ('china', 'beijing-region', 'Beijing'),
+    ('china', 'guangdong', 'Guangdong'),
+    ('china', 'shanghai-region', 'Shanghai'),
+    ('china', 'zhejiang', 'Zhejiang'),
+    ('colombia', 'antioquia', 'Antioquia'),
+    ('colombia', 'bogota-region', 'Bogota'),
+    ('colombia', 'valle-del-cauca', 'Valle del Cauca'),
+    ('czech-republic', 'moravian-silesian', 'Moravian-Silesian'),
+    ('czech-republic', 'prague-region', 'Prague'),
+    ('czech-republic', 'south-moravian', 'South Moravian'),
+    ('denmark', 'copenhagen-region', 'Copenhagen'),
+    ('egypt', 'alexandria-region', 'Alexandria'),
+    ('egypt', 'cairo-region', 'Cairo'),
+    ('egypt', 'giza-region', 'Giza'),
+    ('france', 'lyon-region', 'Lyon'),
+    ('france', 'paris-region', 'Paris'),
+    ('germany', 'bavaria', 'Bavaria'),
+    ('germany', 'berlin-state', 'Berlin'),
+    ('germany', 'hamburg-state', 'Hamburg'),
+    ('germany', 'hesse', 'Hesse'),
+    ('germany', 'north-rhine-westphalia', 'North Rhine-Westphalia'),
+    ('greece', 'attica', 'Attica'),
+    ('greece', 'central-macedonia', 'Central Macedonia'),
+    ('greece', 'crete', 'Crete'),
+    ('hong-kong', 'hong-kong-region', 'Hong Kong'),
+    ('india', 'andaman-and-nicobar-islands', 'Andaman and Nicobar Islands'),
+    ('india', 'chhattisgarh', 'Chhattisgarh'),
+    ('india', 'tamil-nadu', 'Tamil Nadu'),
+    ('indonesia', 'east-java', 'East Java'),
+    ('indonesia', 'west-java', 'West Java'),
+    ('ireland', 'cork-region', 'Cork'),
+    ('ireland', 'dublin-region', 'Dublin'),
+    ('israel', 'haifa-district', 'Haifa District'),
+    ('israel', 'jerusalem-district', 'Jerusalem District'),
+    ('israel', 'tel-aviv-district', 'Tel Aviv District'),
+    ('italy', 'milan-region', 'Milan'),
+    ('italy', 'rome-region', 'Rome'),
+    ('japan', 'kyoto-region', 'Kyoto'),
+    ('japan', 'osaka-region', 'Osaka'),
+    ('japan', 'tokyo-region', 'Tokyo'),
+    ('kenya', 'kisumu-region', 'Kisumu'),
+    ('kenya', 'mombasa-region', 'Mombasa'),
+    ('kenya', 'nairobi-region', 'Nairobi'),
+    ('kuwait', 'kuwait-city-region', 'Kuwait City'),
+    ('lithuania', 'vilnius-county', 'Vilnius County'),
+    ('malaysia', 'kuala-lumpur-region', 'Kuala Lumpur'),
+    ('malaysia', 'penang-region', 'Penang'),
+    ('mexico', 'jalisco', 'Jalisco'),
+    ('mexico', 'mexico-city-state', 'Mexico City'),
+    ('mexico', 'nuevo-leon', 'Nuevo Leon'),
+    ('netherlands', 'north-brabant', 'North Brabant'),
+    ('netherlands', 'south-holland', 'South Holland'),
+    ('new-zealand', 'auckland-region', 'Auckland'),
+    ('new-zealand', 'christchurch-region', 'Christchurch'),
+    ('new-zealand', 'wellington-region', 'Wellington'),
+    ('nigeria', 'federal-capital-territory', 'Federal Capital Territory'),
+    ('nigeria', 'kano-state', 'Kano'),
+    ('nigeria', 'lagos-state', 'Lagos'),
+    ('norway', 'oslo-region', 'Oslo'),
+    ('oman', 'dhofar', 'Dhofar'),
+    ('oman', 'muscat-region', 'Muscat'),
+    ('oman', 'north-al-batinah', 'North Al Batinah'),
+    ('philippines', 'cebu-region', 'Cebu'),
+    ('philippines', 'manila-region', 'Manila'),
+    ('poland', 'lesser-poland', 'Lesser Poland'),
+    ('portugal', 'braga-region', 'Braga'),
+    ('portugal', 'lisbon-region', 'Lisbon'),
+    ('portugal', 'porto-region', 'Porto'),
+    ('qatar', 'doha-region', 'Doha'),
+    ('russia', 'moscow-region', 'Moscow'),
+    ('russia', 'saint-petersburg-region', 'Saint Petersburg'),
+    ('russia', 'tatarstan', 'Tatarstan'),
+    ('saudi-arabia', 'jeddah-region', 'Jeddah'),
+    ('saudi-arabia', 'riyadh-region', 'Riyadh'),
+    ('serbia', 'pirot-district', 'Pirot District'),
+    ('south-africa', 'cape-town-region', 'Cape Town'),
+    ('south-africa', 'durban-region', 'Durban'),
+    ('south-africa', 'johannesburg-region', 'Johannesburg'),
+    ('south-korea', 'busan-region', 'Busan'),
+    ('south-korea', 'incheon-region', 'Incheon'),
+    ('south-korea', 'seoul-region', 'Seoul'),
+    ('sweden', 'stockholm-region', 'Stockholm'),
+    ('switzerland', 'geneva-region', 'Geneva'),
+    ('switzerland', 'zurich-region', 'Zurich'),
+    ('thailand', 'bangkok-region', 'Bangkok'),
+    ('thailand', 'chiang-mai-region', 'Chiang Mai'),
+    ('thailand', 'phuket-region', 'Phuket'),
+    ('turkey', 'ankara-region', 'Ankara'),
+    ('turkey', 'istanbul-region', 'Istanbul'),
+    ('turkey', 'izmir-region', 'Izmir'),
+    ('united-states', 'alabama', 'Alabama'),
+    ('united-states', 'alaska', 'Alaska'),
+    ('united-states', 'arkansas', 'Arkansas'),
+    ('united-states', 'connecticut', 'Connecticut'),
+    ('united-states', 'iowa', 'Iowa'),
+    ('united-states', 'kansas', 'Kansas'),
+    ('united-states', 'kentucky', 'Kentucky'),
+    ('united-states', 'maine', 'Maine'),
+    ('united-states', 'michigan', 'Michigan'),
+    ('united-states', 'minnesota', 'Minnesota'),
+    ('united-states', 'mississippi', 'Mississippi'),
+    ('united-states', 'missouri', 'Missouri'),
+    ('united-states', 'montana', 'Montana'),
+    ('united-states', 'nebraska', 'Nebraska'),
+    ('united-states', 'new-hampshire', 'New Hampshire'),
+    ('united-states', 'north-dakota', 'North Dakota'),
+    ('united-states', 'oklahoma', 'Oklahoma'),
+    ('united-states', 'rhode-island', 'Rhode Island'),
+    ('united-states', 'south-dakota', 'South Dakota'),
+    ('united-states', 'utah', 'Utah'),
+    ('united-states', 'vermont', 'Vermont'),
+    ('united-states', 'west-virginia', 'West Virginia'),
+    ('united-states', 'wisconsin', 'Wisconsin'),
+    ('united-states', 'wyoming', 'Wyoming'),
+    ('vietnam', 'hanoi-region', 'Hanoi'),
+    ('vietnam', 'ho-chi-minh-city-region', 'Ho Chi Minh City')
+  ) as r(country_slug, slug, name)
+  join countries c on c.slug = r.country_slug
+ where not exists (select 1 from location_slugs l where l.slug = r.slug)
+   and not exists (
+     select 1 from regions x where x.country_id = c.id and lower(x.name) = lower(r.name));
+
+insert into cities (region_id, slug, name)
+select g.id, x.slug, x.name
+  from (values
+    ('united-kingdom', 'England', 'birmingham', 'Birmingham'),
+    ('united-kingdom', 'England', 'bristol', 'Bristol'),
+    ('united-kingdom', 'England', 'leeds', 'Leeds'),
+    ('united-kingdom', 'England', 'liverpool', 'Liverpool'),
+    ('united-kingdom', 'England', 'sheffield', 'Sheffield'),
+    ('united-kingdom', 'Scotland', 'edinburgh', 'Edinburgh'),
+    ('united-kingdom', 'Scotland', 'glasgow', 'Glasgow'),
+    ('australia', 'Queensland', 'brisbane', 'Brisbane'),
+    ('australia', 'Queensland', 'gold-coast', 'Gold Coast'),
+    ('australia', 'Victoria', 'melbourne', 'Melbourne'),
+    ('australia', 'Western Australia', 'perth', 'Perth'),
+    ('bangladesh', 'Chattogram', 'chittagong', 'Chittagong'),
+    ('bangladesh', 'Dhaka', 'dhaka', 'Dhaka'),
+    ('bangladesh', 'Khulna', 'khulna', 'Khulna'),
+    ('belgium', 'Brussels', 'brussels', 'Brussels'),
+    ('canada', 'Alberta', 'edmonton', 'Edmonton'),
+    ('canada', 'British Columbia', 'vancouver', 'Vancouver'),
+    ('canada', 'Manitoba', 'winnipeg', 'Winnipeg'),
+    ('canada', 'Ontario', 'aurora', 'Aurora'),
+    ('canada', 'Ontario', 'hamilton', 'Hamilton'),
+    ('canada', 'Ontario', 'ottawa', 'Ottawa'),
+    ('canada', 'Ontario', 'vaughan', 'Vaughan'),
+    ('denmark', 'Copenhagen', 'copenhagen', 'Copenhagen'),
+    ('france', 'Lyon', 'lyon', 'Lyon'),
+    ('france', 'Paris', 'paris', 'Paris'),
+    ('germany', 'Baden-Württemberg', 'stuttgart', 'Stuttgart'),
+    ('germany', 'Bavaria', 'munich', 'Munich'),
+    ('germany', 'Berlin', 'berlin', 'Berlin'),
+    ('germany', 'Hamburg', 'hamburg', 'Hamburg'),
+    ('germany', 'Hesse', 'frankfurt', 'Frankfurt'),
+    ('germany', 'North Rhine-Westphalia', 'cologne', 'Cologne'),
+    ('germany', 'North Rhine-Westphalia', 'dusseldorf', 'Düsseldorf'),
+    ('india', 'Andaman and Nicobar Islands', 'port-blair', 'Port Blair'),
+    ('india', 'Chhattisgarh', 'raipur', 'Raipur'),
+    ('india', 'Delhi', 'delhi-city', 'Delhi'),
+    ('india', 'Gujarat', 'ankleshwar', 'Ankleshwar'),
+    ('india', 'Maharashtra', 'pune', 'Pune'),
+    ('india', 'Tamil Nadu', 'chennai', 'Chennai'),
+    ('india', 'Tamil Nadu', 'madurai', 'Madurai'),
+    ('india', 'West Bengal', 'bally', 'Bally'),
+    ('indonesia', 'East Java', 'surabaya', 'Surabaya'),
+    ('indonesia', 'West Java', 'bandung', 'Bandung'),
+    ('italy', 'Milan', 'milan', 'Milan'),
+    ('italy', 'Rome', 'rome', 'Rome'),
+    ('netherlands', 'North Brabant', 'eindhoven', 'Eindhoven'),
+    ('netherlands', 'South Holland', 'rotterdam', 'Rotterdam'),
+    ('netherlands', 'South Holland', 'the-hague', 'The Hague'),
+    ('netherlands', 'Utrecht', 'utrecht-city', 'Utrecht'),
+    ('pakistan', 'Punjab', 'arifwala', 'Arifwala'),
+    ('poland', 'Lesser Poland', 'krakow', 'Krakow'),
+    ('poland', 'Pomeranian Voivodeship', 'gdansk', 'Gdansk'),
+    ('russia', 'Moscow', 'moscow', 'Moscow'),
+    ('russia', 'Saint Petersburg', 'saint-petersburg', 'Saint Petersburg'),
+    ('russia', 'Tatarstan', 'kazan', 'Kazan'),
+    ('spain', 'Catalonia', 'barcelona', 'Barcelona'),
+    ('united-arab-emirates', 'Abu Dhabi', 'abu-dhabi', 'Abu Dhabi'),
+    ('united-states', 'Alabama', 'birmingham-alabama', 'Birmingham'),
+    ('united-states', 'Alabama', 'decatur', 'Decatur'),
+    ('united-states', 'Alaska', 'anchorage', 'Anchorage'),
+    ('united-states', 'Arkansas', 'little-rock', 'Little Rock'),
+    ('united-states', 'California', 'arcadia', 'Arcadia'),
+    ('united-states', 'California', 'carson', 'Carson'),
+    ('united-states', 'California', 'fresno', 'Fresno'),
+    ('united-states', 'California', 'huntington-beach', 'Huntington Beach'),
+    ('united-states', 'California', 'sacramento', 'Sacramento'),
+    ('united-states', 'California', 'san-bernardino', 'San Bernardino'),
+    ('united-states', 'California', 'san-diego', 'San Diego'),
+    ('united-states', 'California', 'san-jose', 'San Jose'),
+    ('united-states', 'Colorado', 'colorado-springs', 'Colorado Springs'),
+    ('united-states', 'Colorado', 'denver', 'Denver'),
+    ('united-states', 'Connecticut', 'hartford', 'Hartford'),
+    ('united-states', 'Delaware', 'wilmington', 'Wilmington'),
+    ('united-states', 'Florida', 'boca-raton', 'Boca Raton'),
+    ('united-states', 'Florida', 'jacksonville', 'Jacksonville'),
+    ('united-states', 'Florida', 'tampa', 'Tampa'),
+    ('united-states', 'Florida', 'wellington', 'Wellington'),
+    ('united-states', 'Georgia', 'savannah', 'Savannah'),
+    ('united-states', 'Georgia', 'tucker', 'Tucker'),
+    ('united-states', 'Hawaii', 'honolulu', 'Honolulu'),
+    ('united-states', 'Idaho', 'boise', 'Boise'),
+    ('united-states', 'Illinois', 'highland-park', 'Highland Park'),
+    ('united-states', 'Kansas', 'wichita', 'Wichita'),
+    ('united-states', 'Kentucky', 'louisville', 'Louisville'),
+    ('united-states', 'Maine', 'portland-maine', 'Portland'),
+    ('united-states', 'Maryland', 'baltimore', 'Baltimore'),
+    ('united-states', 'Massachusetts', 'south-easton', 'South Easton'),
+    ('united-states', 'Michigan', 'detroit', 'Detroit'),
+    ('united-states', 'Minnesota', 'minneapolis', 'Minneapolis'),
+    ('united-states', 'Mississippi', 'jackson', 'Jackson'),
+    ('united-states', 'Missouri', 'ellisville', 'Ellisville'),
+    ('united-states', 'Missouri', 'kansas-city', 'Kansas City'),
+    ('united-states', 'Missouri', 'st-louis', 'St. Louis'),
+    ('united-states', 'Montana', 'billings', 'Billings'),
+    ('united-states', 'Nebraska', 'omaha', 'Omaha'),
+    ('united-states', 'New Hampshire', 'manchester-new-hampshire', 'Manchester'),
+    ('united-states', 'New Jersey', 'newark', 'Newark'),
+    ('united-states', 'New York', 'buffalo', 'Buffalo'),
+    ('united-states', 'North Carolina', 'charlotte', 'Charlotte'),
+    ('united-states', 'North Carolina', 'raleigh', 'Raleigh'),
+    ('united-states', 'North Dakota', 'fargo', 'Fargo'),
+    ('united-states', 'Ohio', 'cincinnati', 'Cincinnati'),
+    ('united-states', 'Ohio', 'woodmere', 'Woodmere'),
+    ('united-states', 'Oklahoma', 'oklahoma-city', 'Oklahoma City'),
+    ('united-states', 'Pennsylvania', 'philadelphia-pennsylvania', 'Philadelphia'),
+    ('united-states', 'Pennsylvania', 'pittsburgh', 'Pittsburgh'),
+    ('united-states', 'Rhode Island', 'providence', 'Providence'),
+    ('united-states', 'South Carolina', 'anderson', 'Anderson'),
+    ('united-states', 'South Carolina', 'charleston', 'Charleston'),
+    ('united-states', 'South Dakota', 'sioux-falls', 'Sioux Falls'),
+    ('united-states', 'Tennessee', 'johnson-city', 'Johnson City'),
+    ('united-states', 'Tennessee', 'memphis', 'Memphis'),
+    ('united-states', 'Texas', 'lewisville', 'Lewisville'),
+    ('united-states', 'Texas', 'san-antonio', 'San Antonio'),
+    ('united-states', 'Utah', 'salt-lake-city', 'Salt Lake City'),
+    ('united-states', 'Vermont', 'burlington', 'Burlington'),
+    ('united-states', 'Virginia', 'richmond', 'Richmond'),
+    ('united-states', 'Virginia', 'virginia-beach', 'Virginia Beach'),
+    ('united-states', 'Washington', 'spokane', 'Spokane'),
+    ('united-states', 'West Virginia', 'charleston-west-virginia', 'Charleston'),
+    ('united-states', 'Wisconsin', 'milwaukee', 'Milwaukee'),
+    ('united-states', 'Wyoming', 'cheyenne', 'Cheyenne'),
+    ('united-states', 'Wyoming', 'sheridan', 'Sheridan'),
+    ('vietnam', 'Đà Nẵng', 'da-nang-city', 'Da Nang'),
+    ('vietnam', 'Hanoi', 'hanoi', 'Hanoi'),
+    ('vietnam', 'Ho Chi Minh City', 'ho-chi-minh-city', 'Ho Chi Minh City'),
+    ('argentina', 'Buenos Aires', 'buenos-aires', 'Buenos Aires'),
+    ('argentina', 'Cordoba', 'cordoba', 'Cordoba'),
+    ('argentina', 'Santa Fe', 'rosario', 'Rosario'),
+    ('austria', 'Salzburg', 'salzburg', 'Salzburg'),
+    ('austria', 'Styria', 'graz', 'Graz'),
+    ('austria', 'Vienna', 'vienna', 'Vienna'),
+    ('brazil', 'Amazonas', 'manaus', 'Manaus'),
+    ('brazil', 'Bahia', 'salvador', 'Salvador'),
+    ('brazil', 'Bahia', 'vitoria-da-conquista', 'Vitoria da Conquista'),
+    ('brazil', 'Ceara', 'fortaleza', 'Fortaleza'),
+    ('brazil', 'Federal District', 'brasilia', 'Brasilia'),
+    ('brazil', 'Goias', 'goiania', 'Goiania'),
+    ('brazil', 'Parana', 'cascavel', 'Cascavel'),
+    ('brazil', 'Parana', 'curitiba', 'Curitiba'),
+    ('brazil', 'Parana', 'foz-do-iguacu', 'Foz do Iguacu'),
+    ('brazil', 'Pernambuco', 'recife', 'Recife'),
+    ('brazil', 'Rio de Janeiro', 'rio-de-janeiro', 'Rio de Janeiro'),
+    ('brazil', 'Rio de Janeiro', 'volta-redonda', 'Volta Redonda'),
+    ('brazil', 'Rio Grande do Norte', 'natal', 'Natal'),
+    ('brazil', 'Rio Grande do Sul', 'porto-alegre', 'Porto Alegre'),
+    ('brazil', 'Santa Catarina', 'florianopolis', 'Florianopolis'),
+    ('brazil', 'Sao Paulo', 'itaquaquecetuba', 'Itaquaquecetuba'),
+    ('brazil', 'Sao Paulo', 'mogi-das-cruzes', 'Mogi das Cruzes'),
+    ('brazil', 'Sao Paulo', 'piracicaba', 'Piracicaba'),
+    ('brazil', 'Sao Paulo', 'ribeirao-preto', 'Ribeirao Preto'),
+    ('brazil', 'Sao Paulo', 'sao-bernardo-do-campo', 'Sao Bernardo do Campo'),
+    ('brazil', 'Sao Paulo', 'sao-jose-dos-campos', 'Sao Jose dos Campos'),
+    ('brazil', 'Sao Paulo', 'sao-paulo', 'Sao Paulo'),
+    ('china', 'Beijing', 'beijing', 'Beijing'),
+    ('china', 'Guangdong', 'guangzhou', 'Guangzhou'),
+    ('china', 'Guangdong', 'shenzhen', 'Shenzhen'),
+    ('china', 'Guangdong', 'zhuhai', 'Zhuhai'),
+    ('china', 'Shanghai', 'shanghai', 'Shanghai'),
+    ('china', 'Zhejiang', 'jinhua', 'Jinhua'),
+    ('china', 'Zhejiang', 'ningbo', 'Ningbo'),
+    ('colombia', 'Antioquia', 'medellin', 'Medellin'),
+    ('colombia', 'Bogota', 'bogota', 'Bogota'),
+    ('colombia', 'Valle del Cauca', 'cali', 'Cali'),
+    ('czech-republic', 'Moravian-Silesian', 'ostrava', 'Ostrava'),
+    ('czech-republic', 'Prague', 'prague', 'Prague'),
+    ('czech-republic', 'South Moravian', 'brno', 'Brno'),
+    ('egypt', 'Alexandria', 'alexandria', 'Alexandria'),
+    ('egypt', 'Cairo', 'cairo', 'Cairo'),
+    ('egypt', 'Giza', 'giza', 'Giza'),
+    ('greece', 'Attica', 'athens', 'Athens'),
+    ('greece', 'Central Macedonia', 'thessaloniki', 'Thessaloniki'),
+    ('greece', 'Crete', 'heraklion', 'Heraklion'),
+    ('hong-kong', 'Hong Kong', 'hong-kong-city', 'Hong Kong'),
+    ('ireland', 'Cork', 'cork', 'Cork'),
+    ('ireland', 'Dublin', 'dublin', 'Dublin'),
+    ('israel', 'Haifa District', 'haifa', 'Haifa'),
+    ('israel', 'Jerusalem District', 'jerusalem', 'Jerusalem'),
+    ('israel', 'Tel Aviv District', 'tel-aviv', 'Tel Aviv'),
+    ('japan', 'Kyoto', 'kyoto', 'Kyoto'),
+    ('japan', 'Osaka', 'osaka', 'Osaka'),
+    ('japan', 'Tokyo', 'tokyo', 'Tokyo'),
+    ('kenya', 'Kisumu', 'kisumu', 'Kisumu'),
+    ('kenya', 'Mombasa', 'mombasa', 'Mombasa'),
+    ('kenya', 'Nairobi', 'nairobi', 'Nairobi'),
+    ('kuwait', 'Kuwait City', 'kuwait-city', 'Kuwait City'),
+    ('lithuania', 'Vilnius County', 'vilnius', 'Vilnius'),
+    ('malaysia', 'Kuala Lumpur', 'kuala-lumpur', 'Kuala Lumpur'),
+    ('malaysia', 'Penang', 'penang', 'Penang'),
+    ('mexico', 'Jalisco', 'guadalajara', 'Guadalajara'),
+    ('mexico', 'Mexico City', 'mexico-city', 'Mexico City'),
+    ('mexico', 'Nuevo Leon', 'monterrey', 'Monterrey'),
+    ('new-zealand', 'Auckland', 'auckland', 'Auckland'),
+    ('new-zealand', 'Christchurch', 'christchurch', 'Christchurch'),
+    ('new-zealand', 'Wellington', 'wellington-city', 'Wellington'),
+    ('nigeria', 'Federal Capital Territory', 'abuja', 'Abuja'),
+    ('nigeria', 'Kano', 'kano', 'Kano'),
+    ('nigeria', 'Lagos', 'lagos', 'Lagos'),
+    ('norway', 'Oslo', 'oslo', 'Oslo'),
+    ('oman', 'Dhofar', 'salalah', 'Salalah'),
+    ('oman', 'Muscat', 'muscat', 'Muscat'),
+    ('oman', 'North Al Batinah', 'sohar', 'Sohar'),
+    ('philippines', 'Cebu', 'cebu', 'Cebu'),
+    ('philippines', 'Manila', 'manila', 'Manila'),
+    ('portugal', 'Braga', 'braga', 'Braga'),
+    ('portugal', 'Lisbon', 'lisbon', 'Lisbon'),
+    ('portugal', 'Porto', 'porto', 'Porto'),
+    ('qatar', 'Doha', 'doha', 'Doha'),
+    ('saudi-arabia', 'Jeddah', 'jeddah', 'Jeddah'),
+    ('saudi-arabia', 'Riyadh', 'riyadh', 'Riyadh'),
+    ('serbia', 'Pirot District', 'pirot', 'Pirot'),
+    ('south-africa', 'Cape Town', 'cape-town', 'Cape Town'),
+    ('south-africa', 'Durban', 'durban', 'Durban'),
+    ('south-africa', 'Johannesburg', 'johannesburg', 'Johannesburg'),
+    ('south-korea', 'Busan', 'busan', 'Busan'),
+    ('south-korea', 'Incheon', 'incheon', 'Incheon'),
+    ('south-korea', 'Seoul', 'seoul', 'Seoul'),
+    ('sweden', 'Stockholm', 'stockholm', 'Stockholm'),
+    ('switzerland', 'Geneva', 'geneva', 'Geneva'),
+    ('switzerland', 'Zurich', 'zurich', 'Zurich'),
+    ('thailand', 'Bangkok', 'bangkok', 'Bangkok'),
+    ('thailand', 'Chiang Mai', 'chiang-mai', 'Chiang Mai'),
+    ('thailand', 'Phuket', 'phuket', 'Phuket'),
+    ('turkey', 'Ankara', 'ankara', 'Ankara'),
+    ('turkey', 'Istanbul', 'istanbul', 'Istanbul'),
+    ('turkey', 'Izmir', 'izmir', 'Izmir')
+  ) as x(country_slug, region_name, slug, name)
+  join countries c on c.slug = x.country_slug
+  join regions g on g.country_id = c.id and lower(g.name) = lower(x.region_name)
+ where not exists (select 1 from location_slugs l where l.slug = x.slug)
+   and not exists (
+     select 1 from cities y where y.region_id = g.id and lower(y.name) = lower(x.name));
+
+
+-- =====================================================================
+-- 0032_categories_and_amenities.sql
+-- =====================================================================
+
+-- 0032 — Sports & Fitness subcategories, "Other" in every category, amenities
+--
+-- The listing form needs a subcategory for every business and a list of
+-- amenities to tick. Sports & Fitness was the one top-level category without
+-- subcategories, and a business that fits none can now choose "Other".
+-- All of it is ordinary content: admin can rename or delete any row.
+--
+-- Safe to re-run: a slug that exists is left exactly as it is.
+
+
+insert into categories (parent_id, slug, name, sort_order)
+select p.id, c.slug, c.name, c.sort_order
+  from (values
+    ('gyms',              'Gyms',              10),
+    ('fitness-centers',   'Fitness Centers',   20),
+    ('martial-arts',      'Martial Arts',      30),
+    ('personal-trainers', 'Personal Trainers', 40),
+    ('yoga-pilates',      'Yoga & Pilates',    50),
+    ('sports-clubs',      'Sports Clubs',      60),
+    ('swimming-pools',    'Swimming Pools',    70),
+    ('sports-shops',      'Sports Shops',      80)
+  ) as c(slug, name, sort_order)
+  join categories p on p.slug = 'sports-fitness'
+on conflict (slug) do nothing;
+
+-- Last in each category. The slug carries the category's, as slugs are unique.
+insert into categories (parent_id, slug, name, sort_order)
+select p.id, 'other-' || p.slug, 'Other', 1000
+  from categories p
+ where p.parent_id is null
+on conflict (slug) do nothing;
+
+insert into amenities (slug, name, icon, sort_order) values
+  ('free-wi-fi',            'Free Wi-Fi',            'check_circle',  10),
+  ('parking',               'Parking',               'check_circle',  20),
+  ('wheelchair-accessible', 'Wheelchair accessible', 'check_circle',  30),
+  ('air-conditioning',      'Air conditioning',      'check_circle',  40),
+  ('restrooms',             'Restrooms',             'check_circle',  50),
+  ('prayer-area',           'Prayer area',           'check_circle',  60),
+  ('family-friendly',       'Family friendly',       'check_circle',  70),
+  ('pet-friendly',          'Pet friendly',          'check_circle',  80),
+  ('card-payments',         'Card payments',         'check_circle',  90),
+  ('online-payments',       'Online payments',       'check_circle', 100),
+  ('home-delivery',         'Home delivery',         'check_circle', 110),
+  ('takeaway',              'Takeaway',              'check_circle', 120),
+  ('online-booking',        'Online booking',        'check_circle', 130),
+  ('walk-ins-welcome',      'Walk-ins welcome',      'check_circle', 140),
+  ('free-consultation',     'Free consultation',     'check_circle', 150),
+  ('emergency-service',     'Emergency service',     'check_circle', 160)
+on conflict (slug) do nothing;
+
+
+-- =====================================================================
+-- 0033_blog_editor.sql
+-- =====================================================================
+
+-- 0033 — blog editor
+--
+-- 1. blog_posts keeps the new editor's article in content (jsonb). body stays
+--    as it is: a post whose content is empty is still shown from body, and the
+--    old text is there if it is ever needed again.
+--
+-- 2. blog_authors: the author shown on the page. profiles are sign-in accounts
+--    and closed to the public, so the public name, photo and bio live here.
+--    blog_posts.author_id still records which account created the post.
+--
+-- 3. blog_related_posts (chosen by the editor) and blog_snippets (reusable
+--    blocks).
+--
+-- 4. blog_uses_of_media(): which posts use an image.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create table if not exists blog_authors (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (length(trim(name)) between 1 and 120),
+  role        text,
+  bio         text,
+  photo_id    uuid references media(id) on delete set null,
+  profile_url text,
+  is_active   boolean not null default true,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists blog_related_posts (
+  post_id         uuid not null references blog_posts(id) on delete cascade,
+  related_post_id uuid not null references blog_posts(id) on delete cascade,
+  sort_order      integer not null default 0,
+  primary key (post_id, related_post_id),
+  check (post_id <> related_post_id)
+);
+
+create index if not exists blog_related_posts_related_idx on blog_related_posts(related_post_id);
+
+create table if not exists blog_snippets (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (length(trim(name)) between 1 and 120),
+  content    jsonb not null,
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table blog_posts
+  add column if not exists content          jsonb,
+  add column if not exists og_image_id      uuid references media(id) on delete set null,
+  add column if not exists byline_author_id uuid references blog_authors(id) on delete set null,
+  add column if not exists focus_keyword    text;
+
+create index if not exists blog_posts_byline_author_idx on blog_posts(byline_author_id);
+
+drop trigger if exists blog_authors_updated_touch on blog_authors;
+create trigger blog_authors_updated_touch before update on blog_authors
+  for each row execute function touch_updated_at();
+
+drop trigger if exists blog_snippets_updated_touch on blog_snippets;
+create trigger blog_snippets_updated_touch before update on blog_snippets
+  for each row execute function touch_updated_at();
+
+alter table blog_authors       enable row level security;
+alter table blog_related_posts enable row level security;
+alter table blog_snippets      enable row level security;
+
+drop policy if exists blog_authors_public_read on blog_authors;
+create policy blog_authors_public_read on blog_authors
+  for select using (true);
+
+drop policy if exists blog_authors_editor_write on blog_authors;
+create policy blog_authors_editor_write on blog_authors
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists blog_related_posts_read on blog_related_posts;
+create policy blog_related_posts_read on blog_related_posts
+  for select using (exists (
+    select 1 from blog_posts b where b.id = post_id and (b.is_published or has_min_role('editor'))));
+
+drop policy if exists blog_related_posts_write on blog_related_posts;
+create policy blog_related_posts_write on blog_related_posts
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists blog_snippets_editor_all on blog_snippets;
+create policy blog_snippets_editor_all on blog_snippets
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+grant select on blog_authors, blog_related_posts to anon;
+grant select, insert, update, delete on blog_authors, blog_related_posts, blog_snippets to authenticated;
+
+-- Titles of the posts and names of the saved blocks that use an image, so the
+-- media library can refuse to delete it. Runs with the caller's own rights.
+create or replace function blog_uses_of_media(p_media uuid)
+returns setof text
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select b.title from public.blog_posts b
+   where b.cover_image_id = p_media
+      or b.og_image_id = p_media
+      or b.content::text like '%"' || p_media::text || '"%'
+  union all
+  select s.name from public.blog_snippets s
+   where s.content::text like '%"' || p_media::text || '"%'
+$$;
+
+revoke all on function blog_uses_of_media(uuid) from public, anon;
+grant execute on function blog_uses_of_media(uuid) to authenticated;
+
+
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0034_testimonials_and_site_reviews.sql
+-- =====================================================================
+
+-- 0034 — testimonials, reviews of the website, footer settings
+--
+-- 1. testimonials: what companies we worked with say. Written by staff only,
+--    shown on the home page.
+--
+-- 2. site_reviews: what a person adding a listing thinks of this website. One
+--    per person, approved by staff. Nothing but the average and the number of
+--    approved ones is public, through site_rating(). Separate from reviews,
+--    which are about a business, and from testimonials.
+--
+-- 3. Settings the footer needs, and the switch for the review step.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create table if not exists testimonials (
+  id           uuid primary key default gen_random_uuid(),
+  person_name  text not null check (length(trim(person_name)) between 1 and 120),
+  quote        text not null check (length(trim(quote)) between 1 and 1000),
+  rating       smallint not null default 5 check (rating between 1 and 5),
+  company_name text,
+  company_url  text,
+  company_does text,
+  photo_id     uuid references media(id) on delete set null,
+  logo_id      uuid references media(id) on delete set null,
+  is_published boolean not null default true,
+  sort_order   integer not null default 0,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create index if not exists testimonials_shown_idx on testimonials(sort_order) where is_published;
+
+create table if not exists site_reviews (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid() references profiles(id) on delete cascade,
+  listing_id   uuid references listings(id) on delete set null,
+  author_name  text,
+  rating       smallint not null check (rating between 1 and 5),
+  body         text check (length(body) <= 500),
+  status       review_status not null default 'pending',
+  moderated_by uuid references profiles(id) on delete set null,
+  moderated_at timestamptz,
+  created_at   timestamptz not null default now(),
+  unique (user_id)
+);
+
+create index if not exists site_reviews_status_idx on site_reviews(status, created_at desc);
+
+drop trigger if exists testimonials_updated_touch on testimonials;
+create trigger testimonials_updated_touch before update on testimonials
+  for each row execute function touch_updated_at();
+
+alter table testimonials enable row level security;
+alter table site_reviews enable row level security;
+
+drop policy if exists testimonials_public_read on testimonials;
+create policy testimonials_public_read on testimonials
+  for select using (is_published or has_min_role('editor'));
+
+drop policy if exists testimonials_editor_write on testimonials;
+create policy testimonials_editor_write on testimonials
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists site_reviews_own_read on site_reviews;
+create policy site_reviews_own_read on site_reviews
+  for select using (user_id = auth.uid());
+
+-- Always starts as pending: nobody can approve their own.
+drop policy if exists site_reviews_own_insert on site_reviews;
+create policy site_reviews_own_insert on site_reviews
+  for insert with check (
+    user_id = auth.uid() and status = 'pending'
+    and moderated_by is null and moderated_at is null);
+
+drop policy if exists site_reviews_staff_all on site_reviews;
+create policy site_reviews_staff_all on site_reviews
+  for all using (has_min_role('moderator')) with check (has_min_role('moderator'));
+
+grant select on testimonials to anon;
+revoke all on site_reviews from anon;
+grant select, insert, update, delete on testimonials, site_reviews to authenticated;
+
+create or replace function site_rating()
+returns table (average numeric, total bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select avg(r.rating), count(*) from public.site_reviews r where r.status = 'approved'
+$$;
+
+revoke all on function site_rating() from public;
+grant execute on function site_rating() to anon, authenticated;
+
+insert into settings (key, value, "group") values
+  ('footer.about', to_jsonb('A business directory and SEO services for businesses worldwide. Connecting customers with trusted local businesses.'::text), 'footer'),
+  ('contact.phone', to_jsonb('+923077139528'::text), 'contact'),
+  ('contact.whatsapp', to_jsonb('+923077139528'::text), 'contact'),
+  ('site_reviews.ask', 'true'::jsonb, 'general')
+on conflict (key) do nothing;
+
+
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0035_blocked_email_domains.sql
+-- =====================================================================
+
+-- 0035 — email domains that listings may not use
+--
+-- Checking that a domain exists does not stop someone who registers their own
+-- to send junk listings, so staff can block a domain by name. Only staff can
+-- read the list; the listing form asks email_domain_blocked(), which answers
+-- yes or no. A blocked domain covers its subdomains. Existing listings are not
+-- touched.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create table if not exists blocked_email_domains (
+  domain     text primary key
+             check (domain = lower(domain) and domain ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$' and length(domain) <= 253),
+  note       text check (length(note) <= 200),
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+alter table blocked_email_domains enable row level security;
+
+drop policy if exists blocked_email_domains_staff_all on blocked_email_domains;
+create policy blocked_email_domains_staff_all on blocked_email_domains
+  for all using (has_min_role('moderator')) with check (has_min_role('moderator'));
+
+revoke all on blocked_email_domains from anon;
+grant select, insert, update, delete on blocked_email_domains to authenticated;
+
+create or replace function email_domain_blocked(p_domain text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.blocked_email_domains b
+    where lower(p_domain) = b.domain
+       or right(lower(p_domain), length(b.domain) + 1) = '.' || b.domain
+  )
+$$;
+
+revoke all on function email_domain_blocked(text) from public, anon;
+grant execute on function email_domain_blocked(text) to authenticated;
+
+
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0036_site_review_settings.sql
+-- =====================================================================
+
+-- 0036 — settings for reviews of the website
+--
+-- site_reviews.stars_required: whether the listing form insists on stars. It
+-- is separate from site_reviews.ask (0034), which shows or hides the step.
+-- site_reviews.trustpilot_url: our Trustpilot page, linked from the home page
+-- badge and the approval email. Blank means no link.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+insert into settings (key, value, "group") values
+  ('site_reviews.stars_required', 'false'::jsonb, 'general'),
+  ('site_reviews.trustpilot_url', to_jsonb(''::text), 'general')
+on conflict (key) do nothing;
+
+
+-- =====================================================================
+-- 0037_country_code_russia.sql
+-- =====================================================================
+
+-- 0037 — the country code behind Russia's flag
+--
+-- The homepage draws each country's flag from countries.iso2. Russia was the
+-- one country saved without a code. A code an admin has typed is kept.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+update countries set iso2 = 'RU'
+where slug = 'russia' and coalesce(trim(iso2), '') = '';
+
+
+-- =====================================================================
+-- 0038_redirects_and_404_log.sql
+-- =====================================================================
+
+-- R18 and R19: old listing addresses keep working, and broken URLs are logged.
+-- Re-runnable: create or replace, drop trigger if exists, guarded updates.
+
+-- 1. A public listing whose address changes leaves a permanent redirect behind.
+--    A trigger rather than app code, so it holds for every way a slug can change
+--    and for moderators, who may edit listings but not redirects.
+create or replace function listing_slug_redirect()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  old_path constant text := '/listing/' || old.slug;
+  new_path constant text := '/listing/' || new.slug;
+begin
+  -- The new address is a page now, so nothing may redirect away from it.
+  -- Changing A to B and back to A would loop without this.
+  delete from redirects where source = new_path;
+  -- Older addresses go straight to the new one instead of through this one.
+  update redirects set destination = new_path where destination = old_path;
+  insert into redirects (source, destination, status_code)
+  values (old_path, new_path, 301)
+  on conflict (source) do update
+    set destination = excluded.destination, status_code = excluded.status_code;
+  return null;
+end;
+$$;
+
+revoke all on function listing_slug_redirect() from public, anon, authenticated;
+
+drop trigger if exists listings_slug_redirect on listings;
+create trigger listings_slug_redirect
+  after update of slug on listings
+  for each row
+  -- Only an address the public could open is worth a redirect.
+  when (old.slug is distinct from new.slug and old.status = 'approved' and new.status = 'approved')
+  execute function listing_slug_redirect();
+
+-- 2. The 404 log. Migration 0016 left it out because any visitor can ask for any
+--    URL, which would let the table grow without end. This keeps it to 5,000
+--    addresses: at the limit, the oldest one that was asked for only once goes.
+--    Visitors can only run this function; the table itself stays closed to them.
+create or replace function log_not_found(p_path text)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  -- What follows "?" can hold personal details, so it is never stored.
+  clean constant text := split_part(split_part(p_path, '?', 1), '#', 1);
+begin
+  if clean is null or clean !~ '^/' or length(clean) > 500 then
+    return;
+  end if;
+
+  update not_found_log set hits = hits + 1, last_seen = now() where path = clean;
+  if found then
+    return;
+  end if;
+
+  if (select count(*) from not_found_log) >= 5000 then
+    delete from not_found_log
+     where path = (select path from not_found_log
+                    order by (hits > 1), last_seen
+                    limit 1);
+  end if;
+
+  insert into not_found_log (path) values (clean)
+  on conflict (path) do update set hits = not_found_log.hits + 1, last_seen = now();
+end;
+$$;
+
+revoke all on function log_not_found(text) from public;
+grant execute on function log_not_found(text) to anon, authenticated;
+
+-- 3. The default meta description no longer offers guest posting. A text that an
+--    admin has already changed is left alone.
+update settings
+   set value = to_jsonb('Discover local businesses, list your business free, and grow online with SEO, local SEO, digital marketing and link building services.'::text)
+ where key = 'seo.default_description'
+   and value #>> '{}' ilike '%guest post%';
+
+
+-- =====================================================================
+-- 0039_seo_texts.sql
+-- =====================================================================
+
+-- R38: SEO titles, descriptions, page copy and introductions, as agreed in the plan.
+-- Written into the same tables the admin panel edits. Every change is guarded by
+-- the old text: whatever an admin has changed since is left alone, and running
+-- this twice changes nothing the second time.
+
+-- ---------------------------------------------------------------------------
+-- 1. Meta titles and descriptions (seo_meta). A route with no row still shows
+--    the default in the code, which is the old text.
+-- ---------------------------------------------------------------------------
+
+create temporary table seo_fix (
+  route text primary key, old_title text, new_title text, old_description text, new_description text
+) on commit drop;
+
+insert into seo_fix values
+  ('/',
+   'RankYouSite – Free Business Listing Site & SEO Services',
+   'RankYouSite – Free Business Listing Site & SEO Agency',
+   null,
+   null),
+  ('/business-directory',
+   'Free World Business Directory by Category & City',
+   'Free Business Directory by Category & City',
+   null,
+   null),
+  ('/add-business',
+   'Add Free Listing – Submit Your Free Business Listing',
+   'Add Your Business for Free in Minutes',
+   null,
+   null),
+  ('/business-categories',
+   'Business Categories | Find Companies by Industry',
+   'Business Categories: Companies by Industry',
+   'Browse businesses by industry and category. Discover companies, services, and local providers in the directory.',
+   'Browse business categories to find companies, services and local providers by industry, or add your business to the category that fits it best.'),
+  ('/locations',
+   'Business Directory by Country & City',
+   'Businesses by Location: Country & City',
+   'Find businesses by country and city, or list your company to improve online visibility and reach customers worldwide.',
+   'Find businesses by location: browse by country and city, or list your company so customers nearby can find it.'),
+  ('/digital-marketing',
+   'Digital Marketing & SEO Services for Small Businesses',
+   'Digital Marketing Services for Small Business',
+   null,
+   null),
+  ('/web-development-services',
+   'Web Development Services | Fast, SEO-Ready Websites',
+   'Web Development Services | SEO-Ready Websites',
+   'Custom websites built in React, Next.js and WordPress by an SEO agency: fast, mobile-friendly and SEO-ready from launch, plus ecommerce, redesigns and care.',
+   'Web development services in React, Next.js and WordPress from an SEO agency: fast, mobile-friendly, SEO-ready sites, plus ecommerce, redesigns and care.'),
+  ('/seo-audit',
+   'SEO Audit | Find & Fix Website SEO Issues',
+   'Free SEO Audit Tools to Check Your Website',
+   'Check technical, on-page, content, internal linking, and authority issues with a practical SEO audit built for growth.',
+   'Run a free SEO audit with our browser tools: check speed, mobile, meta tags, keywords and schema, or ask our team for a full audit of your website.'),
+  ('/blog',
+   'Business, SEO & Digital Marketing Blog',
+   'SEO Blog: Guides for Local Business Growth',
+   'A business directory, SEO and digital marketing blog: practical guides on listings, local visibility, rankings and growing your business online.',
+   'An SEO blog for business owners: practical guides on business listings, local visibility, rankings and digital marketing from the RankYouSite team.'),
+  ('/about',
+   'About | Free Business Directory & SEO Agency',
+   'About RankYouSite | Free Listings & SEO Agency',
+   null,
+   null),
+  ('/contact',
+   'Contact Us | SEO Services & Business Listings',
+   'Contact RankYouSite | Listings, SEO & Support',
+   'Contact us about SEO services, digital marketing, business listings, listing corrections and partnerships. Send a message and we will get back to you.',
+   'Contact RankYouSite about SEO, digital marketing, business listings, corrections or partnerships. Send a message and we will get back to you.'),
+  ('/blog/business-directory',
+   'Business Directory Guides | Listings & Local Visibility',
+   'Business Listing Guides for Local Visibility',
+   'Guides to business directories: how business listings and citations help customers find you, and how to get your business found online.',
+   'Business listing guides: how directories and citations help customers find you, and how to get your business found online.'),
+  ('/free-tools/keyword-density-checker',
+   'Free Keyword Density Checker — Top Phrases & Density',
+   'Free Keyword Density Checker & Top Phrases',
+   'Paste text or HTML to see word count, top one-, two- and three-word phrases and keyword density. Runs in your browser, free, no signup.',
+   'Free keyword density checker: paste text or HTML to see word count, top one-, two- and three-word phrases and density. Runs in your browser, no signup.'),
+  ('/free-tools/meta-tag-generator',
+   'Meta Tag Generator & Google SERP Preview (Free)',
+   'Free Meta Tag Generator & Google Preview',
+   'Write SEO titles and meta descriptions with a live Google preview, pixel-width counters and ready-to-paste meta, Open Graph and Twitter tags.',
+   'Free meta tag generator with a live Google preview, pixel-width counters and ready-to-paste meta, Open Graph and Twitter tags. No signup.'),
+  ('/free-tools/mobile-friendly-test',
+   'Mobile Friendly Test — Free Mobile Site Test Tool',
+   'Free Mobile-Friendly Test for Any Website',
+   'Is your website mobile-friendly? Check the viewport, font sizes, tap targets, content width and mobile Core Web Vitals, with a phone screenshot. Free, no signup.',
+   'Free mobile-friendly test: check the viewport, font sizes, tap targets, content width and mobile Core Web Vitals, with a phone screenshot. No signup.'),
+  ('/free-tools/robots-txt-generator',
+   'Free Robots.txt Generator — Control Google & AI Bots',
+   'Free Robots.txt Generator for Google & AI Bots',
+   'Build a valid robots.txt in seconds. Block admin pages, add sitemaps, and choose which search engines and AI bots like GPTBot or ClaudeBot can crawl.',
+   'Free robots.txt generator: block admin pages, add sitemaps and choose which search engines and AI bots, such as GPTBot or ClaudeBot, can crawl.'),
+  ('/free-tools/schema-markup-generator',
+   'Free Schema Markup Generator — JSON-LD for 8 Types',
+   'Free Schema Markup Generator (JSON-LD)',
+   'Generate valid JSON-LD schema for LocalBusiness, Organization, Article, Product, FAQ, HowTo, Event and Breadcrumbs. Live validation, copy or download. Free.',
+   'Free schema markup generator: valid JSON-LD for LocalBusiness, Organization, Article, Product, FAQ, HowTo, Event and Breadcrumbs, with live validation.'),
+  ('/free-tools/website-speed-test',
+   'Free Website Speed Test — Core Web Vitals & Lighthouse',
+   'Free Website Speed Test & Core Web Vitals',
+   'Test any page’s speed on mobile and desktop. Get Lighthouse scores, Core Web Vitals (LCP, INP, CLS), real-user data and a prioritised list of fixes. Free.',
+   'Free website speed test for mobile and desktop: Lighthouse scores, Core Web Vitals (LCP, INP, CLS), real-user data and a prioritised list of fixes.'),
+  ('/seo-services/content-marketing',
+   'Content Marketing Services | Content That Ranks & Converts',
+   'Content Marketing Services That Earn Traffic',
+   null,
+   null),
+  ('/seo-services/ecommerce-seo',
+   'Ecommerce SEO Services | Category, Product, Feeds',
+   'Ecommerce SEO Services for Online Stores',
+   null,
+   null),
+  ('/seo-services/home-services-seo',
+   'Home Services SEO | Fencing, Landscaping & Restoration',
+   'Home Services SEO for Local Trades',
+   null,
+   null),
+  ('/seo-services/international-seo',
+   'International SEO Services | Hreflang & Global Setup',
+   'International SEO Services & Hreflang Setup',
+   null,
+   null),
+  ('/seo-services/multi-location-seo',
+   'Multi-Location SEO | SEO for Brands With Many Branches',
+   'Multi-Location SEO for Brands With Branches',
+   'Multi-location SEO for brands with many branches or service areas: location pages at scale, consistent listings and reporting for each location and the whole brand.',
+   'Multi-location SEO for brands with many branches or service areas: location pages at scale, consistent listings and reporting for every location.'),
+  ('/seo-services/professional-firms-seo',
+   'Professional Firms SEO | Build Expertise Online',
+   'Professional Firms SEO That Shows Expertise',
+   null,
+   null),
+  ('/seo-services/saas-seo',
+   'SaaS SEO Services | Grow Trials and Demo Requests',
+   'SaaS SEO Services for Trials and Demos',
+   null,
+   null),
+  ('/seo-services/seo-migration',
+   'SEO Migration Services | Keep Rankings After a Site Move',
+   'SEO Migration Services to Protect Rankings',
+   null,
+   null),
+  ('/seo-services/seo-penalty-removal',
+   'SEO Penalty Removal Services | Google Penalty Recovery',
+   'SEO Penalty Removal & Google Recovery',
+   'Diagnose and recover from Google manual actions and algorithmic drops: backlink and content clean-up, reconsideration requests and prevention advice.',
+   'SEO penalty removal for Google manual actions and algorithm drops: backlink and content clean-up, reconsideration requests and prevention advice.'),
+  ('/seo-services/shopify-seo',
+   'Shopify SEO Services | Grow Organic Store Sales',
+   'Shopify SEO Services to Grow Store Sales',
+   null,
+   null),
+  ('/seo-services/small-business-seo',
+   'Small Business SEO Services | Practical Plans That Fit',
+   'Small Business SEO Services With Simple Plans',
+   'SEO for small businesses with limited time and budget: a short priority list covering your profile, key pages and reviews, so effort goes where it pays.',
+   'Small business SEO for limited time and budget: a short priority list covering your profile, key pages and reviews, so effort goes where it pays.'),
+  ('/seo-services/technical-seo',
+   'Technical SEO Services | Fix & Grow Your Website',
+   'Technical SEO Services | Fix Your Website',
+   null,
+   null),
+  ('/seo-services/wordpress-seo',
+   'WordPress SEO Services | Themes, Plugins, Speed',
+   'WordPress SEO Services | Themes & Speed',
+   null,
+   null),
+  ('/web-development-services/ecommerce-website-development',
+   'Ecommerce Website Development | Shops Built to Sell',
+   'Ecommerce Website Development That Sells',
+   null,
+   null),
+  ('/web-development-services/nextjs-react-development',
+   'Next.js Development Services | Fast React Websites',
+   'Next.js Development Services for Fast Sites',
+   null,
+   null),
+  ('/web-development-services/wordpress-development',
+   'WordPress Development Services | Custom, Fast Sites',
+   'WordPress Development Services | Fast Sites',
+   null,
+   null),
+  ('/claim-business',
+   null,
+   null,
+   'Claim your business listing to manage its details, photos and opening hours. Find your business, submit a claim, and our team verifies it before handing over control.',
+   'Claim your business listing to manage its details, photos and opening hours. Find your business and submit a claim. Our team verifies it before handover.'),
+  ('/free-tools/url-slug-generator',
+   null,
+   null,
+   'Turn titles into clean, SEO-friendly URL slugs. Handles accents, apostrophes, Urdu and other scripts, stop words and length limits. Bulk mode included.',
+   'Free URL slug generator: turn titles into clean, SEO-friendly slugs. Handles accents, apostrophes, Urdu and other scripts, stop words and whole lists.'),
+  ('/seo-services/aeo-services',
+   null,
+   null,
+   'Answer engine optimization shapes pages to win featured snippets, People Also Ask boxes and direct answers, backed by clean structured data and clear content.',
+   'AEO services shape your pages to win featured snippets, People Also Ask boxes and direct answers, with clear content and clean structured data.'),
+  ('/seo-services/geo-services',
+   null,
+   null,
+   'Generative engine optimization improves how AI assistants and AI Overviews understand, mention and cite your brand, built on entity clarity and trusted sources.',
+   'GEO services improve how AI assistants and AI Overviews understand, mention and cite your brand, through clear entities, strong pages and trusted sources.'),
+  ('/seo-services/on-page-seo',
+   null,
+   null,
+   'Build stronger pages with search intent research, keyword targeting, clear content structure, internal links, titles and meta descriptions that earn clicks.',
+   'On-page SEO services: search intent research, keyword targeting, clear structure, internal links, and titles and descriptions that earn clicks.'),
+  ('/seo-services/seo-for-dentists',
+   null,
+   null,
+   'Dental SEO for practices of any size: treatment pages, emergency and new-patient searches, map visibility and reviews that fill the appointment book.',
+   'SEO for dentists and dental practices: treatment pages, emergency and new-patient searches, map visibility and reviews that fill the appointment book.'),
+  ('/seo-services/white-label-seo',
+   null,
+   null,
+   'We do the SEO work under your agency’s brand, from audits to link building, and deliver unbranded reports so you keep the client and the relationship.',
+   'White label SEO services under your agency’s brand, from audits to link building, with unbranded reports so you keep the client and the relationship.');
+
+update seo_meta m
+   set title = case when f.new_title is not null and coalesce(m.title, f.old_title) = f.old_title
+                    then f.new_title else m.title end,
+       description = case when f.new_description is not null
+                            and coalesce(m.description, f.old_description) = f.old_description
+                          then f.new_description else m.description end,
+       updated_at = now()
+  from seo_fix f
+ where m.route = f.route
+   and ((f.new_title is not null and coalesce(m.title, f.old_title) = f.old_title)
+     or (f.new_description is not null
+         and coalesce(m.description, f.old_description) = f.old_description));
+
+insert into seo_meta (route, title, description)
+select f.route, f.new_title, f.new_description
+  from seo_fix f
+ where not exists (select 1 from seo_meta m where m.route = f.route);
+
+-- ---------------------------------------------------------------------------
+-- 2. Page copy (site_content). A section nobody has edited has no row; it gets
+--    one with only the changed fields, and the code fills in the others.
+-- ---------------------------------------------------------------------------
+
+create function pg_temp.seed_section(k text, d jsonb) returns void language sql as $$
+  insert into site_content (key, data) values (k, d) on conflict (key) do nothing;
+$$;
+
+create function pg_temp.swap_text(k text, p text[], old_text text, new_text text)
+returns void language sql as $$
+  update site_content
+     set data = jsonb_set(data, p, to_jsonb(replace(data #>> p, old_text, new_text))),
+         updated_at = now()
+   where key = k
+     and strpos(coalesce(data #>> p, ''), old_text) > 0;
+$$;
+
+-- Homepage
+select pg_temp.swap_text('home.hero', '{badge}',
+  'Free Online Business Directory',
+  'Free Business Listing Site');
+select pg_temp.swap_text('home.hero', '{intro}',
+  'Our free business directory covers Pakistan',
+  'Our free business listing site covers Pakistan');
+select pg_temp.swap_text('home.top_rated', '{eyebrow}',
+  'Curated Recommendations',
+  'On {brand} now');
+select pg_temp.swap_text('home.top_rated', '{heading}',
+  'Businesses with Customer Reviews',
+  'New, Featured and Verified Businesses');
+select pg_temp.swap_text('home.top_rated', '{intro}',
+  'Find trusted local businesses reviewed by real customers in your city and in cities worldwide.',
+  'See businesses that joined recently, along with featured and verified listings from cities worldwide.');
+select pg_temp.swap_text('home.cities', '{intro}',
+  'the USA, the UAE and Europe',
+  'the USA, the UAE and India');
+select pg_temp.swap_text('home.grow_visibility', '{intro}',
+  'Check whether your business is already in the directory.',
+  'You can [add free listing](/add-business) details in a few minutes. First, check whether your business is already in the directory.');
+
+-- Directory pages
+
+select pg_temp.swap_text('business_directory.faq', '{items,1,question}',
+  'How do I add a free business listing?',
+  'How do I add my business to this directory?');
+select pg_temp.seed_section('business_directory.faq',
+  '{"items": [{"question": "Is this business directory really free?", "answer": "Yes. Adding a standard business listing is free and stays free. A featured listing, which is shown first in category and city results, is an optional paid upgrade."}, {"question": "How do I add my business to this directory?", "answer": "Open the Add Business page, fill in your business name, category, city, contact details and a short description, then submit. Our team reviews the listing and publishes it once it is approved."}, {"question": "How long does it take for my listing to go live?", "answer": "Every listing is checked by a person before it is published, so it is not instant. Most listings are reviewed within a few working days."}, {"question": "Which countries can list a business?", "answer": "Businesses from any country can add a listing. The directory is organised by city, so customers can browse the businesses near them."}, {"question": "My business is already listed. How do I update it?", "answer": "Use the Claim Your Business page to request control of the listing. Once the claim is verified, you can edit the details, photos and opening hours yourself."}]}'::jsonb);
+
+select pg_temp.swap_text('add_business.hero', '{intro}',
+  'Get your business in front of new customers at no cost.',
+  'Add your business for free and get it in front of new customers.');
+
+select pg_temp.swap_text('business_categories.hero', '{intro}',
+  'This business directory by category groups companies by the industry they work in.',
+  'These business categories group companies by the industry they work in.');
+select pg_temp.seed_section('business_categories.hero',
+  '{"intro": "These business categories group companies by the industry they work in. Pick a category to see the businesses listed under it, or [list your business](/add-business) in the category that fits."}'::jsonb);
+
+select pg_temp.swap_text('locations.hero', '{heading}',
+  'Business directory by',
+  'Find Businesses by');
+select pg_temp.swap_text('locations.hero', '{highlight}',
+  'location',
+  'Location');
+select pg_temp.swap_text('locations.hero', '{intro}',
+  'Use this business directory by country and city to find companies near you or in the market you are researching. Choose a city',
+  'Find businesses by location, near you or in the market you are researching. Choose a country and city');
+select pg_temp.seed_section('locations.hero',
+  '{"heading": "Find Businesses by", "highlight": "Location", "intro": "Find businesses by location, near you or in the market you are researching. Choose a country and city to see the businesses listed there."}'::jsonb);
+
+-- SEO audit, blog and contact. The blog and contact headers used to come from
+-- Admin → Pages; once a Content row exists, that one is shown.
+select pg_temp.seed_section('seo_audit.hero',
+  '{"heading_start": "Free", "heading_highlight": "SEO Audit Tools", "heading_end": "for Your Website"}'::jsonb);
+select pg_temp.seed_section('blog.hero',
+  '{"heading": "SEO Blog for Local Businesses", "intro": "An SEO blog with guides and news for local businesses and the people who use them."}'::jsonb);
+select pg_temp.seed_section('contact.hero',
+  '{"heading": "Contact", "heading_highlight": "{brand}", "heading_after": "", "intro": "Contact {brand} with questions, corrections or a listing request. Send us a message and we reply by email."}'::jsonb);
+select pg_temp.seed_section('blog_clusters.business_directory',
+  '{"name": "Business Listing Guides", "heading": "Business Listing Guides"}'::jsonb);
+
+-- Free tools
+
+select pg_temp.swap_text('tool_keyword_density.hero', '{intro}',
+  'Paste an article or',
+  'Use this keyword density checker on an article or');
+select pg_temp.seed_section('tool_keyword_density.hero',
+  '{"intro": "Use this keyword density checker on an article or a page’s HTML and instantly see which words and phrases it repeats most, how often your target keyword appears, and whether it is in the title and opening. Everything runs in your browser, so your content never leaves your device."}'::jsonb);
+
+select pg_temp.swap_text('tool_meta_tags.hero', '{intro}',
+  'See exactly how your page could look in Google before you publish.',
+  'This meta tag generator shows how your page could look in Google before you publish.');
+select pg_temp.seed_section('tool_meta_tags.hero',
+  '{"intro": "This meta tag generator shows how your page could look in Google before you publish. Type a title and meta description to get a live desktop and mobile preview measured in pixels, a social share card, and clean meta, Open Graph and Twitter tags ready to paste."}'::jsonb);
+
+select pg_temp.swap_text('tool_mobile_friendly.hero', '{intro}',
+  'See how your page looks and performs on a smartphone.',
+  'Run a mobile-friendly test to see how your page looks and performs on a smartphone.');
+select pg_temp.seed_section('tool_mobile_friendly.hero',
+  '{"intro": "Run a mobile-friendly test to see how your page looks and performs on a smartphone. We load it on an emulated phone with Google Lighthouse, show you a screenshot, and check the things that make or break a mobile visit: viewport, readable text, tap targets, content width, images and mobile speed."}'::jsonb);
+
+select pg_temp.swap_text('tool_mobile_friendly.faq', '{items,2,question}',
+  'What is the difference between lab data and field data?',
+  'Why do the lab score and real-user data differ on mobile?');
+select pg_temp.seed_section('tool_mobile_friendly.faq',
+  '{"items": [{"question": "How is the mobile-friendly verdict decided?", "answer": "A page is marked mobile-friendly when it has a working responsive viewport tag and none of the critical layout checks (legible font sizes, tap targets and content width) fail. Speed results and image checks are shown as improvements to make, but they do not on their own make a page “not mobile-friendly”."}, {"question": "Why do some checks say “not reported”?", "answer": "Google keeps updating Lighthouse and has removed or renamed some mobile audits over time, such as font-size and tap-targets. If the version Google ran did not include a check, we show it as not reported rather than counting it against your page. Check those items by hand on a real phone."}, {"question": "Why do the lab score and real-user data differ on mobile?", "answer": "Lab data is a single simulated load on Google’s servers using an emulated phone and throttled network; it is consistent and good for debugging. Field data comes from real Chrome users over the past 28 days (the Chrome UX Report) and reflects their actual devices and connections. Google uses field data for rankings, so treat it as the final word and use lab data to diagnose problems."}, {"question": "Why do my results change between runs?", "answer": "Each run loads your page from scratch. Server response time, network conditions, ads and third-party scripts, and the load on Google’s test machines all vary, so speed metrics can move noticeably between runs. Layout checks like the viewport are stable. Run the test two or three times before drawing conclusions about speed."}, {"question": "My site looks fine on my phone. Why does it fail?", "answer": "Your phone is probably faster and on a better connection than the mid-range device Lighthouse emulates, and you may have the site cached. The test also checks things you might not notice, like small tap targets or a small amount of sideways scrolling. Try the page on an older Android phone over mobile data to see what many visitors see."}, {"question": "Does being mobile-friendly improve rankings?", "answer": "Google ranks the mobile version of your site, and page experience, including Core Web Vitals, is part of its ranking systems. Being mobile-friendly will not outrank better content on its own, but a poor mobile experience can hold good content back and drives visitors away before they contact you."}, {"question": "Is the URL I test saved anywhere?", "answer": "No. The test runs from your browser straight to Google’s PageSpeed Insights API; our servers do not see or store the URL or results. The last result is cached in your browser for 10 minutes so a refresh does not run the test again."}]}'::jsonb);
+
+select pg_temp.swap_text('tool_schema_markup.hero', '{intro}',
+  'Fill in a simple form and get clean JSON-LD structured data',
+  'Fill in a simple form and this schema markup generator gives you clean JSON-LD structured data');
+select pg_temp.seed_section('tool_schema_markup.hero',
+  '{"intro": "Fill in a simple form and this schema markup generator gives you clean JSON-LD structured data for 8 common schema types, checked against Google''s required and recommended properties as you type. Everything runs in your browser."}'::jsonb);
+
+select pg_temp.swap_text('tool_speed_test.hero', '{intro}',
+  'Check how fast any web page loads on a phone or a desktop.',
+  'Run a website speed test to see how fast any web page loads on a phone or a desktop.');
+select pg_temp.seed_section('tool_speed_test.hero',
+  '{"intro": "Run a website speed test to see how fast any web page loads on a phone or a desktop. You get Google Lighthouse scores for performance, accessibility, best practices and SEO, your Core Web Vitals from real Chrome users, and a ranked list of what to fix first."}'::jsonb);
+
+-- Service pages
+
+select pg_temp.swap_text('service.link-building', '{intro}',
+  'follow a white hat link building approach:',
+  'follow a white hat approach:');
+select pg_temp.seed_section('service.link-building',
+  '{"intro": "Link building is the practice of earning links from other websites to yours, because search engines treat relevant links as a sign of trust. Our SEO link building services follow a white hat approach: real outreach, useful content and relevant sites, with no paid schemes or link farms. Every link we pursue has a reason to exist."}'::jsonb);
+
+select pg_temp.swap_text('service.seo-consulting', '{intro}',
+  'provides SEO consultancy for',
+  'provides SEO consulting for');
+
+select pg_temp.swap_text('service.nextjs-react-development', '{intro}',
+  'We use Next.js and React to build fast marketing sites',
+  'Our Next.js development covers fast marketing sites');
+select pg_temp.seed_section('service.nextjs-react-development',
+  '{"intro": "Next.js is a React framework for building websites that render pages on the server, so they load quickly and search engines can read the full content. Our Next.js development covers fast marketing sites, headless CMS setups and custom web apps, with metadata, structured data and Core Web Vitals handled in every template rather than added afterwards."}'::jsonb);
+
+-- ---------------------------------------------------------------------------
+-- 3. Category and city introductions. The first two sentences are also the meta
+--    description. Based only on the businesses listed on those pages.
+-- ---------------------------------------------------------------------------
+
+update categories t set description = v.new_text, updated_at = now()
+  from (values
+  ('quran-academies',
+   '',
+   'Find Quran academies for online one-to-one classes, Tajweed and recitation, for children and adults. Compare them and contact the academy directly. Listings are from Karachi, Lahore, Islamabad, Rawalpindi and Faisalabad, and some teach students worldwide online. For other courses, see [education and training](/category/education-training).'),
+  ('recruitment-agencies',
+   '',
+   'Find recruitment agencies and job services for hiring staff or finding work. Compare the industries they cover, then contact them directly. Listings include executive search in Boston, flat-fee recruiting in Frisco, Texas, manpower consultancy in Mumbai, resort sales jobs in Hội An and government job updates for Pakistan. For other business support, see [professional services](/category/professional-services).'),
+  ('chauffeur-services',
+   'Find chauffeur, limousine and party bus services for airport transfers, weddings and events. Compare vehicles and areas covered, then book directly.',
+   'Find chauffeur, limousine and party bus services for airport transfers, weddings and events. Compare vehicles and areas covered, then book directly. Listings include chauffeured cars and party buses in New York, limousines in Clifton, New Jersey, pre-booked cars in Chicago, and wedding and prom rides in Pittsburgh. For repairs, car hire and other vehicle services, see [automotive](/category/automotive).'),
+  ('insurance',
+   'Find insurance agencies, brokers and public adjusters for home, business and life cover. Compare services and contact them directly for a quote.',
+   'Find insurance agencies, brokers and public adjusters for home, business and life cover. Compare services and contact them directly for a quote. Listings include life insurance in Los Angeles and Kauai, independent agencies in San Francisco and Elk Grove, and public adjusters for wind and hail claims in Crystal Lake. Check an agent’s licence with the local regulator before you buy. For other money matters, see [finance and banking](/category/finance-banking).'),
+  ('business-consultants',
+   'Find business consultants for market research, sourcing, funding support and workflow automation. Compare expertise and contact a consultant directly.',
+   'Find business consultants for market research, sourcing, funding support and workflow automation. Compare expertise and contact a consultant directly. Listings include market research from Kochi, sourcing and contract manufacturing support in Auburn, funding options for startups in Vadodara and AI automation in West London. For hiring help, see [recruitment agencies](/category/recruitment-agencies).'),
+  ('clothing',
+   'Find clothing brands and stores for gymwear, activewear, streetwear and leather jackets. See what each brand sells, then shop or contact it directly.',
+   'Find clothing brands and stores for gymwear, activewear, streetwear and leather jackets. See what each brand sells, then shop or contact it directly. Listings include gymwear from Sialkot and Ahmedabad, Pakistani dresses from Leicester and custom jackets from Houston. For furniture, gifts and other shops, see [retail and shopping](/category/retail-shopping).')
+) as v(slug, old_text, new_text)
+ where t.slug = v.slug and coalesce(t.description, '') = v.old_text;
+
+update cities t set intro_copy = v.new_text, updated_at = now()
+  from (values
+  ('austin',
+   '',
+   'Find businesses in Austin: custom packaging suppliers, interior design, healthcare consulting and trading software. View contact details and reach them directly. The packaging suppliers make custom and printed boxes for other businesses. For suppliers in other cities, see [packaging](/category/packaging).'),
+  ('dehradun',
+   '',
+   'Find businesses in Dehradun: a 24-hour café, trekking in Uttarakhand, defence exam coaching and online services. View contact details and reach them directly. The café is in Transport Nagar, and the coaching institute prepares students for the NDA and SSB. For trips in other places, see [tour operators](/category/tour-operators).'),
+  ('islamabad-capital',
+   '',
+   'Find businesses in Islamabad: software, web design and marketing companies, online Quran classes, and books and toys for children. Contact them directly. You will also find government job updates for Pakistan. For more providers, see [software houses](/category/software-houses) and [digital marketing](/category/digital-marketing).'),
+  ('jaipur',
+   '',
+   'Find businesses in Jaipur: AI and software companies, cloud hosting, a digital marketing course, homeopathy and wedding decor. Contact them directly. The wedding listing covers decor and production for destination weddings, and the homeopathy centre sees adults and children. For more developers, see [software houses](/category/software-houses).'),
+  ('phoenix',
+   '',
+   'Find businesses in Phoenix: assisted living, in-home care for seniors, air duct and dryer vent cleaning, and art. Contact them directly. The care listings cover memory care and non-medical help at home in Phoenix and Scottsdale. For other providers, see [health and medical](/category/health-medical).'),
+  ('lahore',
+   'Find businesses in Lahore: software and web companies, caterers and event decorators, travel agencies, cafes and local shops. View contact details and reach them directly.',
+   'Find businesses in Lahore: software and web companies, caterers, event decorators, travel agencies, cafes and local shops. Contact them directly.')
+) as v(slug, old_text, new_text)
+ where t.slug = v.slug and coalesce(t.intro_copy, '') = v.old_text;
+
+-- ---------------------------------------------------------------------------
+-- 4. Blog posts: shorter SEO titles, one description, and the link words.
+-- ---------------------------------------------------------------------------
+
+update blog_posts set seo_title = 'Free Business Listing Sites in Pakistan (2027)'
+ where slug = 'free-business-listing-sites-in-pakistan'
+   and seo_title = 'Free Business Listing Sites in Pakistan (2027 List)';
+
+update blog_posts set seo_title = 'Free Business Listing Sites in the US (2027)'
+ where slug = 'free-business-listing-sites'
+   and seo_title = 'Best Free Business Listing Sites in the US (2027 List)';
+
+update blog_posts
+   set seo_description = 'Free business listing sites every US business should claim in 2027: Google, Bing, Apple Maps, Yelp, Nextdoor and more, with costs and setup steps.'
+ where slug = 'free-business-listing-sites'
+   and seo_description = 'The free business listing sites every US business should claim in 2027: Google, Bing, Apple Maps, Yelp, Nextdoor and more, with what each costs and how to set it up.';
+
+update blog_posts set body = replace(body, '[add a free listing](/add-business) with', '[add free listing](/add-business) details with')
+ where slug = 'free-business-listing-sites-in-pakistan'
+   and strpos(body, '[add a free listing](/add-business) with') > 0;
+
+update blog_posts set body = replace(body, '[add a free business listing](/add-business) in a few minutes', '[add free listing](/add-business) details in a few minutes')
+ where slug = 'free-business-listing-sites'
+   and strpos(body, '[add a free business listing](/add-business) in a few minutes') > 0;
+
+drop table seo_fix;
+
+
+-- =====================================================================
+-- 0040_featured_first_limits_and_social.sql
+-- =====================================================================
+
+-- R22, R26 and R28: featured listings first, a limit on messages, functions and
+-- a table closed to visitors, and social links shown only on a paid plan.
+-- Re-runnable: create or replace, drop if exists, and guarded column setup.
+
+
+-- ===========================================================================
+-- 1. R22: a paid listing stands first in its category, city and search results
+-- ===========================================================================
+-- Identical to 0021 except for the default order. A visitor who picks Rating,
+-- Nearest, Oldest or A to Z still gets exactly that order.
+create or replace function search_listings(
+  p_query       text default null,
+  p_category_id uuid default null,
+  p_country_id  uuid default null,
+  p_region_id   uuid default null,
+  p_city_id     uuid default null,
+  p_area_id     uuid default null,
+  p_lat         double precision default null,
+  p_lng         double precision default null,
+  p_radius_km   double precision default null,
+  p_min_rating  numeric default null,
+  p_sort        listing_sort default 'newest',
+  p_limit       integer default 20,
+  p_offset      integer default 0
+)
+returns table (
+  id             uuid,
+  slug           text,
+  name           text,
+  tagline        text,
+  category_id    uuid,
+  city_id        uuid,
+  latitude       double precision,
+  longitude      double precision,
+  rating_average numeric,
+  review_count   integer,
+  is_featured    boolean,
+  published_at   timestamptz,
+  distance_km    double precision,
+  total_count    bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_query  text := nullif(btrim(p_query), '');
+  v_origin geography;
+  v_where  text := 'l.status = ''approved''';
+  v_order  text;
+  v_total  bigint;
+begin
+  if p_lat is not null and p_lng is not null then
+    v_origin := st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography;
+  end if;
+
+  -- Parameter slots: $1 keyword pattern, $2 category, $3 country, $4 region,
+  -- $5 city, $6 area, $7 origin, $8 radius metres, $9 min rating.
+  if v_query is not null then
+    -- Must match the listings_search_trgm_idx expression exactly.
+    v_where := v_where || ' and (coalesce(l.name,'''') || '' '' || coalesce(l.tagline,'''')'
+                       || ' || '' '' || coalesce(l.description,'''')) ilike $1';
+  end if;
+  if p_category_id is not null then
+    -- A parent category also matches listings filed under its children. The
+    -- subquery is planned per call like the rest of this WHERE clause, and
+    -- category_id = any(...) can still use listings_category_recent_idx.
+    v_where := v_where || ' and (l.category_id = any(array(select c.id from categories c'
+                       || ' where c.id = $2 or c.parent_id = $2))'
+                       || ' or l.subcategory_id = $2)';
+  end if;
+  if p_country_id is not null then v_where := v_where || ' and l.country_id = $3'; end if;
+  if p_region_id  is not null then v_where := v_where || ' and l.region_id = $4';  end if;
+  if p_city_id    is not null then v_where := v_where || ' and l.city_id = $5';    end if;
+  if p_area_id    is not null then v_where := v_where || ' and l.area_id = $6';    end if;
+  if p_min_rating is not null then v_where := v_where || ' and l.rating_average >= $9'; end if;
+  -- A listing with no geo is excluded when a radius is requested: an unknown
+  -- distance cannot be asserted to be inside it.
+  if p_radius_km is not null and v_origin is not null then
+    v_where := v_where || ' and st_dwithin(l.geo, $7, $8)';
+  end if;
+
+  v_order := case p_sort
+    when 'nearest' then
+      case when v_origin is not null then 'l.geo <-> $7 nulls last, l.id' else 'l.id' end
+    when 'rating'       then 'l.rating_average desc nulls last, l.id'
+    when 'alphabetical' then 'lower(l.name), l.id'
+    when 'oldest'       then 'l.published_at asc nulls last, l.id'
+    else                     'l.is_featured desc, l.published_at desc nulls last, l.id'
+  end;
+
+  execute 'select count(*) from listings l where ' || v_where
+     into v_total
+    using '%' || replace(replace(replace(v_query, '\', '\\'), '%', '\%'), '_', '\_') || '%',
+          p_category_id, p_country_id, p_region_id, p_city_id, p_area_id,
+          v_origin, p_radius_km * 1000.0, p_min_rating;
+
+  if v_total = 0 then
+    return;
+  end if;
+
+  return query execute
+    'select l.id, l.slug, l.name, l.tagline, l.category_id, l.city_id,'
+    || ' l.latitude, l.longitude, l.rating_average::numeric, l.review_count,'
+    || ' l.is_featured, l.published_at,'
+    || ' case when $7 is not null and l.geo is not null'
+    || '      then st_distance(l.geo, $7) / 1000.0 end,'
+    || ' $10'
+    || ' from listings l where ' || v_where
+    || ' order by ' || v_order
+    || ' limit $11 offset $12'
+    using '%' || replace(replace(replace(v_query, '\', '\\'), '%', '\%'), '_', '\_') || '%',
+          p_category_id, p_country_id, p_region_id, p_city_id, p_area_id,
+          v_origin, p_radius_km * 1000.0, p_min_rating,
+          v_total,
+          least(greatest(coalesce(p_limit, 20), 0), 100),
+          greatest(coalesce(p_offset, 0), 0);
+end;
+$$;
+
+-- ===========================================================================
+-- 2. R26: at most 5 messages an hour from one email address
+-- ===========================================================================
+-- In the database rather than the app, because form_submissions accepts inserts
+-- straight from the public API. The app shows the message below to the visitor.
+create index if not exists form_submissions_email_idx
+  on form_submissions (lower(btrim(payload ->> 'email')), created_at desc);
+
+create or replace function limit_form_submissions()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_email constant text := lower(btrim(coalesce(new.payload ->> 'email', '')));
+begin
+  if v_email = '' then
+    -- A report may be anonymous; every other form asks for an address.
+    if new.form_type = 'contact' then
+      raise exception 'Please write your email address.' using errcode = 'P0001';
+    end if;
+    return new;
+  end if;
+  -- One at a time per address, so messages sent together are counted too.
+  perform pg_advisory_xact_lock(hashtextextended('form_submissions:' || v_email, 0));
+  if (select count(*) from form_submissions f
+       where lower(btrim(f.payload ->> 'email')) = v_email
+         and f.created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'You have sent several messages already. Please try again in an hour, or message us on WhatsApp.'
+      using errcode = 'P0001';
+  end if;
+  -- The clock is ours: a sender must not be able to backdate a message.
+  new.created_at := now();
+  return new;
+end;
+$$;
+
+revoke all on function limit_form_submissions() from public, anon, authenticated;
+
+drop trigger if exists form_submissions_limit on form_submissions;
+create trigger form_submissions_limit
+  before insert on form_submissions
+  for each row execute function limit_form_submissions();
+
+-- ===========================================================================
+-- 3. R26: internal functions and PostGIS's own table are closed to visitors
+-- ===========================================================================
+-- Both are trigger bodies. A trigger keeps working without this right.
+revoke execute on function handle_new_user()       from public, anon, authenticated;
+revoke execute on function recalc_listing_rating() from public, anon, authenticated;
+
+-- spatial_ref_sys belongs to the platform, which gave visitors the right to
+-- write to it; the revoke in 0009 could not take that back. Distance searches
+-- read this table, so an emptied one would break them. The owner of the
+-- database may add a trigger, and that is enough to refuse every write.
+create or replace function refuse_visitor_write()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $$
+begin
+  if current_user in ('anon', 'authenticated') then
+    raise exception 'This table is read only.' using errcode = '42501';
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function refuse_visitor_write() from public, anon, authenticated;
+
+do $$
+begin
+  if to_regclass('public.spatial_ref_sys') is null then return; end if;
+  drop trigger if exists spatial_ref_sys_read_only on public.spatial_ref_sys;
+  create trigger spatial_ref_sys_read_only
+    before insert or update or delete or truncate on public.spatial_ref_sys
+    for each statement execute function public.refuse_visitor_write();
+exception when insufficient_privilege then
+  raise notice 'spatial_ref_sys was left as it is: %', sqlerrm;
+end;
+$$;
+
+-- ===========================================================================
+-- 4. R28: social links are public only where our team switched them on
+-- ===========================================================================
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'listings' and column_name = 'show_social'
+  ) then
+    alter table public.listings add column show_social boolean not null default false;
+    -- Only when the column is new, so a later run never undoes a choice.
+    update public.listings set show_social = true where is_featured;
+  end if;
+end;
+$$;
+
+-- The public pages read this view, so a link that is switched off never
+-- reaches them. Same columns, in the same order, as 0030.
+create or replace view public_listings
+with (security_invoker = true)
+as
+  select
+    l.id, l.slug, l.name, l.tagline, l.description,
+    l.category_id, l.subcategory_id,
+    l.phone_primary, l.phone_secondary, l.email, l.website,
+    l.address, l.postal_code,
+    l.country_id, l.region_id, l.city_id, l.area_id,
+    l.latitude, l.longitude, l.geo,
+    case when l.show_social then l.social_links else '[]'::jsonb end as social_links,
+    l.is_featured,
+    l.rating_average, l.review_count,
+    l.seo_title, l.seo_description,
+    l.verification,
+    l.published_at, l.created_at, l.updated_at,
+    l.services, l.google_maps_url,
+    public.mask_phone(l.whatsapp) as whatsapp_masked
+  from listings l
+  where l.status = 'approved';
+
+-- An owner cannot switch it on: the same rule as is_featured.
+drop policy if exists listings_owner_insert on listings;
+
+create policy listings_owner_insert on listings
+  for insert with check (
+    owner_user_id = auth.uid()
+    and status in ('draft', 'pending')
+    and verification = 'unverified'
+    and not is_featured
+    and not show_social
+  );
+
+drop policy if exists listings_owner_update on listings;
+
+create policy listings_owner_update on listings
+  for update
+  using (owner_user_id = auth.uid())
+  with check (
+    owner_user_id = auth.uid()
+    and (
+      status = (select l.status from listings l where l.id = listings.id)
+      or (
+        status = 'pending'
+        and (select l.status from listings l where l.id = listings.id) in ('draft', 'rejected')
+      )
+    )
+    and verification = (select l.verification from listings l where l.id = listings.id)
+    and is_featured  = (select l.is_featured  from listings l where l.id = listings.id)
+    and show_social  = (select l.show_social  from listings l where l.id = listings.id)
+  );
+
+
+-- PostgREST learns about the new column at once.
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0041_projects_and_footer.sql
+-- =====================================================================
+
+-- 0041 — completed projects, and the footer's data put in order
+--
+-- 1. projects: websites and SEO work we finished for clients, written by staff
+--    and shown on /projects, the About page and the two service pages. The
+--    first one goes in as a draft: it is public only when someone publishes it.
+--
+-- 2. Footer: "SEO Consulting" and the WhatsApp line stood in two places, the
+--    sentence about Lahore was stored as an address, and two profile links were
+--    missing or old. Each change is made only while the old value is still
+--    there, so nothing an admin has changed since is lost.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create table if not exists projects (
+  id              uuid primary key default gen_random_uuid(),
+  slug            text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  name            text not null check (length(trim(name)) between 1 and 120),
+  summary         text not null default '' check (length(summary) <= 300),
+  client_name     text check (length(client_name) <= 120),
+  website_url     text check (website_url ~* '^https?://'),
+  cover_id        uuid references media(id) on delete set null,
+  logo_id         uuid references media(id) on delete set null,
+  -- Ids of media rows, in the order they are shown.
+  gallery         uuid[] not null default '{}' check (cardinality(gallery) <= 12),
+  client_text     text not null default '',
+  need_text       text not null default '',
+  web_line        text not null default '' check (length(web_line) <= 300),
+  -- One point on each line.
+  web_points      text not null default '',
+  seo_line        text not null default '' check (length(seo_line) <= 300),
+  seo_points      text not null default '',
+  results         text not null default '',
+  seo_title       text check (length(seo_title) <= 200),
+  seo_description text check (length(seo_description) <= 400),
+  on_web          boolean not null default false,
+  on_seo          boolean not null default false,
+  on_about        boolean not null default false,
+  testimonial_id  uuid references testimonials(id) on delete set null,
+  is_published    boolean not null default false,
+  sort_order      integer not null default 0,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+create index if not exists projects_shown_idx on projects(sort_order) where is_published;
+
+drop trigger if exists projects_updated_touch on projects;
+create trigger projects_updated_touch before update on projects
+  for each row execute function touch_updated_at();
+
+alter table projects enable row level security;
+
+drop policy if exists projects_public_read on projects;
+create policy projects_public_read on projects
+  for select using (is_published or has_min_role('editor'));
+
+drop policy if exists projects_editor_write on projects;
+create policy projects_editor_write on projects
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+revoke all on projects from anon;
+grant select on projects to anon;
+grant select, insert, update, delete on projects to authenticated;
+
+insert into projects (
+  slug, name, summary, client_name, website_url, client_text, need_text,
+  web_line, web_points, seo_line, seo_points, on_web, on_seo, on_about, sort_order)
+values (
+  'mr-medico',
+  'Mr. Medico Learning Program',
+  'An online book store and study guide for Pharm D students across Pakistan, planned, built and optimised by our team.',
+  'Mr. Medico Learning Program',
+  'https://www.mrmedicoedu.com/',
+  'Mr. Medico Learning Program is a pharmacy education brand in Pakistan, founded in 2022 by Muneeb Ur Rehman. It publishes review books, notes and courses for Pharm D students.',
+  'One website to sell books and courses, organise study material for all five Professional years, and be found on Google by Pharm D students.',
+  'Book store, study guide, courses and customer accounts, built with Next.js.',
+  E'An online book store with categories, search and sorting\nA Pharm D guide arranged by year and subject\nCourse pages, blog, community and collaboration pages\nCustomer accounts, cart and a dark theme\nA page for the Mr. Medico Android app',
+  'Clear titles, clean addresses, a sitemap and schema, so students can find each book and subject on Google.',
+  E'Own title and description on every main page\nClean addresses, such as /guide/third-professional/pathology\nXML sitemap, and canonical tags on inner pages\nOrganization, WebSite and breadcrumb schema\nUnfinished guide pages kept out of Google until they are ready',
+  true, true, true, 10)
+on conflict (slug) do nothing;
+
+-- The footer. The new settings are added last, and mark this part as done.
+do $$
+declare
+  v_links jsonb;
+  v_quick jsonb;
+begin
+  if exists (select 1 from settings where key = 'contact.city') then
+    return;
+  end if;
+
+  select data into v_quick from site_content where key = 'site.footer_quick_links';
+  if v_quick is not null and jsonb_typeof(v_quick -> 'links') = 'array' then
+    -- SEO Consulting stays in the services column.
+    select coalesce(jsonb_agg(l order by n), '[]'::jsonb) into v_links
+      from jsonb_array_elements(v_quick -> 'links') with ordinality as t(l, n)
+     where l #>> '{link,href}' is distinct from '/seo-services/seo-consulting';
+    if not exists (
+      select 1 from site_content
+       where key like 'site.footer%' and data -> 'links' @> '[{"link": {"href": "/pricing"}}]'
+    ) then
+      v_links := v_links || '[{"link": {"label": "Pricing", "href": "/pricing"}}]'::jsonb;
+    end if;
+    if not v_links @> '[{"link": {"href": "/projects"}}]' then
+      v_links := v_links || '[{"link": {"label": "Our Projects", "href": "/projects"}}]'::jsonb;
+    end if;
+    update site_content
+       set data = v_quick || jsonb_build_object('links', v_links, 'whatsapp_label', '')
+     where key = 'site.footer_quick_links';
+  end if;
+
+  if exists (
+    select 1 from settings
+     where key = 'contact.address'
+       and value = to_jsonb('Based in Lahore, Pakistan, serving clients worldwide.'::text)
+  ) then
+    insert into site_content (key, data, is_enabled)
+    values ('site.footer',
+            '{"no_address": "Based in Lahore, Pakistan, serving clients worldwide."}', true)
+    on conflict (key) do update set data = site_content.data || excluded.data;
+    update settings set value = to_jsonb(''::text) where key = 'contact.address';
+  end if;
+
+  update settings
+     set value = to_jsonb('https://www.linkedin.com/in/naveed-ur-rehman-seo/'::text)
+   where key = 'social.linkedin' and coalesce(value #>> '{}', '') = '';
+
+  update site_content
+     set data = jsonb_set(data, '{profile_url}',
+                          to_jsonb('https://www.linkedin.com/in/naveed-ur-rehman-seo/'::text))
+   where key = 'about.founder'
+     and rtrim(data ->> 'profile_url', '/') = 'https://www.linkedin.com/in/naveedurrehman-seo';
+
+  insert into settings (key, value, "group") values
+    ('contact.city',    to_jsonb('Lahore'::text), 'contact'),
+    ('contact.country', to_jsonb('PK'::text),     'contact');
+end;
+$$;
+
+
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0042_page_manager.sql
+-- =====================================================================
+
+-- 0042 — pages made in the admin, and the settings of the pages in the code
+--
+-- 1. custom_pages: whole pages written in Admin → Pages. A page can be made
+--    inside another one, and its address is always built from that place, so
+--    moving or renaming a page moves the pages inside it and leaves a redirect
+--    at every old address in the same transaction.
+-- 2. site_page_settings: what the page manager adds to a page that is part of
+--    the code. No row means the page is exactly as the code makes it.
+-- 3. custom_page_versions: earlier states of a page. The last ten are kept, and
+--    a state marked is_original is never removed.
+-- 4. page_previews: the unsaved page a person is looking at in the preview.
+-- 5. keyword_ok: two pages that may share a keyword.
+-- 6. menu_items.page_id: the header link of such a page.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+-- ---------------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------------
+
+create table if not exists site_page_settings (
+  route               text primary key check (route ~ '^/'),
+  -- Its address, when it is no longer the route itself.
+  path                text unique check (path ~ '^(/[a-z0-9]+(-[a-z0-9]+)*)+$'),
+  short_name          text check (length(short_name) <= 60),
+  layout              jsonb,
+  short_answer        jsonb,
+  links               jsonb not null default '[]',
+  design              jsonb,
+  hero_image_id       uuid references media(id) on delete set null,
+  hero_phone_image_id uuid references media(id) on delete set null,
+  hero_alt            text not null default '' check (length(hero_alt) <= 300),
+  hero_place          text check (hero_place in ('none', 'behind', 'right', 'above')),
+  hero_focus_x        smallint not null default 50 check (hero_focus_x between 0 and 100),
+  hero_focus_y        smallint not null default 50 check (hero_focus_y between 0 and 100),
+  hero_dark           smallint not null default 60 check (hero_dark between 0 and 90),
+  focus_keyword       text check (length(focus_keyword) <= 100),
+  other_keywords      text[] not null default '{}',
+  first_hand          boolean not null default false,
+  faq_schema          boolean not null default true,
+  locked              boolean not null default false,
+  deleted_at          timestamptz,
+  redirect_to         text check (length(redirect_to) <= 1000),
+  updated_by          uuid references profiles(id) on delete set null,
+  updated_at          timestamptz not null default now(),
+  -- A removed page always sends its visitors somewhere.
+  check (deleted_at is null or redirect_to is not null)
+);
+
+create table if not exists custom_pages (
+  id                  uuid primary key default gen_random_uuid(),
+  -- The page's own part of the address; path is made from it and the parent.
+  slug                text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(slug) <= 80),
+  path                text not null unique check (length(path) <= 300),
+  -- Inside a page made here, inside a page of the site, or neither: a main page.
+  parent_id           uuid references custom_pages(id) on delete restrict,
+  parent_path         text check (parent_path ~ '^/[a-z0-9]'),
+  show_on_parent      boolean not null default true,
+  title               text not null default '' check (length(title) <= 200),
+  kind                text not null default 'page' check (kind in ('page', 'landing')),
+  content             jsonb not null default '{"type":"doc","content":[]}',
+  short_answer        jsonb,
+  links               jsonb not null default '[]',
+  focus_keyword       text check (length(focus_keyword) <= 100),
+  other_keywords      text[] not null default '{}',
+  first_hand          boolean not null default false,
+  faq_schema          boolean not null default true,
+  seo_title           text check (length(seo_title) <= 200),
+  seo_description     text check (length(seo_description) <= 400),
+  og_image_id         uuid references media(id) on delete set null,
+  noindex             boolean not null default false,
+  design              jsonb,
+  header_place        text not null default 'none' check (header_place in ('none', 'own', 'parent', 'link')),
+  header_label        text check (length(header_label) <= 60),
+  -- The footer column it stands in, by the column's key in site_content.
+  footer_place        text check (footer_place in
+    ('footer_quick_links', 'footer_core_services', 'footer_ai_services', 'footer_extra')),
+  hero_image_id       uuid references media(id) on delete set null,
+  hero_phone_image_id uuid references media(id) on delete set null,
+  hero_alt            text not null default '' check (length(hero_alt) <= 300),
+  hero_place          text not null default 'none' check (hero_place in ('none', 'behind', 'right', 'above')),
+  hero_focus_x        smallint not null default 50 check (hero_focus_x between 0 and 100),
+  hero_focus_y        smallint not null default 50 check (hero_focus_y between 0 and 100),
+  hero_dark           smallint not null default 60 check (hero_dark between 0 and 90),
+  schema_type         text not null default 'WebPage'
+    check (schema_type in ('WebPage', 'CollectionPage', 'Service', 'Article')),
+  schema_custom       jsonb,
+  redirect_to         text check (length(redirect_to) <= 1000),
+  redirect_code       smallint not null default 301 check (redirect_code in (301, 302)),
+  status              text not null default 'draft' check (status in ('draft', 'published')),
+  published_at        timestamptz,
+  created_by          uuid references profiles(id) on delete set null,
+  updated_by          uuid references profiles(id) on delete set null,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now(),
+  check (parent_id is null or parent_path is null),
+  check (header_place <> 'parent' or parent_id is not null or parent_path is not null)
+);
+
+create index if not exists custom_pages_parent_idx on custom_pages(parent_id);
+create index if not exists custom_pages_parent_path_idx on custom_pages(parent_path);
+
+create table if not exists custom_page_versions (
+  id          uuid primary key default gen_random_uuid(),
+  page_id     uuid references custom_pages(id) on delete cascade,
+  route       text,
+  data        jsonb not null,
+  is_original boolean not null default false,
+  saved_by    uuid references profiles(id) on delete set null,
+  saved_at    timestamptz not null default now(),
+  check ((page_id is null) <> (route is null))
+);
+create index if not exists custom_page_versions_page_idx on custom_page_versions(page_id, saved_at desc);
+create index if not exists custom_page_versions_route_idx on custom_page_versions(route, saved_at desc);
+create unique index if not exists custom_page_versions_original_idx
+  on custom_page_versions(route) where is_original;
+
+create table if not exists page_previews (
+  user_id    uuid not null references profiles(id) on delete cascade,
+  -- A custom page's id, "new" for one not saved yet, or a route of the site.
+  page_key   text not null check (length(page_key) <= 200),
+  data       jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, page_key)
+);
+
+create table if not exists keyword_ok (
+  page_a     text not null,
+  page_b     text not null,
+  keyword    text not null,
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (page_a, page_b),
+  check (page_a < page_b)
+);
+
+alter table menu_items add column if not exists page_id uuid references custom_pages(id) on delete cascade;
+create unique index if not exists menu_items_page_idx on menu_items(menu_id, page_id) where page_id is not null;
+
+-- ---------------------------------------------------------------------------
+-- Addresses
+-- ---------------------------------------------------------------------------
+
+-- A page went from one address to another: the old one leads there, and so does
+-- everything that led to the old one. The new address opens the page itself, so
+-- a redirect standing on it goes.
+create or replace function move_address(p_from text, p_to text)
+returns void
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if p_from is null or p_to is null or p_from = p_to then
+    return;
+  end if;
+  delete from redirects where source = p_to;
+  update redirects set destination = p_to where destination = p_from;
+  insert into redirects (source, destination, status_code)
+  values (p_from, p_to, 301)
+  on conflict (source) do update set destination = excluded.destination, status_code = 301;
+end;
+$$;
+revoke all on function move_address(text, text) from public, anon;
+grant execute on function move_address(text, text) to authenticated;
+
+create or replace function custom_pages_before()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_base   text;
+  v_parent custom_pages%rowtype;
+  v_up     uuid;
+  v_depth  int := 0;
+  v_live   int;
+begin
+  if tg_op = 'DELETE' then
+    select count(*) into v_live from custom_pages where parent_id = old.id;
+    if v_live > 0 then
+      raise exception 'There are % page(s) inside this page. Move or delete them first.', v_live;
+    end if;
+    return old;
+  end if;
+
+  if new.parent_id is not null then
+    -- A page cannot stand inside itself, however far down.
+    v_up := new.parent_id;
+    while v_up is not null loop
+      if v_up = new.id then
+        raise exception 'A page cannot be placed inside itself or inside one of its own pages.';
+      end if;
+      v_depth := v_depth + 1;
+      if v_depth > 6 then
+        raise exception 'Pages can be at most 6 levels deep.';
+      end if;
+      select parent_id into v_up from custom_pages where id = v_up;
+    end loop;
+    select * into v_parent from custom_pages where id = new.parent_id;
+    if new.status = 'published' and v_parent.status <> 'published' then
+      raise exception 'Publish the main page “%” first.', v_parent.title;
+    end if;
+    v_base := v_parent.path;
+  elsif new.parent_path is not null then
+    select coalesce(path, route) into v_base from site_page_settings where route = new.parent_path;
+    v_base := coalesce(v_base, new.parent_path);
+  end if;
+  new.path := coalesce(v_base, '') || '/' || new.slug;
+
+  if new.status = 'published' then
+    if trim(new.title) = '' then
+      raise exception 'Give the page a title before publishing it.';
+    end if;
+    new.published_at := coalesce(new.published_at, now());
+  elsif tg_op = 'UPDATE' and old.status = 'published' then
+    select count(*) into v_live from custom_pages where parent_id = new.id and status = 'published';
+    if v_live > 0 then
+      raise exception 'There are % live page(s) inside this page. Take them back to draft first.', v_live;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists custom_pages_place on custom_pages;
+create trigger custom_pages_place before insert or update or delete on custom_pages
+  for each row execute function custom_pages_before();
+
+create or replace function custom_pages_moved()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.path is distinct from old.path then
+    -- Nobody has seen the old address of a page that was never published.
+    if old.published_at is not null then
+      perform move_address(old.path, new.path);
+    end if;
+    update menu_items set url = new.path where page_id = new.id;
+    -- Runs this trigger again for each page inside it, all the way down.
+    update custom_pages set slug = slug where parent_id = new.id;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists custom_pages_move on custom_pages;
+create trigger custom_pages_move after update on custom_pages
+  for each row execute function custom_pages_moved();
+
+create or replace function site_page_settings_guard()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_old text;
+  v_new text := coalesce(new.path, new.route);
+begin
+  if tg_op = 'INSERT' then
+    if (new.path is not null or new.locked or new.deleted_at is not null or new.redirect_to is not null)
+       and not has_min_role('admin') and auth.uid() is not null then
+      raise exception 'Only an admin can lock, move or remove a page.';
+    end if;
+    v_old := new.route;
+  else
+    if (new.path, new.locked, new.deleted_at, new.redirect_to)
+         is distinct from (old.path, old.locked, old.deleted_at, old.redirect_to)
+       and not has_min_role('admin') and auth.uid() is not null then
+      raise exception 'Only an admin can lock, move or remove a page.';
+    end if;
+    v_old := coalesce(old.path, old.route);
+  end if;
+  if v_old <> v_new then
+    perform move_address(v_old, v_new);
+    update custom_pages set slug = slug where parent_path = new.route;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists site_page_settings_change on site_page_settings;
+create trigger site_page_settings_change after insert or update on site_page_settings
+  for each row execute function site_page_settings_guard();
+
+-- Ten earlier states of each page, and the original.
+create or replace function custom_page_versions_trim()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  delete from custom_page_versions
+   where id in (
+     select id from custom_page_versions
+      where not is_original
+        and page_id is not distinct from new.page_id
+        and route is not distinct from new.route
+      order by saved_at desc
+      offset 10);
+  return null;
+end;
+$$;
+
+drop trigger if exists custom_page_versions_keep on custom_page_versions;
+create trigger custom_page_versions_keep after insert on custom_page_versions
+  for each row execute function custom_page_versions_trim();
+
+-- ---------------------------------------------------------------------------
+-- Who may read and write
+-- ---------------------------------------------------------------------------
+
+alter table custom_pages enable row level security;
+alter table site_page_settings enable row level security;
+alter table custom_page_versions enable row level security;
+alter table page_previews enable row level security;
+alter table keyword_ok enable row level security;
+
+drop policy if exists custom_pages_public_read on custom_pages;
+create policy custom_pages_public_read on custom_pages
+  for select using (status = 'published' or has_min_role('editor'));
+drop policy if exists custom_pages_editor_write on custom_pages;
+create policy custom_pages_editor_write on custom_pages
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists site_page_settings_public_read on site_page_settings;
+create policy site_page_settings_public_read on site_page_settings for select using (true);
+drop policy if exists site_page_settings_editor_write on site_page_settings;
+create policy site_page_settings_editor_write on site_page_settings
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+drop policy if exists custom_page_versions_editor on custom_page_versions;
+create policy custom_page_versions_editor on custom_page_versions
+  for select using (has_min_role('editor'));
+drop policy if exists custom_page_versions_add on custom_page_versions;
+create policy custom_page_versions_add on custom_page_versions
+  for insert with check (has_min_role('editor'));
+-- The trim above runs as the person saving; an original is out of its reach.
+drop policy if exists custom_page_versions_trim on custom_page_versions;
+create policy custom_page_versions_trim on custom_page_versions
+  for delete using (has_min_role('editor') and not is_original);
+
+drop policy if exists page_previews_own on page_previews;
+create policy page_previews_own on page_previews
+  for all using (user_id = auth.uid() and has_min_role('editor'))
+  with check (user_id = auth.uid() and has_min_role('editor'));
+
+drop policy if exists keyword_ok_editor on keyword_ok;
+create policy keyword_ok_editor on keyword_ok
+  for all using (has_min_role('editor')) with check (has_min_role('editor'));
+
+-- The header link of a draft is not for visitors, not even in the data.
+drop policy if exists menu_items_public_read on menu_items;
+create policy menu_items_public_read on menu_items
+  for select using (
+    page_id is null
+    or has_min_role('editor')
+    or exists (select 1 from custom_pages p where p.id = page_id and p.status = 'published'));
+
+revoke all on custom_pages, site_page_settings, custom_page_versions, page_previews, keyword_ok from anon;
+grant select on custom_pages, site_page_settings to anon;
+grant select, insert, update, delete on
+  custom_pages, site_page_settings, custom_page_versions, page_previews, keyword_ok to authenticated;
+
+
+notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- 0043_page_guard_and_keyword_pair.sql
+-- =====================================================================
+
+-- 0043 — what an editor may not do to a page of the website, and the first
+--        keyword pair a person found fine
+--
+-- 1. 0042 stops an editor from locking, moving or removing a page of the
+--    website. Deleting its row did the same by another way: it unlocked the
+--    page, moved it back or brought it back. That now takes an admin too, and so
+--    does any change to a page while it is locked.
+-- 2. "Free SEO Audit" (the free form) and "SEO Audit Services" (the paid work)
+--    have nearly the same keyword, and each has its own job.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create or replace function site_page_settings_locked()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if not has_min_role('admin') and auth.uid() is not null then
+    if old.locked then
+      raise exception 'This page is locked. An admin has to unlock it first.';
+    end if;
+    if tg_op = 'DELETE' and (old.path is not null or old.deleted_at is not null) then
+      raise exception 'Only an admin can lock, move or remove a page.';
+    end if;
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+
+drop trigger if exists site_page_settings_keep on site_page_settings;
+create trigger site_page_settings_keep before update or delete on site_page_settings
+  for each row execute function site_page_settings_locked();
+
+insert into keyword_ok (page_a, page_b, keyword)
+values ('/seo-audit', '/seo-services/seo-audit-services', 'free seo audit | seo audit services')
+on conflict (page_a, page_b) do nothing;
+
+
+-- =====================================================================
+-- 0044_no_account_at_blocked_domain.sql
+-- =====================================================================
+
+-- 0044 — no new account with an email address at a blocked domain
+--
+-- 0035 keeps blocked domains out of listings only, so their owners could still
+-- open an account and submit with another address. The check stands on
+-- auth.users, so the sign-up form, Google and a direct call to the auth API all
+-- meet it. Accounts that already exist are not touched and can still sign in.
+--
+-- Supabase Auth hides the reason from the website's own sign-up form ("Database
+-- error saving new user"), so the form asks email_domain_blocked() for it. Its
+-- visitors are not signed in, hence the grant to anon: the answer is yes or no
+-- for one domain, never the list. The PT403 code gives the other ways in a 403
+-- with the text below.
+--
+-- Safe to re-run. Runs as-is in the Supabase SQL Editor.
+
+
+create or replace function refuse_blocked_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  domain text := lower(split_part(new.email, '@', -1));
+begin
+  if public.email_domain_blocked(domain) then
+    raise exception 'Accounts with an email address at “%” are not accepted. Use another email address.', domain
+      using errcode = 'PT403';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function refuse_blocked_account() from public, anon, authenticated;
+
+create or replace trigger refuse_blocked_account
+  before insert on auth.users
+  for each row execute function refuse_blocked_account();
+
+grant execute on function email_domain_blocked(text) to anon;
+
+
+commit;

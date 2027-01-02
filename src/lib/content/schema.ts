@@ -27,6 +27,13 @@ export type TextField = Base & {
   default: string;
   max?: number;
   markdown?: MarkdownMode;
+  /** The admin cannot save it blank. */
+  required?: boolean;
+  /**
+   * List items only: a web address part. Saved as a slug, made from this
+   * sibling field when left blank, and kept different from the other items'.
+   */
+  slugOf?: string;
 };
 /** Multi-line. Components split it into paragraphs on blank lines (see paragraphs()). */
 export type TextareaField = Base & {
@@ -34,6 +41,8 @@ export type TextareaField = Base & {
   default: string;
   max?: number;
   markdown?: MarkdownMode;
+  /** The page shows [words](/path) here, though the admin gives no toolbar for it. */
+  links?: boolean;
 };
 export type LinkField = Base & { kind: 'link'; default: LinkValue };
 /** `default.src` is a path under /public, used until an image is chosen from Media. */
@@ -41,9 +50,15 @@ export type ImageField = Base & { kind: 'image'; default: { src: string; alt: st
 /** A Material Symbols name from src/components/icon.tsx, the set the public pages draw. */
 export type IconField = Base & { kind: 'icon'; default: IconName };
 export type BooleanField = Base & { kind: 'boolean'; default: boolean };
+/** One of a fixed set of values, drawn as a drop-down. */
+export type ChoiceField<V extends string = string> = Base & {
+  kind: 'choice';
+  options: readonly { value: V; label: string }[];
+  default: V;
+};
 
 export type ScalarField =
-  TextField | TextareaField | LinkField | ImageField | IconField | BooleanField;
+  TextField | TextareaField | LinkField | ImageField | IconField | BooleanField | ChoiceField;
 
 export type ListField<I extends Record<string, ScalarField> = Record<string, ScalarField>> =
   Base & {
@@ -80,7 +95,12 @@ export const TEXTAREA_MAX = 5000;
 // Values
 // ---------------------------------------------------------------------------
 
-export type LinkValue = { label: string; href: string };
+export type LinkValue = {
+  label: string;
+  href: string;
+  /** The page it led to was removed; `href` is where its visitors are sent. Lists leave it out. */
+  gone?: boolean;
+};
 /** A resolved image: a URL ready for next/image. */
 export type ImageValue = { src: string; alt: string; width: number | null; height: number | null };
 /** An image as stored: a media row, or null for the code default, plus alt text. */
@@ -96,9 +116,13 @@ type ScalarValue<F> = F extends IconField
         ? LinkValue
         : F extends ImageField
           ? ImageValue
-          : never;
+          : F extends ChoiceField<infer V>
+            ? V
+            : never;
 
-type ItemDefault<I> = { [K in keyof I]: I[K] extends ImageField ? StoredImage : ScalarValue<I[K]> };
+export type ItemDefault<I> = {
+  [K in keyof I]: I[K] extends ImageField ? StoredImage : ScalarValue<I[K]>;
+};
 
 type FieldValue<F> =
   F extends ListField<infer I> ? { [K in keyof I]: ScalarValue<I[K]> }[] : ScalarValue<F>;
@@ -124,9 +148,12 @@ export function definePage<const S extends Record<string, SectionSpec>>(
 
 // Field constructors, so page specs stay short and readable.
 type TextOpts = { max?: number; hint?: string; markdown?: MarkdownMode };
-export const text = (label: string, def: string, opts: TextOpts = {}) =>
-  ({ kind: 'text', label, default: def, ...opts }) as const satisfies TextField;
-export const textarea = (label: string, def: string, opts: TextOpts = {}) =>
+export const text = (
+  label: string,
+  def: string,
+  opts: TextOpts & { required?: boolean; slugOf?: string } = {},
+) => ({ kind: 'text', label, default: def, ...opts }) as const satisfies TextField;
+export const textarea = (label: string, def: string, opts: TextOpts & { links?: boolean } = {}) =>
   ({ kind: 'textarea', label, default: def, ...opts }) as const satisfies TextareaField;
 export const link = (label: string, def: LinkValue, hint?: string) =>
   ({ kind: 'link', label, default: def, hint }) as const satisfies LinkField;
@@ -136,6 +163,12 @@ export const icon = (label: string, def: IconName, hint?: string) =>
   ({ kind: 'icon', label, default: def, hint }) as const satisfies IconField;
 export const toggle = (label: string, def: boolean, hint?: string) =>
   ({ kind: 'boolean', label, default: def, hint }) as const satisfies BooleanField;
+export const choice = <const V extends string>(
+  label: string,
+  options: readonly { value: V; label: string }[],
+  def: NoInfer<V>,
+  hint?: string,
+): ChoiceField<V> => ({ kind: 'choice', label, options, default: def, hint });
 export function list<const I extends Record<string, ScalarField>>(
   label: string,
   opts: { noun: string; max: number; item: I; default: readonly ItemDefault<I>[]; hint?: string },
@@ -186,6 +219,8 @@ export function readStoredField(field: Field, raw: unknown): unknown {
       return isIconName(raw) ? raw : field.default;
     case 'boolean':
       return typeof raw === 'boolean' ? raw : field.default;
+    case 'choice':
+      return field.options.some((o) => o.value === raw) ? raw : field.default;
     case 'link': {
       const o = obj(raw);
       const label = typeof o.label === 'string' ? o.label.slice(0, TEXT_MAX) : field.default.label;
@@ -256,3 +291,8 @@ export function lines(text: string | null | undefined): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+/** Whether the page draws [words](/path) in this field as a link. */
+export const showsLinks = (field: Field): boolean =>
+  (field.kind === 'text' && Boolean(field.markdown)) ||
+  (field.kind === 'textarea' && Boolean(field.markdown || field.links));

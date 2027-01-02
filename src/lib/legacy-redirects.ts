@@ -20,6 +20,14 @@ export const LEGACY_REDIRECTS: readonly LegacyRedirect[] = [
   { source: '/listing-category/:slug', destination: '/category/:slug' },
   { source: '/listing-location/:slug', destination: '/city/:slug' },
   { source: '/listing-top-filter', destination: '/business-directory' },
+  // An older URL structure that search engines and other sites still link to, and
+  // two listings whose address was changed before that made a redirect by itself.
+  { source: '/businesses/:slug', destination: '/listing/:slug' },
+  { source: '/listing/digital-agency', destination: '/listing/orientodev-faisalabad' },
+  {
+    source: '/listing/holiday-detector-in-ahmedabad-coating-testing-equipment',
+    destination: '/listing/holiday-tester-manufacturer-in-ahmedabad-continental',
+  },
   // The SEO strategy's URL structure (migration 0022).
   { source: '/listings', destination: '/business-directory' },
   { source: '/categories', destination: '/business-categories' },

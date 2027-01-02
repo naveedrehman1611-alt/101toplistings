@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-import { useRouter } from 'next/navigation';
-import { Dialog } from './dialog';
 import { NewBadge, btn } from './kit';
+import { useLeaveGuard } from './leave-guard';
 
 export type Panel = {
   id: string;
@@ -54,8 +53,9 @@ export function Tabs({
   );
 }
 
-function SaveButton({ label }: { label: string }) {
-  const { pending } = useFormStatus();
+function SaveButton({ label, busy }: { label: string; busy: boolean }) {
+  const status = useFormStatus();
+  const pending = status.pending || busy;
   return (
     <button type="submit" disabled={pending} className={`${btn.primary} px-4`}>
       {pending ? 'Saving…' : label}
@@ -85,13 +85,27 @@ function Settled({ onSettled }: { onSettled: () => void }) {
  */
 export function FormShell({
   action,
+  onSubmit,
+  onDiscard,
+  busy = null,
+  message = null,
   panels,
   hidden,
   saveLabel = 'Save changes',
   alwaysShowBar = false,
   tabsAbove,
 }: {
-  action: (fd: FormData) => void | Promise<void>;
+  action?: (fd: FormData) => void | Promise<void>;
+  /**
+   * In place of `action`, for a form that saves in several steps and shows its
+   * own messages under the fields. Answers whether everything was saved.
+   */
+  onSubmit?: (form: HTMLFormElement) => Promise<boolean>;
+  /** Called by Discard, for state kept outside the panels. */
+  onDiscard?: () => void;
+  /** What a running onSubmit is doing, and what went wrong, shown in the save bar. */
+  busy?: string | null;
+  message?: string | null;
   panels: Panel[];
   /** Hidden inputs such as the row id. */
   hidden?: ReactNode;
@@ -102,38 +116,14 @@ export function FormShell({
   tabsAbove?: ReactNode;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const router = useRouter();
   const [tab, setTab] = useState(panels[0]?.id ?? '');
   const [dirty, setDirty] = useState(false);
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
   // Bumped by Discard: remounting the panels restores every field, including
   // editors that keep their own state and so ignore form.reset().
   const [generation, setGeneration] = useState(0);
   const settle = useCallback(() => setDirty(false), []);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    // Capture phase, so the check runs before next/link navigates.
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
-      const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setLeaveTo(url.pathname + url.search);
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    document.addEventListener('click', onClick, true);
-    return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload);
-      document.removeEventListener('click', onClick, true);
-    };
-  }, [dirty]);
+  const leave = useLeaveGuard(dirty, settle);
 
   // A field that fails validation in a hidden tab would block submit silently;
   // switch to its tab so the browser can show the message. `invalid` does not
@@ -171,12 +161,25 @@ export function FormShell({
       <form
         ref={formRef}
         action={action}
+        noValidate={!!onSubmit}
+        onSubmit={
+          onSubmit
+            ? (e) => {
+                e.preventDefault();
+                void onSubmit(e.currentTarget).then((saved) => {
+                  if (saved) setDirty(false);
+                });
+              }
+            : undefined
+        }
         onChange={() => setDirty(true)}
         onInput={() => setDirty(true)}
         className="contents"
       >
         {hidden}
-        <Settled onSettled={settle} />
+        {/* A server action called inside onSubmit makes the form pending too, and
+            would clear the flag even when nothing was saved. */}
+        {onSubmit ? null : <Settled onSettled={settle} />}
         {inner.map((p) => (
           <div
             key={`${p.id}-${generation}`}
@@ -188,9 +191,16 @@ export function FormShell({
           </div>
         ))}
 
-        {dirty || alwaysShowBar ? (
+        {dirty || alwaysShowBar || busy || message ? (
           <div className="sticky bottom-0 z-[5] order-2 -mx-6 -mb-12 flex items-center gap-3 border-t border-[#E2E8F0] bg-white px-8 py-3 shadow-[0_-4px_16px_rgba(6,35,71,.06)]">
-            {dirty ? (
+            {busy || message ? (
+              <span
+                role={busy ? 'status' : 'alert'}
+                className={`text-[13.5px] font-semibold ${busy ? '' : 'text-[#B91C1C]'}`}
+              >
+                {busy ?? message}
+              </span>
+            ) : dirty ? (
               <>
                 <span aria-hidden className="size-2 rounded-full bg-[#F59E0B]" />
                 <span className="text-[13.5px] font-semibold">You have unsaved changes</span>
@@ -201,7 +211,9 @@ export function FormShell({
                 <button
                   type="button"
                   className={btn.secondary}
+                  disabled={!!busy}
                   onClick={() => {
+                    onDiscard?.();
                     formRef.current?.reset();
                     setGeneration((g) => g + 1);
                     setDirty(false);
@@ -210,38 +222,12 @@ export function FormShell({
                   Discard
                 </button>
               ) : null}
-              <SaveButton label={saveLabel} />
+              <SaveButton label={saveLabel} busy={!!busy} />
             </div>
           </div>
         ) : null}
 
-        {leaveTo ? (
-          <Dialog
-            title="Discard unsaved changes?"
-            body="You have edits on this page that haven’t been saved."
-            onCancel={() => setLeaveTo(null)}
-            footer={
-              <>
-                <button type="button" className={btn.secondary} onClick={() => setLeaveTo(null)}>
-                  Keep editing
-                </button>
-                <button
-                  type="button"
-                  autoFocus
-                  className={btn.danger}
-                  onClick={() => {
-                    const to = leaveTo;
-                    setLeaveTo(null);
-                    setDirty(false);
-                    router.push(to);
-                  }}
-                >
-                  Discard changes
-                </button>
-              </>
-            }
-          />
-        ) : null}
+        {leave}
       </form>
     </div>
   );

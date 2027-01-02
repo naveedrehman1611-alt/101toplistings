@@ -340,7 +340,7 @@ export const MENU_SERVICE_PAGES: ServicePage[] = [
     slug: 'link-building',
     path: '/seo-services/link-building',
     name: 'Link building',
-    title: 'Link Building & Guest Posting Services',
+    title: 'White-Hat Link Building Services & Outreach',
     description:
       'Grow website authority with relevant, quality-focused link building: opportunity research, personal outreach, linkable content and clear link reporting.',
     h1: 'Link building services',

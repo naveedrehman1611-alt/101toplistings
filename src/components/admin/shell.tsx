@@ -7,9 +7,9 @@ import type { Role } from '@/lib/role-order';
 import { roleAtLeast } from '@/lib/role-order';
 import { adminSearch, type SearchHit } from '@/lib/admin-search-actions';
 import { toast } from './toaster';
-import { ADMIN_NAV, ROLE_LABEL, activeItem } from './nav';
+import { ADMIN_NAV, ROLE_LABEL, activeItem, type NavItem } from './nav';
 
-export type NavCounts = Partial<Record<'listings' | 'reviews' | 'claims' | 'inbox', number>>;
+export type NavCounts = Partial<Record<NonNullable<NavItem['badge']>, number>>;
 
 /**
  * The admin frame: a 248px navy sidebar grouped by task, with pending counts
@@ -233,6 +233,7 @@ function crumbTitle(pathname: string, fallback?: string): string {
   if (/^\/admin\/listings\/[^/]+$/.test(pathname)) return 'Edit listing';
   if (/^\/admin\/blog\/new$/.test(pathname)) return 'New post';
   if (/^\/admin\/blog\/categories$/.test(pathname)) return 'Blog categories';
+  if (/^\/admin\/blog\/authors$/.test(pathname)) return 'Blog authors';
   if (/^\/admin\/blog\/[^/]+$/.test(pathname)) return 'Edit post';
   if (/^\/admin\/content\/.+/.test(pathname)) return 'Edit content';
   if (/^\/admin\/pages\/sections\/.+/.test(pathname)) return 'Edit section';

@@ -25,3 +25,30 @@ export function maskPhone(phone: string | null | undefined): string | null {
     ? `${masked.slice(0, cut)} ${masked.slice(cut)}`
     : masked;
 }
+
+/** A run of digits with the separators people type in a phone number. */
+const PHONE_LIKE =
+  /(?<![\p{L}\p{N}.,$€£₹])(?:\+|00)?\(?\d[\d ()\u00a0.\-–]{6,24}\d(?![\p{L}\p{N}]|,\d|\/\d{1,2}(?!\d))/gu;
+
+/** Years, dates and other number groups that are long enough to look like a phone number. */
+function isDateOrYears(run: string): boolean {
+  if (/^\d{1,4}([-./])\d{1,2}\1\d{1,4}$/.test(run)) return true;
+  const groups = run.split(/\D+/).filter(Boolean);
+  return groups.length > 1 && groups.every((g) => /^(?:19|20)\d\d$/.test(g));
+}
+
+/**
+ * Free text (a listing's description, tagline or SEO text) with any phone
+ * number typed inside it masked like the phone field itself. Only runs of 9 to
+ * 15 digits count, or 8 and more after a "+", so years, prices, postal codes
+ * and "24/7" stay as they were. The stored text is never changed.
+ */
+export function maskPhonesInText<T extends string | null | undefined>(text: T): T {
+  if (!text) return text;
+  return text.replace(PHONE_LIKE, (run) => {
+    const digits = run.replace(/\D/g, '').length;
+    const international = /^(?:\+|00)/.test(run);
+    if (digits > 15 || digits < (international ? 8 : 9) || isDateOrYears(run)) return run;
+    return maskPhone(run) ?? run;
+  }) as T;
+}

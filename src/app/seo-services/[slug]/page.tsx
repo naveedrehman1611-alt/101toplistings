@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 import { getCategories, getCategoryListingCounts } from '@/lib/queries';
+import { customMetadata, customPageAt } from '@/components/custom-page-route';
 import { ServicePageView } from '@/components/service-page';
+import { openSitePage } from '@/components/site-page';
+import { redirectOrNotFound } from '@/lib/redirects';
 import { SERVICE_PAGES, servicePage } from '@/lib/service-pages';
 import { MIN_CATEGORY_LISTINGS_TO_INDEX, seoMetadata, type SeoRoute } from '@/lib/seo';
 import { MAX_DIRECTORY_LINKS, SERVICE_DIRECTORY_CATEGORIES } from '@/lib/service-directory';
 
 export const revalidate = 3600;
-// Every service page is prerendered below. Other slugs still reach the page
-// (rather than a framework 404) only so a slug typed with capitals can 308 to
-// its lowercase page; anything else is notFound() and cached like any page.
+// Every service page is prerendered below. Other slugs reach the page too: one
+// made in Admin → Pages inside SEO Services, or a slug typed with capitals, which
+// 308s to its lowercase page. Anything else follows a stored redirect or is a 404.
 export const dynamicParams = true;
 
 type Props = { params: Promise<{ slug: string }> };
@@ -23,7 +26,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const page = servicePage(slug);
-  if (!page || !page.path.startsWith('/seo-services/')) return {};
+  if (!page || !page.path.startsWith('/seo-services/')) {
+    return (await customMetadata(`/seo-services/${slug}`)) ?? {};
+  }
   return seoMetadata(page.path as SeoRoute, {
     title: page.title,
     description: page.description,
@@ -38,8 +43,10 @@ export default async function SeoServicePage({ params }: Props) {
   if (!page || !page.path.startsWith('/seo-services/')) {
     const lower = servicePage(slug.toLowerCase());
     if (lower?.path.startsWith('/seo-services/')) permanentRedirect(lower.path);
-    notFound();
+    const made = await customPageAt(`/seo-services/${slug}`);
+    return made ?? redirectOrNotFound(`/seo-services/${encodeURIComponent(slug)}`);
   }
+  await openSitePage(page.path);
   const directory = await directoryLinks(slug);
   return <ServicePageView page={page} directory={directory} />;
 }

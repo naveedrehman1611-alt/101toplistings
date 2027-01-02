@@ -3,8 +3,10 @@ import { unstable_cache } from 'next/cache';
 import { READ_REVALIDATE_SECONDS, SEARCH_TAG, supabase } from './supabase';
 import { mediaUrl, type MediaItem } from './media';
 import { isMissingColumnError } from './review-criteria';
-import { maskPhone } from './phone';
+import { maskPhone, maskPhonesInText } from './phone';
 import { canonicalHref } from './legacy-redirects';
+import type { MenuRow } from './nav-tree';
+import { toExcerpt } from './excerpt';
 
 /**
  * Every read below used to end in `data ?? []`, which makes a failed request
@@ -19,6 +21,9 @@ export function reportError(what: string, error: { message: string; code?: strin
     `[supabase] ${what} failed: ${error.message}${error.code ? ` (${error.code})` : ''}`,
   );
 }
+
+/** Card text is clamped to two lines, so the rest of a long description never ships. */
+const CARD_TEXT = 240;
 
 type Result<T> = { data: T | null; error: { message: string; code?: string } | null };
 
@@ -85,8 +90,6 @@ export type PageSection = {
   item_limit: number | null;
 };
 
-export type MenuItem = { label: string; url: string; sort_order: number };
-
 /** Every user-visible string comes from the database (§9.5.1). */
 export const getSettings = cache(async function getSettings(): Promise<Record<string, unknown>> {
   const data = await readList('settings.select', supabase.from('settings').select('key, value'));
@@ -102,27 +105,30 @@ export function settingText(settings: Record<string, unknown>, key: string, fall
 
 /**
  * One round trip, not two: the menu row is matched through an inner join rather
- * than fetched first and joined in JS. The root layout renders four menus on
- * every route, so the saving is four requests per render.
+ * than fetched first and joined in JS. The root layout renders the menus on
+ * every route, so the saving is a request per menu per render.
  */
 export const getMenu = cache(async function getMenu(
   location: string,
   name?: string,
-): Promise<MenuItem[]> {
+): Promise<MenuRow[]> {
   let q = supabase
     .from('menu_items')
-    .select('label, url, sort_order, menus!inner(location, name)')
+    .select('id, label, url, sort_order, parent_id, page_id, menus!inner(location, name)')
     .eq('menus.location', location)
     .eq('is_visible', true)
     .order('sort_order');
   if (name) q = q.eq('menus.name', name);
   const rows = await readList('menu_items.select', q);
   // Stored links can predate a route change; render the final URL, not a redirect.
-  return rows.map(({ label, url, sort_order }) => ({
-    label,
-    url: canonicalHref(url as string),
-    sort_order,
-  })) as MenuItem[];
+  return rows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    url: canonicalHref(r.url as string),
+    sort_order: r.sort_order,
+    parent_id: r.parent_id,
+    page_id: r.page_id,
+  })) as MenuRow[];
 });
 
 export const getPageSections = cache(async function getPageSections(
@@ -224,9 +230,7 @@ export async function searchListingsResult(
   // the cache once and almost never read again, which is what used up the
   // Vercel Hobby "ISR Writes" quota (225K writes vs 112K reads, Oct 2026).
   const cacheable =
-    browse &&
-    (args.sort ?? 'newest') === 'newest' &&
-    (args.offset ?? 0) < (args.limit ?? 12) * 3;
+    browse && (args.sort ?? 'newest') === 'newest' && (args.offset ?? 0) < (args.limit ?? 12) * 3;
   try {
     const rows = cacheable
       ? // Normalised so equivalent calls share one cache entry.
@@ -405,7 +409,16 @@ export type ListingDetail = {
   published_at: string | null;
   seo_title: string | null;
   seo_description: string | null;
+  // Migration 0030; empty until it is applied.
+  services: string[];
+  google_maps_url: string | null;
+  /** The number itself never leaves the database view. */
+  whatsapp_masked: string | null;
 };
+
+const LISTING_COLUMNS =
+  'id, slug, name, tagline, description, category_id, subcategory_id, city_id, phone_primary, phone_secondary, email, website, address, postal_code, latitude, longitude, social_links, rating_average, review_count, is_featured, verification, published_at, seo_title, seo_description';
+const LISTING_COLUMNS_0030 = 'services, google_maps_url, whatsapp_masked';
 
 export type OpeningHour = {
   day_of_week: number;
@@ -419,22 +432,26 @@ export type OpeningHour = {
 export const getListing = cache(async function getListing(
   slug: string,
 ): Promise<ListingDetail | null> {
-  const data = await read(
-    'public_listings.bySlug',
-    supabase
-      .from('public_listings')
-      .select(
-        'id, slug, name, tagline, description, category_id, subcategory_id, city_id, phone_primary, phone_secondary, email, website, address, postal_code, latitude, longitude, social_links, rating_average, review_count, is_featured, verification, published_at, seo_title, seo_description',
-      )
-      .eq('slug', slug)
-      .maybeSingle(),
-  );
-  const listing = (data as ListingDetail | null) ?? null;
+  const run = (columns: string) =>
+    supabase.from('public_listings').select(columns).eq('slug', slug).maybeSingle();
+  let { data, error } = await run(`${LISTING_COLUMNS}, ${LISTING_COLUMNS_0030}`);
+  if (isMissingColumnError(error)) ({ data, error } = await run(LISTING_COLUMNS));
+  reportError('public_listings.bySlug', error);
+  const listing = (data as unknown as ListingDetail | null) ?? null;
   return listing
     ? {
         ...listing,
+        services: (listing.services ?? []).flatMap((s) => maskPhonesInText(s) || []),
+        google_maps_url: listing.google_maps_url ?? null,
+        whatsapp_masked: maskPhone(listing.whatsapp_masked ?? null),
         phone_primary: maskPhone(listing.phone_primary),
         phone_secondary: maskPhone(listing.phone_secondary),
+        // Numbers typed into the text are masked too: the page, its meta
+        // description and its structured data are all built from these.
+        tagline: maskPhonesInText(listing.tagline),
+        description: maskPhonesInText(listing.description),
+        seo_title: maskPhonesInText(listing.seo_title),
+        seo_description: maskPhonesInText(listing.seo_description),
       }
     : null;
 });
@@ -544,32 +561,66 @@ export async function getSitemapPosts(
   )) as { slug: string; updated_at: string | null; published_at: string | null }[];
 }
 
+export type BlogAuthorRow = {
+  name: string;
+  role: string | null;
+  bio: string | null;
+  profile_url: string | null;
+  photo: MediaRow | null;
+};
 export type BlogPostDetail = BlogPost & {
   updated_at: string | null;
   seo_title: string | null;
   seo_description: string | null;
   canonical_url: string | null;
+  category: { name: string; slug: string } | null;
+  cover: MediaRow | null;
+  /** The blog editor's article (0033); an older post has only `body`. */
+  content?: unknown;
+  og_image?: MediaRow | null;
+  author?: BlogAuthorRow | null;
 };
 
-/** The one place the body is needed: the article page itself. */
+const POST_COLUMNS =
+  `${POST_SUMMARY_COLUMNS}, body, updated_at, seo_title, seo_description, canonical_url, ` +
+  'category:blog_categories!blog_posts_category_id_fkey(name, slug), ' +
+  'cover:media!blog_posts_cover_fk(path, alt, width, height)';
+const POST_COLUMNS_0033 =
+  `${POST_COLUMNS}, content, ` +
+  'og_image:media!blog_posts_og_image_id_fkey(path, alt, width, height), ' +
+  'author:blog_authors!blog_posts_byline_author_id_fkey(name, role, bio, profile_url, ' +
+  'photo:media!blog_authors_photo_id_fkey(path, alt, width, height))';
+
 export const getBlogPost = cache(async function getBlogPost(
   slug: string,
 ): Promise<BlogPostDetail | null> {
-  const data = await read(
-    'blog_posts.bySlug',
+  const run = (columns: string) =>
     supabase
       .from('blog_posts')
-      .select(
-        `${POST_SUMMARY_COLUMNS}, body, updated_at, seo_title, seo_description, canonical_url`,
-      )
+      .select(columns)
       .eq('slug', slug)
       // RLS already hides drafts from this anon client; the filter states the
       // intent so a draft stays unreachable without relying on the policy alone.
       .eq('is_published', true)
-      .maybeSingle(),
-  );
-  return (data as BlogPostDetail | null) ?? null;
+      .maybeSingle();
+  let { data, error } = await run(POST_COLUMNS_0033);
+  // Until 0033 has run its columns and tables are missing; the post still shows.
+  if (error && (isMissingColumnError(error) || error.code === 'PGRST200')) {
+    ({ data, error } = await run(POST_COLUMNS));
+  }
+  reportError('blog_posts.bySlug', error);
+  return (data as unknown as BlogPostDetail | null) ?? null;
 });
+
+/** Ids of the posts an editor chose as related, in order; empty before 0033 has run. */
+export async function getChosenRelated(postId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from('blog_related_posts')
+    .select('related_post_id')
+    .eq('post_id', postId)
+    .order('sort_order');
+  return (data ?? []).map((r) => r.related_post_id as string);
+}
 
 export type PublicReview = {
   id: string;
@@ -603,7 +654,54 @@ export async function getApprovedReviews(listingId: string): Promise<PublicRevie
   // rather than losing every review on the page.
   if (isMissingColumnError(error)) ({ data, error } = await run(REVIEW_COLUMNS));
   reportError('reviews.select', error);
-  return (data ?? []) as unknown as PublicReview[];
+  return ((data ?? []) as unknown as PublicReview[]).map((r) => ({
+    ...r,
+    title: maskPhonesInText(r.title),
+    body: maskPhonesInText(r.body),
+    reply_body: maskPhonesInText(r.reply_body),
+  }));
+}
+
+/** How many approved reviews gave 1, 2, 3, 4 and 5 stars, in that order. */
+export type ReviewBreakdown = [number, number, number, number, number];
+
+/**
+ * Counted from the reviews already read when they are all there. Past the 50
+ * getApprovedReviews loads, the database counts, one star at a time.
+ */
+export async function getReviewBreakdown(
+  listing: Pick<ListingDetail, 'id' | 'review_count'>,
+  loaded: PublicReview[],
+): Promise<ReviewBreakdown> {
+  const local = (stars: number) => loaded.filter((r) => r.rating === stars).length;
+  const count = async (stars: number) => {
+    if (listing.review_count <= loaded.length) return local(stars);
+    const { count: n, error } = await supabase
+      .from('reviews')
+      .select('id', { count: 'exact', head: true })
+      .eq('listing_id', listing.id)
+      .eq('status', 'approved')
+      .eq('rating', stars);
+    reportError('reviews.breakdown', error);
+    return n ?? local(stars);
+  };
+  return Promise.all([count(1), count(2), count(3), count(4), count(5)]);
+}
+
+export type ListingAmenity = { id: string; name: string; icon: string | null };
+
+/** The amenities a listing ticked, in the admin's order. */
+export async function getListingAmenities(listingId: string): Promise<ListingAmenity[]> {
+  const rows = (await readList(
+    'listing_amenities.select',
+    supabase
+      .from('listing_amenities')
+      .select('amenities(id, name, icon, sort_order)')
+      .eq('listing_id', listingId),
+  )) as unknown as { amenities: (ListingAmenity & { sort_order: number }) | null }[];
+  return rows
+    .flatMap((r) => r.amenities ?? [])
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 }
 
 /**
@@ -613,47 +711,85 @@ export async function getApprovedReviews(listingId: string): Promise<PublicRevie
 export type SimilarListing = ListingCard & {
   phone_primary: string | null;
   verification: string;
+  description: string | null;
+  website: string | null;
+  logo_url: string | null;
   hours: OpeningHour[];
 };
 
+const SIMILAR_COLUMNS =
+  'id, slug, name, tagline, description, website, phone_primary, category_id, city_id, latitude, longitude, rating_average, review_count, is_featured, verification, published_at';
+
+type SimilarRow = Omit<
+  SimilarListing,
+  'hours' | 'cover_url' | 'logo_url' | 'distance_km' | 'total_count'
+>;
+
 /**
- * Up to `limit` other listings in the same category: same city first, then
- * featured, then newest. The order is fully determined by the data, so the same
- * listing always shows the same neighbours. Three small reads in total — the
- * candidates, then their hours and covers together.
+ * Up to `limit` listings like this one: its own category first (same city,
+ * then featured, then newest), topped up from the wider category (the parent
+ * and its other subcategories) and then from the same city, so a business that
+ * is alone in its category still has neighbours. The order is fully determined
+ * by the data, so the same listing always shows the same ones. Each top-up is
+ * read only when the step before it left room.
  */
 export async function getSimilarListings(
   listing: Pick<ListingDetail, 'id' | 'category_id' | 'city_id'>,
-  limit = 3,
+  limit = 6,
 ): Promise<SimilarListing[]> {
-  if (!listing.category_id) return [];
-  const rows = (await readList(
-    'public_listings.similar',
-    supabase
-      .from('public_listings')
-      .select(
-        'id, slug, name, tagline, phone_primary, category_id, city_id, latitude, longitude, rating_average, review_count, is_featured, verification, published_at',
+  const chosen = new Map<string, SimilarRow>();
+  const add = async (column: 'category_id' | 'city_id', values: string[]) => {
+    if (chosen.size >= limit || values.length === 0) return;
+    const rows = (await readList(
+      'public_listings.similar',
+      supabase
+        .from('public_listings')
+        .select(SIMILAR_COLUMNS)
+        .in(column, values)
+        .neq('id', listing.id)
+        .order('published_at', { ascending: false })
+        .order('id')
+        .limit(24),
+    )) as SimilarRow[];
+    rows
+      .map((row, index) => ({ row, index }))
+      .sort(
+        (a, b) =>
+          Number(b.row.city_id === listing.city_id) - Number(a.row.city_id === listing.city_id) ||
+          Number(b.row.is_featured) - Number(a.row.is_featured) ||
+          a.index - b.index,
       )
-      .eq('category_id', listing.category_id)
-      .neq('id', listing.id)
-      .order('published_at', { ascending: false })
-      .order('id')
-      .limit(12),
-  )) as Omit<SimilarListing, 'hours' | 'cover_url' | 'distance_km' | 'total_count'>[];
+      .forEach(({ row }) => {
+        if (chosen.size < limit && !chosen.has(row.id)) chosen.set(row.id, row);
+      });
+  };
 
-  const picked = rows
-    .map((row, index) => ({ row, index }))
-    .sort(
-      (a, b) =>
-        Number(b.row.city_id === listing.city_id) - Number(a.row.city_id === listing.city_id) ||
-        Number(b.row.is_featured) - Number(a.row.is_featured) ||
-        a.index - b.index,
-    )
-    .slice(0, limit)
-    .map(({ row }) => ({ ...row, phone_primary: maskPhone(row.phone_primary) }));
+  if (listing.category_id) {
+    await add('category_id', [listing.category_id]);
+    if (chosen.size < limit) {
+      const categories = await getCategories();
+      const own = categories.find((c) => c.id === listing.category_id);
+      const root = own?.parent_id ?? own?.id;
+      await add(
+        'category_id',
+        categories
+          .filter((c) => root && (c.id === root || c.parent_id === root) && c.id !== own?.id)
+          .map((c) => c.id),
+      );
+    }
+  }
+  if (listing.city_id) await add('city_id', [listing.city_id]);
+
+  const picked = [...chosen.values()].map((row) => ({
+    ...row,
+    phone_primary: maskPhone(row.phone_primary),
+    tagline: maskPhonesInText(row.tagline),
+    description: toExcerpt(null, row.description, CARD_TEXT),
+    website: row.website?.trim() || null,
+  }));
   if (picked.length === 0) return [];
 
-  const [hours, withCovers] = await Promise.all([
+  const [hours, withCovers, logos] = await Promise.all([
     readList(
       'opening_hours.similar',
       supabase
@@ -666,12 +802,14 @@ export async function getSimilarListings(
         .order('day_of_week'),
     ) as Promise<(OpeningHour & { listing_id: string })[]>,
     attachCovers(picked),
+    getCardLogos(picked.map((p) => p.id)),
   ]);
   return withCovers.map((card) => ({
     ...card,
     // Not a search: there is no origin to measure from and no result total.
     distance_km: null,
     total_count: 0,
+    logo_url: logos.get(card.id) ?? null,
     hours: hours
       .filter((h) => h.listing_id === card.id)
       .map(({ listing_id, ...h }) => {
@@ -690,10 +828,11 @@ export type ListingHighlight = {
   description: string | null;
   phone: string | null;
   verified: boolean;
+  website: string | null;
 };
 
 /**
- * Description, phone and verification for a handful of cards, in one request.
+ * Description, phone, website and verification for a handful of cards, in one request.
  * Not wrapped in cache(): it memoises on argument identity, and every caller
  * builds a fresh array.
  */
@@ -704,19 +843,21 @@ export async function getListingHighlights(ids: string[]): Promise<Map<string, L
     'public_listings.highlights',
     supabase
       .from('public_listings')
-      .select('id, description, phone_primary, verification')
+      .select('id, description, phone_primary, verification, website')
       .in('id', ids),
   )) as {
     id: string;
     description: string | null;
     phone_primary: string | null;
     verification: string | null;
+    website: string | null;
   }[];
   for (const row of rows) {
     out.set(row.id, {
-      description: row.description,
+      description: toExcerpt(null, row.description, CARD_TEXT),
       phone: maskPhone(row.phone_primary),
       verified: row.verification === 'verified',
+      website: row.website?.trim() || null,
     });
   }
   return out;
@@ -772,6 +913,33 @@ const countCategoryListings = cache(async function countCategoryListings(
       .select('id', HEAD_COUNT)
       .or(`category_id.in.(${ids}),subcategory_id.eq.${categoryId}`),
   );
+});
+
+/**
+ * The cities with the most live listings in a category, most first, from the
+ * same rows as countCategoryListings. Empty when the read failed.
+ */
+export const getCategoryTopCities = cache(async function getCategoryTopCities(
+  categoryId: string,
+  max: number,
+): Promise<string[]> {
+  const all = await getCategories();
+  const ids = [categoryId, ...all.filter((c) => c.parent_id === categoryId).map((c) => c.id)];
+  const rows = (await readList(
+    'public_listings.citiesByCategory',
+    supabase
+      .from('public_listings')
+      .select('city_id')
+      .or(`category_id.in.(${ids.join(',')}),subcategory_id.eq.${categoryId}`)
+      .not('city_id', 'is', null)
+      .limit(1000),
+  )) as { city_id: string }[];
+  const counts = new Map<string, number>();
+  for (const { city_id } of rows) counts.set(city_id, (counts.get(city_id) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([id]) => id);
 });
 
 /** Published listings per category. A category whose count failed is left out of the map. */
@@ -970,6 +1138,8 @@ export type PostCardRow = {
   standfirst: string | null;
   read_minutes: number | null;
   published_at: string | null;
+  is_featured: boolean;
+  category_id: string | null;
   category: { name: string } | null;
   cover: MediaRow | null;
 };
@@ -985,7 +1155,7 @@ export async function getPostCards({
   let q = supabase
     .from('blog_posts')
     .select(
-      'id, slug, title, standfirst, read_minutes, published_at, ' +
+      'id, slug, title, standfirst, read_minutes, published_at, is_featured, category_id, ' +
         'category:blog_categories!blog_posts_category_id_fkey(name), ' +
         'cover:media!blog_posts_cover_fk(path, alt, width, height)',
     )
@@ -1003,40 +1173,5 @@ export async function getPostCards({
   });
 }
 
-/** Site-wide rating: the review-weighted average over every rated listing. */
+/** An average rating and the number of reviews behind it. */
 export type ReviewSummary = { average: number; count: number };
-
-/**
- * sum(rating_average × review_count) / sum(review_count) over rated listings.
- * Each rating_average is already rounded to one decimal (numeric(2,1)), so the
- * result can be off by at most 0.05. Null when nothing is rated or the read
- * fails, so the page hides the rating instead of printing one.
- */
-export const getReviewSummary = cache(
-  async function getReviewSummary(): Promise<ReviewSummary | null> {
-    const rows = (await readList(
-      'public_listings.reviewSummary',
-      supabase
-        .from('public_listings')
-        .select('rating_average, review_count')
-        .gt('review_count', 0)
-        .order('review_count', { ascending: false })
-        .order('id')
-        // 1000 is Supabase's default max rows per request (PostgREST max-rows);
-        // asking for more is silently capped there. Most-reviewed first, so past
-        // the cap the listings left out are the ones that weigh least.
-        .limit(1000),
-    )) as { rating_average: number | string | null; review_count: number | string }[];
-    let weighted = 0;
-    let count = 0;
-    for (const row of rows) {
-      // numeric columns can arrive as strings; Number(null) would be 0, not missing.
-      const average = row.rating_average === null ? NaN : Number(row.rating_average);
-      const reviews = Number(row.review_count);
-      if (!Number.isFinite(average) || !Number.isFinite(reviews) || reviews <= 0) continue;
-      weighted += average * reviews;
-      count += reviews;
-    }
-    return count > 0 ? { average: weighted / count, count } : null;
-  },
-);

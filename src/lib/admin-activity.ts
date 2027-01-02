@@ -52,6 +52,8 @@ const NOUN: Record<string, string> = {
   setting: 'setting',
   profile: 'user',
   site_content: 'content',
+  custom_page: 'page',
+  site_page: 'page',
 };
 
 /** Which filter tab an entity belongs to in the audit log. */

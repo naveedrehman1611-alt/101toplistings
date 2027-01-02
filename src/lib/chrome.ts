@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
-import { getMediaByIds, getMenu, getSettings, settingText, type MenuItem } from './queries';
+import type { MenuRow } from './nav-tree';
+import { getMediaByIds, getMenu, getSettings, settingText } from './queries';
 import { mediaUrl } from './media';
 import { fillBrand } from './sections';
 import { canonicalHref } from './legacy-redirects';
@@ -17,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SOCIAL: SocialNetwork[] = ['facebook', 'instagram', 'x', 'linkedin', 'youtube'];
 
-function links(items: MenuItem[]): LinkVM[] {
+function links(items: MenuRow[]): LinkVM[] {
   return items.map((i) => ({ label: i.label, href: i.url }));
 }
 

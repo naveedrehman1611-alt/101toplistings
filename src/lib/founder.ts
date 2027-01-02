@@ -1,4 +1,5 @@
-import { SITE_URL } from '@/lib/supabase';
+import { uniqueLinks } from '@/lib/identity';
+import { SITE_URL } from '@/lib/site-url';
 
 /**
  * The founder as a schema.org Person. The About page publishes the full entity
@@ -16,18 +17,24 @@ export type FounderFields = {
   photo?: { src: string };
 };
 
-export function founderPersonSchema(f: FounderFields): Record<string, unknown> {
-  const profile = /^https?:\/\//.test(f.profile_url.trim()) ? f.profile_url.trim() : '';
+/** `profiles` are the founder's own pages elsewhere, added to the one on the About page. */
+export function founderPersonSchema(
+  f: FounderFields,
+  profiles: string[] = [],
+  /** The address of the About page now; the @id stays the same wherever it is. */
+  path = '/about',
+): Record<string, unknown> {
+  const sameAs = uniqueLinks([f.profile_url.trim(), ...profiles]);
   return {
     '@type': 'Person',
     '@id': FOUNDER_ID,
     name: f.name,
     ...(f.role ? { jobTitle: f.role } : {}),
-    url: `${SITE_URL}/about`,
+    url: `${SITE_URL}${path}`,
     ...(f.photo?.src
       ? { image: f.photo.src.startsWith('/') ? `${SITE_URL}${f.photo.src}` : f.photo.src }
       : {}),
     worksFor: { '@id': `${SITE_URL}/#organization` },
-    ...(profile ? { sameAs: [profile] } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
   };
 }

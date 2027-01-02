@@ -49,7 +49,7 @@ const SEO_SERVICES_PAGE = definePage({
         eyebrow: text('Small label above the headline', 'Complete SEO Services', { max: 60 }),
         heading_start: text('Headline, start', 'Every', {
           max: 120,
-          hint: 'The page H1 is: start, the green words, then the end. Any part may be blank. Until you save this section, a heading saved for this page in Admin → Pages & sections is shown instead; after that, this one wins.',
+          hint: 'The page H1 is: start, the green words, then the end. Any part may be blank. Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.',
         }),
         heading_highlight: text('Headline, green words', 'Professional SEO Service', { max: 120 }),
         heading_end: text('Headline, end', 'Your Business Needs to Rank, Grow, and Get Found.', {
@@ -59,8 +59,9 @@ const SEO_SERVICES_PAGE = definePage({
           'Intro text',
           '{brand} is an SEO agency and SEO company offering professional, affordable SEO services for small business and growing brands worldwide. We help you rank higher, earn more organic traffic and turn visits into leads.',
           {
+            markdown: 'inline',
             max: 600,
-            hint: '{brand} becomes the brand name. Until you save this section, a heading saved for this page in Admin → Pages & sections is shown instead; after that, this one wins.',
+            hint: '{brand} becomes the brand name. Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.',
           },
         ),
         stat_services: text('Figure 1 label (number of services)', 'SEO Services', {
@@ -80,6 +81,18 @@ const SEO_SERVICES_PAGE = definePage({
       description:
         'The cards grouped by type of service. Each card shows the service name, its description and its badge (edited under “Service pages”).',
       fields: {
+        heading: text(
+          'Heading above the groups',
+          'How We Help You Rank Your Site Higher on Google',
+          {
+            max: 160,
+          },
+        ),
+        intro: textarea(
+          'Text under it',
+          'Our SEO specialists help you rank your site higher through keyword research, technical SEO, on-page optimization and local SEO strategies.',
+          { max: 1000, markdown: 'inline' },
+        ),
         core_title: groupTitle('core', 'Core group'),
         core_icon: groupIcon('core', 'Core group'),
         technical_title: groupTitle('technical', 'Technical group'),
@@ -159,7 +172,7 @@ const SEO_AUDIT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'A website SEO audit finds what is holding your site back in search: technical faults, weak pages, thin content, poor internal links and a lack of authority. Start with the free SEO audit tools below, or request a full audit from our team.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
         stat_checks: text('Figure 1 label (number of quick checks)', 'Free Quick Checks', {
           max: 40,
@@ -188,7 +201,7 @@ const SEO_AUDIT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'These free SEO audit tools run in your browser. Each one checks a single area, so they are a starting point rather than a complete audit.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
       },
     }),
@@ -203,7 +216,7 @@ const SEO_AUDIT_PAGE = definePage({
           item: {
             icon: icon('Icon', 'fact_check'),
             title: text('Title', '', { max: 80 }),
-            body: textarea('Text', '', { max: 400 }),
+            body: textarea('Text', '', { markdown: 'inline', max: 400 }),
           },
           default: [
             {
@@ -243,7 +256,7 @@ const SEO_AUDIT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Tell us about your site and what you want from search. We will reply by email with the next step. After you send the form you will see a confirmation on our contact page.',
-          { max: 600 },
+          { markdown: 'inline', max: 600 },
         ),
         name_label: text('Name label', 'Your name', { max: 60 }),
         email_label: text('Email label', 'Email address', { max: 60 }),
@@ -291,6 +304,7 @@ function serviceSection(p: ServicePage) {
     fields: {
       h1: text('Page heading (H1)', p.h1, { max: 120 }),
       intro: textarea('Intro under the heading', p.intro, {
+        markdown: 'inline',
         max: 1200,
         hint: 'Answer what the service is in the first sentence.',
       }),
@@ -310,7 +324,7 @@ function serviceSection(p: ServicePage) {
         max: 12,
         item: {
           title: text('Title', '', { max: 100 }),
-          body: textarea('Text', '', { max: 1000 }),
+          body: textarea('Text', '', { markdown: 'inline', max: 1000 }),
         },
         default: p.includes,
       }),
@@ -320,17 +334,17 @@ function serviceSection(p: ServicePage) {
         hint: 'Leave empty to hide the “How it works” block on this page.',
         item: {
           title: text('Title', '', { max: 100 }),
-          body: textarea('Text', '', { max: 800 }),
+          body: textarea('Text', '', { markdown: 'inline', max: 800 }),
         },
         default: p.steps ?? DEFAULT_STEPS,
       }),
       faq: list('Frequently asked questions', {
         noun: 'question',
-        max: 12,
+        max: 30,
         hint: 'Leave empty to hide the FAQ block on this page.',
         item: {
           q: text('Question', '', { max: 200 }),
-          a: textarea('Answer', '', { max: 1500 }),
+          a: textarea('Answer', '', { markdown: 'inline', max: 1500 }),
         },
         default: p.faq,
       }),
@@ -359,7 +373,8 @@ const SERVICE_TEMPLATE_PAGE = definePage({
   sections: {
     hero: defineSection({
       label: 'Hero',
-      description: 'Breadcrumb, figure labels and second button, on every service page.',
+      description:
+        'Breadcrumb, promise tiles and buttons, on every service page. A service with prices has its own tiles: Content → Service prices.',
       hideable: false,
       fields: {
         crumb_home: text('Breadcrumb: home', 'Home', { max: 40 }),
@@ -368,11 +383,20 @@ const SERVICE_TEMPLATE_PAGE = definePage({
           max: 60,
         }),
         crumb_web: text('Breadcrumb: web development page', 'Web development', { max: 60 }),
-        stat_includes: text('Figure 1 label (number of included items)', 'Deliverables', {
-          max: 40,
+        tile1_value: text('Tile 1, big text', 'Free', {
+          max: 14,
+          hint: 'The three tiles show on services without prices. Only promise what you can keep.',
         }),
-        stat_steps: text('Figure 2 label (number of steps)', 'Step process', { max: 40 }),
-        stat_faq: text('Figure 3 label (number of questions)', 'FAQs answered', { max: 40 }),
+        tile1_label: text('Tile 1, label', 'SEO audit first', { max: 40 }),
+        tile1_label_web: text('Tile 1, label on website pages', 'Round of changes', { max: 40 }),
+        tile2_value: text('Tile 2, big text', 'Written', { max: 14 }),
+        tile2_label: text('Tile 2, label', 'Price before you pay', { max: 40 }),
+        tile3_value: text('Tile 3, big text', 'Direct', { max: 14 }),
+        tile3_label: text('Tile 3, label', 'WhatsApp contact', { max: 40 }),
+        prices_button: text('Button to the price cards', 'See prices from {price}', {
+          max: 40,
+          hint: 'Only on services with prices. {price} becomes the “from” price.',
+        }),
         quote_button: text('Second button, quote', 'Request a quote', {
           max: 40,
           hint: 'Shown when the main button is the SEO audit. It opens the contact form with the service named.',
@@ -415,6 +439,38 @@ const SERVICE_TEMPLATE_PAGE = definePage({
         count_many: text('Count label, several', 'Deliverables', { max: 30 }),
       },
     }),
+    prices: defineSection({
+      label: 'Words around the price cards',
+      description:
+        'The same on every service page with prices and on the Pricing page. The cards themselves are in Content → Service prices.',
+      hideable: false,
+      fields: {
+        ticks: textarea(
+          'Ticks above the cards',
+          'No payment now\nPrice in writing first\nWhatsApp or email',
+          { max: 300, hint: 'One per line. Leave blank for none.' },
+        ),
+        recommended: text('Label on the recommended card', 'Recommended', {
+          max: 30,
+          hint: 'Leave blank for no label. Which card it is, is chosen on the card.',
+        }),
+        more: text('Link under the cards on the Pricing page', 'More about {service}', {
+          max: 60,
+          hint: 'It opens the service’s own page, with the extras and terms. {service} becomes its name. Leave blank for none.',
+        }),
+        terms_heading: text('Heading over the terms', 'Before you order', { max: 80 }),
+        help_heading: text('Help box, heading', 'Not sure which one you need?', { max: 80 }),
+        help_body: textarea(
+          'Help box, text',
+          'Tell us the problem in your own words. We look at it and tell you which package fits, or if you need none. Asking is free.',
+          { max: 400 },
+        ),
+        help_button: text('Help box, button', 'Ask before you buy', {
+          max: 40,
+          hint: 'It opens the form where a visitor describes the problem. Leave blank for none.',
+        }),
+      },
+    }),
     steps: defineSection({
       label: 'How it works',
       fields: {
@@ -431,6 +487,21 @@ const SERVICE_TEMPLATE_PAGE = definePage({
         icon: icon('Heading icon', 'fact_check'),
         count_one: text('Count label, one', 'Question', { max: 30 }),
         count_many: text('Count label, several', 'Questions', { max: 30 }),
+      },
+    }),
+    projects: defineSection({
+      label: 'Completed projects',
+      description:
+        'The headings over the projects ticked in Admin → Projects, on /web-development-services and /seo-services. A page with none ticked has no such section.',
+      fields: {
+        heading_web: text('Heading on the web development page', 'Websites we have built', {
+          max: 80,
+        }),
+        heading_seo: text('Heading on the SEO page', 'SEO work we have done', { max: 80 }),
+        more: text('Link to all projects', 'See all projects', {
+          max: 60,
+          hint: 'Leave it blank for no link.',
+        }),
       },
     }),
     related: defineSection({
@@ -515,7 +586,7 @@ const DIGITAL_MARKETING_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Each part of digital marketing has its own page, so you can start with the one that fits your goal.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
       },
     }),
@@ -541,7 +612,7 @@ const WEB_DEVELOPMENT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'Each type of website has its own page, so you can start with the one that fits your project.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
       },
     }),
@@ -555,7 +626,7 @@ const WEB_DEVELOPMENT_PAGE = definePage({
         intro: textarea(
           'Intro text',
           'We pick the stack that suits your site, your team and your budget, not the other way round.',
-          { max: 400 },
+          { markdown: 'inline', max: 400 },
         ),
         items: list('Technologies', {
           noun: 'technology',

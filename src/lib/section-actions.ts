@@ -18,14 +18,14 @@ import {
 } from './sections';
 import { isIconName } from '@/components/icons';
 
-// The page builder behind Admin → Pages & sections. Each action re-checks the
+// The page builder behind Admin → Pages → old sections. Each action re-checks the
 // role itself: a Server Action is a public endpoint, so the admin layout's check
 // does not protect it. RLS enforces it a third time.
 //
 // Every field is written only when the section type's spec (src/lib/sections.ts)
 // shows it in the editor, so a hidden field is never cleared by a save.
 
-const LIST = '/admin/pages';
+const LIST = '/admin/pages/sections';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -80,7 +80,7 @@ function addRoute(scope: Scope, route: string) {
 function editorFor(fd: FormData, key: string): string {
   try {
     const id = uuid(fd, key);
-    return id ? `${LIST}/sections/${id}` : LIST;
+    return id ? `${LIST}/${id}` : LIST;
   } catch {
     return LIST;
   }

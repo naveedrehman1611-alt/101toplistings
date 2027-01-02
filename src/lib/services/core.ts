@@ -114,9 +114,9 @@ export const CORE_PAGES: ServicePage[] = [
     slug: 'seo-consulting',
     path: '/seo-services/seo-consulting',
     name: 'SEO Consulting',
-    title: 'SEO Consulting Services | Hire an SEO Consultant',
+    title: 'Freelance SEO Consultant & Consulting Services',
     description:
-      'SEO consulting for in-house teams and founders: expert strategy, prioritised roadmaps, reviews and training while your own people do the implementation.',
+      'Hire a freelance SEO consultant for strategy, a prioritised roadmap, work reviews and training, while your own team keeps control of the work.',
     h1: 'SEO consulting services',
     intro:
       'SEO consulting is expert advice for people who will do the work themselves. A consultant reviews your site and market, sets priorities, answers hard questions and checks what your team produces, but does not run the day-to-day tasks. It suits in-house marketers, developers and founders who need direction more than extra hands.',

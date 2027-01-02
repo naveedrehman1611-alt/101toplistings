@@ -1,11 +1,9 @@
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { requireRole, roleAtLeast } from '@/lib/auth';
-import { deleteListing, saveListingAsStaff } from '@/lib/listing-actions';
-import { LISTING_EDIT_COLUMNS, getListingFormOptions } from '@/lib/listing-options';
+import { deleteListing } from '@/lib/listing-actions';
+import { getListingFormOptions, getListingToEdit } from '@/lib/listing-options';
 import { getOgOptions } from '@/lib/admin-media-options';
-import type { EditableHour, EditableListing } from '@/components/listing-form';
-import { ListingImages } from '@/components/listing-images';
 import { BackLink, Pill, btn, label, toneOf } from '@/components/admin/kit';
 import { ConfirmButton } from '@/components/admin/dialog';
 import { ListingEditor } from '@/components/admin/listing-editor';
@@ -19,29 +17,13 @@ export default async function EditListing({ params }: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
-  const [
-    { data: listing },
-    { data: hours },
-    options,
-    { data: amenities },
-    { data: chosen },
-    ogOptions,
-  ] = await Promise.all([
-    supabase.from('listings').select(`${LISTING_EDIT_COLUMNS}, area_id`).eq('id', id).maybeSingle(),
-    supabase
-      .from('opening_hours')
-      .select('day_of_week, opens_at, closes_at, is_closed, is_24h')
-      .eq('listing_id', id),
+  const [value, options, ogOptions] = await Promise.all([
+    getListingToEdit(supabase, id),
     getListingFormOptions(),
-    supabase.from('amenities').select('id, name').order('sort_order').order('name'),
-    supabase.from('listing_amenities').select('amenity_id').eq('listing_id', id),
     getOgOptions(),
   ]);
-  if (!listing) notFound();
-  const l = listing as unknown as EditableListing & {
-    area_id: string | null;
-    owner_user_id: string | null;
-  };
+  if (!value) notFound();
+  const l = value.listing;
 
   const [{ data: owner }, { data: areas }] = await Promise.all([
     l.owner_user_id
@@ -52,8 +34,14 @@ export default async function EditListing({ params }: { params: Promise<{ id: st
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
   const ownerName = (owner as { display_name: string | null } | null)?.display_name ?? null;
-  const category = options.categories.find((c) => c.id === l.category_id)?.name ?? 'No category';
-  const city = options.cities.find((c) => c.id === l.city_id)?.label ?? 'No city';
+  const parent = options.categories.find(
+    (c) => c.id === l.category_id || c.children.some((x) => x.id === l.category_id),
+  );
+  const child = parent?.children.find((x) => x.id === l.category_id);
+  const category = parent ? [parent.name, child?.name].filter(Boolean).join(' › ') : 'No category';
+  const cityRow = options.cities.find((c) => c.id === l.city_id);
+  const regionName = options.regions.find((r) => r.id === cityRow?.region_id)?.name;
+  const city = cityRow ? [cityRow.name, regionName].filter(Boolean).join(', ') : 'No city';
   const canDelete = roleAtLeast(user.role, 'admin');
 
   return (
@@ -97,18 +85,13 @@ export default async function EditListing({ params }: { params: Promise<{ id: st
 
       <ListingEditor
         // A fresh form after each save, so it starts from what was stored.
-        key={JSON.stringify([l, hours])}
-        action={saveListingAsStaff}
-        listing={l}
-        hours={(hours ?? []) as EditableHour[]}
-        categories={options.categories}
-        cities={options.cities}
-        amenities={(amenities ?? []) as { id: string; name: string }[]}
-        selectedAmenities={(chosen ?? []).map((c) => c.amenity_id as string)}
+        key={JSON.stringify(value)}
+        id={l.id}
+        value={value}
+        options={options}
         areas={(areas ?? []) as { id: string; name: string }[]}
         ownerName={ownerName}
         ogOptions={ogOptions}
-        images={<ListingImages listingId={l.id} context="admin" />}
       />
     </>
   );

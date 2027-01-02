@@ -1,4 +1,15 @@
-import { definePage, defineSection, icon, image, link, list, text, textarea } from '../schema';
+import {
+  choice,
+  definePage,
+  defineSection,
+  icon,
+  image,
+  link,
+  list,
+  text,
+  textarea,
+  toggle,
+} from '../schema';
 
 const hero = defineSection({
   label: 'Hero',
@@ -20,7 +31,7 @@ const hero = defineSection({
     intro: textarea(
       'Intro text',
       '{brand} is a free business directory where you can add a free business listing in minutes and get found by customers in Pakistan, the UK, the USA, the UAE and Europe. Want more traffic and leads? Our SEO & digital marketing services help your business rank higher on Google and AI search.',
-      { max: 400 },
+      { markdown: 'inline', max: 400 },
     ),
     primary: link('Main button', { label: 'Add Your Business', href: '/add-business' }),
     secondary: link('Second button', { label: 'Get an SEO Audit', href: '/seo-audit' }),
@@ -51,46 +62,174 @@ const hero = defineSection({
   },
 });
 
+/** Where a box in the stats strip gets its figure. */
+const STAT_SOURCES = [
+  { value: 'custom', label: 'My own number or text' },
+  { value: 'listings', label: 'Live: businesses listed' },
+  { value: 'countries', label: 'Live: countries with listings' },
+  { value: 'cities', label: 'Live: cities with listings' },
+  { value: 'reviewed', label: 'Share of listings checked by staff (100%)' },
+  { value: 'verified', label: 'Live: verified businesses' },
+  { value: 'recent', label: 'Live: listings added in the last 30 days' },
+  { value: 'rating', label: 'Live: star rating from reviews of this website' },
+  { value: 'trustpilot', label: 'Trustpilot button' },
+] as const;
+
 const stats = defineSection({
   label: 'Stats strip',
   description:
-    'The light band under the hero. The numbers are live from the directory; only their labels are edited here.',
+    'The light band under the hero. The About page shows the same boxes, so a change here changes both. Live figures update by themselves; you can also type your own, hide a box, delete it or add a new one.',
   fields: {
-    listings_icon: icon('Icon beside the number of businesses', 'handshake'),
-    businesses_listed_label: text('Label under the number of live listings', 'Businesses listed', {
-      max: 40,
+    boxes: list('Boxes', {
+      noun: 'box',
+      max: 8,
+      item: {
+        show: toggle('Show this box', true),
+        source: choice('Number', STAT_SOURCES, 'custom'),
+        value: text('Your own number or text', '', {
+          max: 20,
+          hint: 'Shown in place of the live figure, such as 500+. Leave it blank to use the live figure. For the star rating type a number from 0 to 5.',
+        }),
+        label: text('Label', '', { max: 40 }),
+        icon: icon(
+          'Icon',
+          'verified',
+          'The star rating shows stars instead, and the Trustpilot button has its own look.',
+        ),
+      },
+      default: [
+        {
+          show: true,
+          source: 'listings',
+          value: '',
+          label: 'Businesses listed',
+          icon: 'handshake',
+        },
+        {
+          show: true,
+          source: 'cities',
+          value: '',
+          label: 'Cities with listings',
+          icon: 'location_city',
+        },
+        {
+          show: true,
+          source: 'countries',
+          value: '',
+          label: 'Countries with listings',
+          icon: 'public',
+        },
+        {
+          show: true,
+          source: 'reviewed',
+          value: '',
+          label: 'Approved by humans',
+          icon: 'verified',
+        },
+        {
+          show: true,
+          source: 'trustpilot',
+          value: '',
+          label: 'Review us on Trustpilot',
+          icon: 'star',
+        },
+        {
+          show: false,
+          source: 'verified',
+          value: '',
+          label: 'Verified businesses',
+          icon: 'domain_verification',
+        },
+        {
+          show: false,
+          source: 'recent',
+          value: '',
+          label: 'Added in the last 30 days',
+          icon: 'trending_up',
+        },
+      ],
     }),
-    cities_icon: icon('Icon beside the number of cities', 'location_city'),
-    cities_with_listings_label: text(
-      'Label under the number of cities with a listing',
-      'Cities with listings',
-      { max: 40 },
+    badge_show: toggle(
+      'Show the review badge',
+      true,
+      'The white card under the boxes. Its score comes from the reviews approved in Admin → Website reviews; with none approved yet the card stays hidden.',
     ),
-    reviewed_icon: icon('Icon beside "100%"', 'schedule'),
-    reviewed_label: text('Label under "100%"', 'Reviewed Listings', {
-      max: 40,
-      hint: 'Every public listing is approved by staff first, so this figure is always 100%.',
+    badge_reviews: text('Badge: words after the number of reviews', 'of {brand}', {
+      max: 60,
+      hint: 'Shown as “12 reviews of RankYouSite”.',
     }),
-    rating_label: text('Label under the star rating', 'User Reviews', { max: 40 }),
+    badge_trustpilot: text('Badge: link to Trustpilot', 'Review us on Trustpilot', {
+      max: 60,
+      hint: 'Shown once the Trustpilot link is set in Admin → Website reviews, unless a box above already has the Trustpilot button.',
+    }),
   },
 });
 
+/** How many featured or verified listings the "All" list may hold. */
+const CARD_COUNTS = [
+  { value: '0', label: 'None' },
+  { value: '1', label: '1' },
+  { value: '2', label: '2' },
+  { value: '3', label: '3' },
+  { value: '4', label: '4' },
+  { value: '5', label: '5' },
+  { value: '6', label: '6' },
+] as const;
+
 const top_rated = defineSection({
-  label: 'Top-rated businesses',
+  label: 'New, featured and verified businesses',
   description:
-    'The three highest-rated listings. The cards come from the directory; the heading and the message shown when there are none are edited here.',
+    'Up to 18 listings on three slides, with filters above them. The cards come from the directory by themselves: a listing appears as soon as it is approved, featured or verified, and one business is shown once.',
   fields: {
-    eyebrow: text('Small heading above', 'Curated Recommendations', { max: 60 }),
-    heading: text('Heading', 'Top-Rated Businesses in Your Area', { max: 120 }),
+    eyebrow: text('Small heading above', 'On {brand} now', { max: 60 }),
+    heading: text('Heading', 'New, Featured and Verified Businesses', { max: 120 }),
     intro: textarea(
       'Intro text',
-      'Find trusted local businesses reviewed by real customers in your city and in cities worldwide.',
+      'See businesses that joined recently, along with featured and verified listings from cities worldwide.',
       { max: 400 },
     ),
-    verified_badge: text('Verified badge', 'Live Verified Registry', {
-      max: 40,
-      hint: 'Shown beside the heading only when at least one card below is verified.',
+    featured_count: choice(
+      'Featured listings in "All"',
+      CARD_COUNTS,
+      '6',
+      'At most this many. New listings fill any place that is left.',
+    ),
+    verified_count: choice(
+      'Verified listings in "All"',
+      CARD_COUNTS,
+      '6',
+      'At most this many. New listings fill any place that is left.',
+    ),
+    tab_all: text('Filter name: all', 'All', { max: 24 }),
+    tab_featured: text('Filter name: featured', 'Featured', { max: 24 }),
+    tab_verified: text('Filter name: verified', 'Verified', { max: 24 }),
+    tab_new: text('Filter name: new', 'New', {
+      max: 24,
+      hint: 'Listings that went live in the last 7 days; the newest 6 when there are none.',
     }),
+    view_all: text('Link under "All"', 'View all {count} businesses', {
+      max: 60,
+      hint: '{count} is replaced by the live number. Leave it blank to hide the link.',
+    }),
+    view_featured: text('Link under "Featured"', 'View all featured businesses', { max: 60 }),
+    view_verified: text('Link under "Verified"', 'View all {count} verified businesses', {
+      max: 60,
+      hint: '{count} is replaced by the live number.',
+    }),
+    view_new: text('Link under "New"', 'View the newest businesses', { max: 60 }),
+    featured_empty_title: text('Nothing featured: title', 'No featured businesses yet', {
+      max: 100,
+    }),
+    featured_empty_body: textarea(
+      'Nothing featured: text',
+      'Featured listings appear here and at the top of the directory. Yours could be the first.',
+      { max: 300 },
+    ),
+    featured_empty_button: link(
+      'Nothing featured: button',
+      { label: 'Feature your business', href: '/pricing' },
+      'Leave the text blank to hide the button.',
+    ),
     empty_title: text('No businesses yet: title', 'No businesses to show yet', { max: 100 }),
     empty_body: textarea(
       'No businesses yet: text',
@@ -106,6 +245,26 @@ const top_rated = defineSection({
   },
 });
 
+const countries = defineSection({
+  label: 'Businesses by country',
+  description:
+    'A card for every country with at least one live listing, most listings first. The countries, their flags and counts come from the directory; the text above them is edited here.',
+  fields: {
+    eyebrow: text('Small heading above', 'Countries', { max: 60 }),
+    heading: text('Heading', 'Find Businesses by Country', { max: 120 }),
+    intro: textarea(
+      'Intro text',
+      '{listings} businesses in {countries} countries. Choose a country to see its listings.',
+      { max: 300, hint: '{listings} and {countries} are replaced by the live numbers.' },
+    ),
+    listing_one: text('Count word, one listing', 'listing', { max: 30 }),
+    listing_many: text('Count word, several listings', 'listings', { max: 30 }),
+    show_all: text('Button when there are more than 24 countries', 'Show all countries', {
+      max: 40,
+    }),
+  },
+});
+
 const story = defineSection({
   label: 'Directory overview',
   description:
@@ -117,7 +276,7 @@ const story = defineSection({
     intro: textarea(
       'Intro text',
       'Local businesses in Pakistan, the UK, the US, the UAE and Europe. Search for what you need where you are, then contact the business directly: we do not sit in between.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     highlights: list('Highlights', {
       noun: 'highlight',
@@ -126,7 +285,7 @@ const story = defineSection({
       item: {
         icon: icon('Icon', 'travel_explore'),
         title: text('Title', '', { max: 80 }),
-        body: textarea('Text', '', { max: 300 }),
+        body: textarea('Text', '', { markdown: 'inline', max: 300 }),
       },
       default: [
         {
@@ -180,7 +339,7 @@ const why_choose = defineSection({
     intro: textarea(
       'Intro text',
       "Looking for a business shouldn't mean scrolling through endless results. {brand} sorts listings by category and location for faster, more relevant results.",
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     cards: list('Why choose us cards', {
       noun: 'card',
@@ -189,7 +348,7 @@ const why_choose = defineSection({
       item: {
         icon: icon('Icon', 'manage_search'),
         title: text('Title', '', { max: 80 }),
-        body: textarea('Text', '', { max: 400 }),
+        body: textarea('Text', '', { markdown: 'inline', max: 400 }),
       },
       default: [
         {
@@ -215,14 +374,14 @@ const why_choose = defineSection({
 const cities = defineSection({
   label: 'Browse by city',
   description:
-    'City tiles grouped in country tabs. The cities, their counts and photos come from the directory; the text around them is edited here.',
+    'City tiles grouped in country tabs. The cities, their counts and photos come from the directory: a city is shown while it has 5 or more live listings, and a country with no such city has no tab. The text around them is edited here.',
   fields: {
     eyebrow: text('Small heading above', 'Metro Hubs', { max: 60 }),
     heading: text('Heading', 'Browse Businesses by City', { max: 120 }),
     intro: textarea(
       'Intro text',
-      'Find local businesses and service providers in top cities across Pakistan, the UK, the USA, the UAE and Europe. Select a city to explore available categories and business listings.',
-      { max: 500 },
+      'Find local businesses and service providers in top cities across Pakistan, the UK, the USA, the UAE and India. Select a city to explore available categories and business listings.',
+      { markdown: 'inline', max: 500 },
     ),
     all_tab: text('"All" tab', 'All', { max: 30 }),
     listing_one: text('Count word, one listing', 'Listing', {
@@ -233,7 +392,6 @@ const cities = defineSection({
       max: 30,
       hint: 'As in "12 Listings".',
     }),
-    no_count: text('Tile text when a city has no listings yet', 'Explore businesses', { max: 40 }),
     credit_text: text('Photo credit text', 'City photos:', { max: 60 }),
     credit_link: link(
       'Photo credit link',
@@ -252,7 +410,7 @@ const services = defineSection({
     intro: textarea(
       'Intro text',
       'From daily essentials to specialized services, these are the categories people search for most often in cities worldwide.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     link_label: text('Link text on every card', 'Explore directory', { max: 40 }),
     cards: list('Service cards', {
@@ -328,6 +486,31 @@ const services = defineSection({
         },
       ],
     }),
+    more_heading: text('Heading of the links under the cards', 'More popular categories', {
+      max: 80,
+    }),
+    more: list('Category links under the cards', {
+      noun: 'link',
+      max: 24,
+      hint: 'Plain links to category pages, with the category’s own name. A category that does not exist is left out; empty the list to hide the row.',
+      item: {
+        category: text('Category slug', '', { max: 80, hint: 'The part after /category/.' }),
+      },
+      default: [
+        { category: 'software-houses' },
+        { category: 'contractors' },
+        { category: 'law-legal-services' },
+        { category: 'clinics' },
+        { category: 'beauty-spa' },
+        { category: 'plumbers' },
+        { category: 'digital-marketing' },
+        { category: 'seo-agencies' },
+        { category: 'web-development' },
+        { category: 'dental-clinics' },
+        { category: 'finance-banking' },
+        { category: 'travel-agencies' },
+      ],
+    }),
   },
 });
 
@@ -340,7 +523,7 @@ const how_it_works = defineSection({
     intro: textarea(
       'Intro text',
       '{brand} is a global business directory — helping users search, compare, and connect with local businesses quickly and easily.',
-      { max: 500 },
+      { markdown: 'inline', max: 500 },
     ),
     steps: list('Steps', {
       noun: 'step',
@@ -349,7 +532,7 @@ const how_it_works = defineSection({
       item: {
         icon: icon('Icon', 'search'),
         title: text('Title', '', { max: 80 }),
-        body: textarea('Text', '', { max: 400 }),
+        body: textarea('Text', '', { markdown: 'inline', max: 400 }),
       },
       default: [
         {
@@ -381,15 +564,15 @@ const grow_visibility = defineSection({
     heading: text('Heading', 'Grow your local visibility with a business listing', { max: 120 }),
     intro: textarea(
       'Intro text',
-      'Customers search online before choosing a local service provider. A complete profile helps them find you first.',
-      { max: 500 },
+      'Customers search online before choosing a local service provider. You can [add free listing](/add-business) details in a few minutes, and a complete profile helps them find you first.',
+      { markdown: 'inline', max: 500, hint: 'A link is written as [text](/page).' },
     ),
     why_icon: icon('Left panel heading icon', 'visibility'),
     why_heading: text('Left panel heading', 'Why a Complete Profile Matters', { max: 100 }),
     why_body: textarea(
       'Left panel text',
       'Customers increasingly search online before choosing a local service provider. A complete business profile helps potential customers understand what your business offers, where it operates, and how they can contact you.\n\nBusiness owners can use {brand} to present their company name, service category, business description, phone number, address, operating hours, images, website, and other useful details. Accurate and complete information can make a listing more helpful to customers and improve confidence before they make contact.',
-      { max: 2000, hint: 'Leave a blank line between paragraphs.' },
+      { markdown: 'inline', max: 2000, hint: 'Leave a blank line between paragraphs.' },
     ),
     why_note: text(
       'Left panel footnote',
@@ -447,7 +630,7 @@ const helping_customers = defineSection({
     body: textarea(
       'Text',
       'Every profile on {brand} brings together the details people usually look for across several websites: what a business does, where it is, when it is open and how to reach it. Business owners provide and update this information, so it is always worth checking that it is current.\n\nFor medical, financial, legal and other important services, confirm opening hours, prices, qualifications or licences, availability and service terms with the business directly before you visit, book or pay.\n\nIf you notice a phone number, address, opening time or any other detail that is wrong or out of date, let us know through our contact page so we can review and correct the listing.',
-      { max: 3000, hint: 'Leave a blank line between paragraphs.' },
+      { markdown: 'inline', max: 3000, hint: 'Leave a blank line between paragraphs.' },
     ),
     report_icon: icon('Report bar icon', 'report'),
     report_text: text('Report bar text', 'Spotted an out-of-date number or address?', {
@@ -480,6 +663,19 @@ const cta_banner = defineSection({
   },
 });
 
+const testimonials = defineSection({
+  label: 'Testimonials',
+  description:
+    'The heading above the testimonials. The testimonials themselves are in Admin → Testimonials; with none published the section is not shown.',
+  fields: {
+    eyebrow: text('Small heading above', 'Testimonials', { max: 60 }),
+    heading: text('Heading', 'What Our Clients Say', { max: 120 }),
+    intro: textarea('Intro text', 'Businesses we have worked with, in their own words.', {
+      max: 400,
+    }),
+  },
+});
+
 const faq = defineSection({
   label: 'FAQ',
   description:
@@ -490,7 +686,7 @@ const faq = defineSection({
     intro: textarea(
       'Intro text',
       'Answers to common questions about finding businesses and listing your business on {brand}.',
-      { max: 400 },
+      { markdown: 'inline', max: 400 },
     ),
     items: list('Questions', {
       noun: 'question',
@@ -498,7 +694,7 @@ const faq = defineSection({
       hint: 'The first answer starts open.',
       item: {
         question: text('Question', '', { max: 200 }),
-        answer: textarea('Answer', '', { max: 1500 }),
+        answer: textarea('Answer', '', { markdown: 'inline', max: 1500 }),
       },
       default: [
         {
@@ -588,6 +784,7 @@ export const HOME_PAGE = definePage({
     hero,
     stats,
     top_rated,
+    countries,
     story,
     why_choose,
     cities,
@@ -596,6 +793,7 @@ export const HOME_PAGE = definePage({
     grow_visibility,
     helping_customers,
     cta_banner,
+    testimonials,
     faq,
     final_cta,
   },

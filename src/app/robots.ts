@@ -5,12 +5,13 @@ import { SITE_URL } from '@/lib/supabase';
 // them, and a blocked URL can still be indexed from those links ("Indexed,
 // though blocked by robots.txt") because Google never sees its noindex. Left
 // crawlable, their noindex (search/page.tsx, dashboard/layout.tsx) keeps them
-// out of the index. /admin is not linked publicly, so it stays blocked.
+// out of the index. /admin and its page preview are not linked publicly, so they
+// stay blocked.
 
 // Sort and filter variants of category/city pages are near-duplicates of the
 // canonical page; letting bots crawl every combination rendered and cached
 // thousands of pages nobody reads.
-const DISALLOW = ['/admin', '/*?*sort=', '/*?*q=', '/*?*city=', '/*?*category='];
+const DISALLOW = ['/admin', '/page-preview', '/*?*sort=', '/*?*q=', '/*?*city=', '/*?*category='];
 
 // Scrapers and crawlers that bring no search or AI-answer visibility but
 // crawl hard. Every request costs hosting credits, and the site was paused

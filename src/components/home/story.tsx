@@ -1,4 +1,5 @@
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 import type { DirectoryStats } from '@/lib/directory-stats';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
@@ -39,7 +40,7 @@ export function Story({ content: c, stats }: { content: StoryContent; stats: Dir
               {c.heading}
             </h2>
             <p className="font-body-md text-body-md text-on-surface-variant mt-2 max-w-2xl">
-              {c.intro}
+              <InlineMarkdown text={c.intro} />
             </p>
           </div>
         </div>
@@ -58,7 +59,7 @@ export function Story({ content: c, stats }: { content: StoryContent; stats: Dir
                 <div>
                   <h3 className="font-title-md text-title-md text-on-surface">{h.title}</h3>
                   <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-snug">
-                    {h.body}
+                    <InlineMarkdown text={h.body} />
                   </p>
                 </div>
               </div>

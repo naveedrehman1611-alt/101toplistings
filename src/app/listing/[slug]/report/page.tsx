@@ -4,11 +4,12 @@ import { notFound } from 'next/navigation';
 import { getListing } from '@/lib/queries';
 import { submitReport } from '@/lib/public-actions';
 import { REPORT_REASONS } from '@/lib/report-reasons';
+import { ActionForm, SubmitButton } from '@/components/action-form';
 import { Breadcrumbs } from '@/components/ui';
 import { getPageContent } from '@/lib/content/get';
 import { fill, fillNodes } from '@/components/browse/fill';
 
-// Reads ?sent / ?error, so it renders per request; the listing page stays cached.
+// Reads ?sent, so it renders per request; the listing page stays cached.
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export default async function ReportPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ sent?: string; error?: string }>;
+  searchParams: Promise<{ sent?: string }>;
 }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const [listing, { report: t }] = await Promise.all([
@@ -58,15 +59,7 @@ export default async function ReportPage({
             </Link>
           </div>
         ) : (
-          <form action={submitReport} className="mt-6 space-y-5">
-            {sp.error ? (
-              <p
-                role="alert"
-                className="border-error/30 bg-error-container/40 text-on-error-container rounded-lg border px-4 py-3 text-sm"
-              >
-                {sp.error}
-              </p>
-            ) : null}
+          <ActionForm action={submitReport} className="mt-6 space-y-5">
             <input type="hidden" name="listing_id" value={listing.id} />
             <input type="hidden" name="slug" value={listing.slug} />
             <input type="hidden" name="listing_name" value={listing.name} />
@@ -111,20 +104,10 @@ export default async function ReportPage({
               />
               <span className="mt-1 block text-xs text-[var(--text-muted)]">{t.email_hint}</span>
             </label>
-            {/* Honeypot: hidden from people, filled in by bots. */}
-            <div aria-hidden className="hidden">
-              <label>
-                Website
-                <input name="website" tabIndex={-1} autoComplete="off" />
-              </label>
-            </div>
-            <button
-              type="submit"
-              className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container h-11 rounded-lg px-6 shadow-xs transition hover:shadow-[0_4px_12px_rgba(12,130,38,0.25)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
-            >
+            <SubmitButton className="bg-primary-container font-label-md text-label-md text-on-primary hover:bg-primary focus-visible:ring-primary-container h-11 rounded-lg px-6 shadow-xs transition hover:shadow-[0_4px_12px_rgba(12,130,38,0.25)] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden">
               {t.submit}
-            </button>
-          </form>
+            </SubmitButton>
+          </ActionForm>
         )}
       </div>
     </div>

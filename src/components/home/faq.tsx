@@ -1,5 +1,5 @@
 import { Icon } from '@/components/icon';
-import { jsonLdHtml } from '@/lib/json-ld';
+import { InlineMarkdown } from '@/components/markdown';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 
@@ -8,27 +8,14 @@ export type FaqContent = SectionValues<(typeof HOME_PAGE)['sections']['faq']>;
 /**
  * Home page FAQ (Stitch design). A native <details> accordion, so it works
  * without client JavaScript; the first answer starts open, as in the design.
- * The visible accordion and the FAQPage JSON-LD come from the same resolved
- * list, so the structured data always matches what is on the page.
+ * The page gives the same list to <PageParts> for the FAQPage data, so that the
+ * structured data always matches what is on the page.
  */
 export function Faq({ content: c }: { content: FaqContent }) {
   const faqs = c.items.filter((item) => item.question.trim() && item.answer.trim());
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map((item) => ({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
-    })),
-  };
-
+  if (!faqs.length) return null;
   return (
     <section id="faq" className="mx-auto w-full max-w-4xl px-6 py-16 lg:px-12">
-      {/* The copy is editable: escape "<" so it cannot close the tag. */}
-      {faqs.length > 0 ? (
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(jsonLd)} />
-      ) : null}
       <div className="mb-12 text-center">
         <span className="font-label-sm text-label-sm text-primary-container font-semibold uppercase">
           {c.eyebrow}
@@ -36,7 +23,9 @@ export function Faq({ content: c }: { content: FaqContent }) {
         <h2 className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-2">
           {c.heading}
         </h2>
-        <p className="font-body-md text-body-md text-on-surface-variant mt-2">{c.intro}</p>
+        <p className="font-body-md text-body-md text-on-surface-variant mt-2">
+          <InlineMarkdown text={c.intro} />
+        </p>
       </div>
       <div className="space-y-3.5" id="faq-accordion">
         {faqs.map((item, i) => (
@@ -54,7 +43,7 @@ export function Faq({ content: c }: { content: FaqContent }) {
               />
             </summary>
             <div className="font-body-md text-body-md text-on-surface-variant px-6 pt-1 pb-5">
-              {item.answer}
+              <InlineMarkdown text={item.answer} />
             </div>
           </details>
         ))}

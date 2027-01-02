@@ -2,8 +2,10 @@
 
 import { useActionState } from 'react';
 import { sendListingMessage, type ListingMessageState } from '@/lib/listing-message-actions';
+import { FormGuard } from '@/components/form-guard';
 import { fill } from '@/components/browse/fill';
 import type { ListingContent } from '@/lib/content/pages/directory';
+import { BOX, BOX_HEADING } from './styles';
 
 const initialState: ListingMessageState = { status: 'idle', message: '' };
 
@@ -34,11 +36,11 @@ export function ContactAuthorForm({
   const f = state.status === 'error' ? (state.fields ?? {}) : {};
 
   return (
-    <section id="contact-author" className="surface-card scroll-mt-24 p-5">
-      <h2 className="font-title-md text-title-md text-on-surface">{t.heading}</h2>
-      <h3 className="font-label-md text-label-md text-secondary mt-1">
+    <section id="contact-author" className={BOX}>
+      <h2 className={BOX_HEADING}>{t.heading}</h2>
+      <p className="font-body-md text-body-md text-secondary mt-1 wrap-break-word">
         {fill(t.subheading, { name })}
-      </h3>
+      </p>
 
       {/* Always mounted so screen readers announce the confirmation when it appears. */}
       <div role="status">
@@ -121,15 +123,7 @@ export function ContactAuthorForm({
             <span>{fill(t.consent, { name })}</span>
           </label>
 
-          {/* Honeypot: hidden from people, filled in by bots. */}
-          <input
-            type="text"
-            name="website"
-            className="hidden"
-            tabIndex={-1}
-            autoComplete="off"
-            aria-hidden
-          />
+          <FormGuard />
 
           <button
             type="submit"

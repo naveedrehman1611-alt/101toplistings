@@ -1,16 +1,16 @@
 'use server';
 
 import { revalidatePath, updateTag } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { createClient } from './supabase-server';
 import { tableTag } from './supabase';
 import { requireRole, type Role } from './auth';
 import { writeAudit } from './audit';
-import { FormError, errorMessage } from './form-data';
-import { checkLink } from './link-rules';
+import { errorMessage } from './form-data';
+import { settingValue } from './setting-value';
+import { settingLabel } from '@/components/admin/setting-field';
 
 export type ActionResult = { ok: true; message: string } | { ok: false; error: string };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Updates one settings row. Settings drive brand, contact and SEO defaults. */
 export async function updateSetting(key: string, value: string): Promise<ActionResult> {
@@ -27,7 +27,7 @@ export async function updateSetting(key: string, value: string): Promise<ActionR
 
   let jsonValue: unknown;
   try {
-    jsonValue = await settingValue(supabase, key, value.trim());
+    jsonValue = await settingValue(supabase, key, value.trim(), before.value);
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
@@ -52,42 +52,39 @@ export async function updateSetting(key: string, value: string): Promise<ActionR
 }
 
 /**
- * The value to store for a setting, checked against how the site uses it
- * (src/lib/chrome.ts): logo ids must name a media row, social links are
- * external https links, and header links are paths on this site, which is all
- * the header renders. Anything else is stored as before: numbers stay numbers so
- * thresholds keep comparing correctly, everything else is a JSON string.
- *
- * Not exported: every export of a 'use server' file is a public endpoint.
+ * Saves every changed field in one go. Each change still goes through
+ * updateSetting, which checks the role, validates the value for its key and
+ * writes the audit entry; unchanged and structured values are skipped.
  */
-async function settingValue(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  key: string,
-  value: string,
-): Promise<unknown> {
-  if (key.endsWith('_media_id')) {
-    if (value === '') return '';
-    if (!UUID.test(value)) throw new FormError('Choose an image from the list.');
-    const { data, error } = await supabase.from('media').select('id').eq('id', value).maybeSingle();
-    if (error) throw error;
-    if (!data) throw new FormError('That image no longer exists. Choose another one.');
-    return value;
+export async function saveSettingsForm(fd: FormData): Promise<void> {
+  await requireRole('admin');
+  const supabase = await createClient();
+  const { data } = await supabase.from('settings').select('key, value');
+  const current = new Map(
+    ((data ?? []) as { key: string; value: unknown }[]).map((r) => [r.key, r.value]),
+  );
+  const saved: string[] = [];
+  const errors: string[] = [];
+  for (const [name, raw] of fd.entries()) {
+    if (!name.startsWith('s:') || typeof raw !== 'string') continue;
+    const key = name.slice(2);
+    if (!current.has(key)) continue;
+    const before = current.get(key);
+    if (
+      (typeof before === 'object' && before !== null) ||
+      raw.trim() === (typeof before === 'string' ? before : JSON.stringify(before ?? '')).trim()
+    )
+      continue;
+    const res = await updateSetting(key, raw);
+    if (res.ok) saved.push(settingLabel(key));
+    else errors.push(res.error);
   }
-  if (key.startsWith('social.')) {
-    if (value === '') return '';
-    const link = checkLink(value, key);
-    if (!link.url.startsWith('https://')) {
-      throw new FormError(`${key} must be a full https:// address, or blank to hide the icon.`);
-    }
-    return link.url;
-  }
-  if (key.startsWith('header.') && key.endsWith('_url')) {
-    if (!value.startsWith('/') || value.startsWith('//')) {
-      throw new FormError(`${key} must be a path on this site starting with /, such as /login.`);
-    }
-    return checkLink(value, key).url;
-  }
-  return /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
+  const params = new URLSearchParams(
+    errors.length
+      ? { error: errors.join(' ') }
+      : { ok: saved.length ? `Saved ${saved.join(', ')}.` : 'Nothing changed.' },
+  );
+  redirect(`/admin/settings?${params.toString()}`);
 }
 
 export async function signOut() {

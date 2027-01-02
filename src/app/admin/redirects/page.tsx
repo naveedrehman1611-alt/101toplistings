@@ -59,18 +59,29 @@ export default async function AdminRedirects() {
       <CellText key="d">{ago(r.created_at)}</CellText>,
     ],
     actions: (
-      <form action={deleteRedirect}>
-        <input type="hidden" name="id" value={r.id} />
-        <ConfirmButton
-          className={rowAct.bad}
-          title="Delete this redirect?"
-          body={`${r.source} will show “Page not found” again.`}
-          ok="Delete"
-          danger
+      <>
+        <ModalForm
+          trigger="Edit"
+          triggerClassName={rowAct.base}
+          title="Edit redirect"
+          action={saveRedirect}
+          ok="Save redirect"
         >
-          Delete
-        </ConfirmButton>
-      </form>
+          <RedirectFields k={r.id} rule={r} />
+        </ModalForm>
+        <form action={deleteRedirect}>
+          <input type="hidden" name="id" value={r.id} />
+          <ConfirmButton
+            className={rowAct.bad}
+            title="Delete this redirect?"
+            body={`${r.source} will show “Page not found” again.`}
+            ok="Delete"
+            danger
+          >
+            Delete
+          </ConfirmButton>
+        </form>
+      </>
     ),
   }));
 
@@ -104,7 +115,7 @@ export default async function AdminRedirects() {
           ...codes.map((c) => ({ value: String(c), label: String(c) })),
         ]}
         searchPlaceholder="Search URLs…"
-        actionsWidth="120px"
+        actionsWidth="150px"
         emptyText="No redirects yet."
         bulk={[
           {

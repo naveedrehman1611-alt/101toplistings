@@ -350,6 +350,8 @@ export function SwitchField({
   label: text,
   help,
   defaultChecked,
+  checked,
+  onChange,
   full = true,
   disabled,
 }: {
@@ -357,6 +359,9 @@ export function SwitchField({
   label: ReactNode;
   help?: ReactNode;
   defaultChecked?: boolean;
+  /** With onChange, the page holds the value instead of the switch. */
+  checked?: boolean;
+  onChange?: (on: boolean) => void;
   full?: boolean;
   disabled?: boolean;
 }) {
@@ -372,6 +377,8 @@ export function SwitchField({
         type="checkbox"
         name={name}
         defaultChecked={defaultChecked}
+        checked={checked}
+        onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
         disabled={disabled}
         className="peer sr-only"
       />

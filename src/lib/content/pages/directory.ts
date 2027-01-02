@@ -18,7 +18,7 @@ import {
  */
 
 const PAGES_HEADER_HINT =
-  'Until you save this section, a heading saved for this page in Admin → Pages & sections is shown instead; after that, this one wins.';
+  'Until you save this section, a heading saved for this page in Admin → Pages → Old sections is shown instead; after that, this one wins.';
 
 // ---------------------------------------------------------------------------
 // Shared by every directory page: the filter bar, result counts and cards
@@ -35,6 +35,34 @@ const filters = defineSection({
     city_all: text('City menu, "all" option', 'All cities', { max: 40 }),
     button: text('Filter button', 'Filter', { max: 30 }),
     clear: text('Clear link', 'Clear', { max: 30 }),
+    side_heading: text('Side filters: heading', 'Filters', {
+      max: 30,
+      hint: 'This and the fields below are for the filters beside the business directory.',
+    }),
+    reset: text('Side filters: reset link', 'Reset', { max: 30 }),
+    apply: text('Side filters: button', 'Apply filters', { max: 30 }),
+    keyword_label: text('Side filters: keyword label', 'Keyword', { max: 40 }),
+    keyword_example: text('Side filters: keyword placeholder', 'e.g. dentist, bakery', {
+      max: 60,
+    }),
+    category_label: text('Side filters: category label', 'Category', { max: 40 }),
+    country_label: text('Side filters: country label', 'Country', { max: 40 }),
+    country_all: text('Side filters: country menu, "all" option', 'All countries', { max: 40 }),
+    city_label: text('Side filters: city label', 'City', { max: 40 }),
+    city_first: text(
+      'Side filters: city menu before a country is chosen',
+      'Choose a country first',
+      {
+        max: 60,
+      },
+    ),
+    rating_label: text('Side filters: rating label', 'Rating', { max: 40 }),
+    rating_any: text('Side filters: any rating', 'Any rating', { max: 40 }),
+    rating_up: text('Side filters: lowest rating', '{rating} & up', {
+      max: 40,
+      hint: '{rating} is replaced by 4.0 or 3.0.',
+    }),
+    verified_only: text('Side filters: verified switch', 'Verified businesses only', { max: 60 }),
     near_me: text('Near me button', 'Near me', { max: 30 }),
     near_me_busy: text('Near me button while locating', 'Finding you…', { max: 40 }),
     near_me_unsupported: text(
@@ -57,24 +85,20 @@ const filters = defineSection({
 
 const results = defineSection({
   label: 'Result counts, sorting and pages',
-  description: 'The count, sort buttons and page links above and below a list of businesses.',
+  description: 'The count, sort menu and page links above and below a list of businesses.',
   hideable: false,
   fields: {
     count_one: text('Count, one business', '{count} business', {
       max: 60,
-      hint: 'Category, city and search pages. {count} is replaced by the number.',
+      hint: '{count} is replaced by the number.',
     }),
     count_many: text('Count, several businesses', '{count} businesses', {
       max: 60,
       hint: '{count} is replaced by the number.',
     }),
-    listing_one: text('Directory count noun, one', 'listing', { max: 30 }),
-    listing_many: text('Directory count noun, several', 'listings', { max: 30 }),
-    showing: text('Directory "showing" line', 'Showing {from}–{to} of {total} {noun}', {
-      max: 100,
-      hint: 'Business directory page. {from}, {to} and {total} are numbers; {noun} is the word above.',
-    }),
-    sort_label: text('Sort label', 'Sort:', { max: 30 }),
+    sort_label: text('Sort label', 'Sort by', { max: 30 }),
+    view_grid: text('Grid view button', 'Grid view', { max: 30 }),
+    view_list: text('List view button', 'List view', { max: 30 }),
     sort_featured: text('Sort: featured first', 'Featured first', { max: 30 }),
     sort_nearest: text('Sort: nearest', 'Nearest', { max: 30 }),
     sort_newest: text('Sort: newest', 'Newest', { max: 30 }),
@@ -98,6 +122,7 @@ const cards = defineSection({
   fields: {
     verified: text('Verified badge (cards)', 'Verified Business', { max: 40 }),
     view_profile: text('View profile button (cards)', 'View Profile', { max: 30 }),
+    website: text('Website link (cards)', 'Website', { max: 30 }),
     featured: text('Featured badge (directory rows)', 'Featured', { max: 30 }),
     open_now: text('Open badge (directory rows)', 'Open now', { max: 30 }),
     closed: text('Closed badge (directory rows)', 'Closed', { max: 30 }),
@@ -134,7 +159,11 @@ const BUSINESS_DIRECTORY = definePage({
           max: 120,
           hint: `The page H1, also the last breadcrumb. ${PAGES_HEADER_HINT}`,
         }),
-        intro: textarea('Intro text', '', { max: 400, hint: 'Leave blank for none.' }),
+        intro: textarea('Intro text', '', {
+          markdown: 'inline',
+          max: 400,
+          hint: 'Leave blank for none.',
+        }),
         stat_businesses_listed: text('Figure label: live listings', 'Businesses listed', {
           max: 30,
           hint: 'Figures are live and match the homepage and About page.',
@@ -151,7 +180,7 @@ const BUSINESS_DIRECTORY = definePage({
     }),
     summary: defineSection({
       label: 'Directory at a glance',
-      description: 'Figures and the top category and city chips above the first page of results.',
+      description: 'Figures and the top category and city chips under the first page of results.',
       fields: {
         heading: text('Heading', 'Directory at a glance', { max: 80 }),
         stat_businesses_listed: text('Figure label: live listings', 'Businesses listed', {
@@ -171,6 +200,34 @@ const BUSINESS_DIRECTORY = definePage({
         ),
         top_categories: text('Top categories heading', 'Top categories', { max: 60 }),
         top_cities: text('Top cities heading', 'Top cities', { max: 60 }),
+      },
+    }),
+    own_business: defineSection({
+      label: 'Own a business box',
+      description: 'The box under the filters.',
+      fields: {
+        heading: text('Heading', 'Own a business?', { max: 60 }),
+        body: text('Text', 'Get listed for free and reach customers searching in your area.', {
+          max: 200,
+        }),
+        button: link('Button', { label: 'Add your business', href: '/add-business' }),
+      },
+    }),
+    cta: defineSection({
+      label: 'Add your business banner',
+      description: 'The navy banner at the foot of the page.',
+      fields: {
+        heading: text('Heading', "Can't find your business here?", { max: 100 }),
+        body: text(
+          'Text',
+          'Add it for free in a few minutes. Every listing is reviewed by our team before it goes live.',
+          { max: 300 },
+        ),
+        primary: link('Main button', { label: 'Add Your Business Free', href: '/add-business' }),
+        secondary: link('Second button', {
+          label: 'Explore Businesses',
+          href: '/business-categories',
+        }),
       },
     }),
     empty: defineSection({
@@ -224,10 +281,10 @@ const BUSINESS_DIRECTORY = definePage({
         heading: text('Heading', 'Free Business Directory FAQs', { max: 80 }),
         items: list('Questions', {
           noun: 'question',
-          max: 12,
+          max: 30,
           item: {
             question: text('Question', '', { max: 200 }),
-            answer: textarea('Answer', '', { max: 1200 }),
+            answer: textarea('Answer', '', { markdown: 'inline', max: 1200 }),
           },
           default: [
             {
@@ -320,7 +377,7 @@ const LOCATIONS = definePage({
         intro: textarea(
           'Intro text',
           'Use this business directory by country and city to find companies near you or in the market you are researching. Choose a city to see the businesses listed there.',
-          { max: 500 },
+          { markdown: 'inline', max: 500 },
         ),
         stat_country: text('Figure label: one country', 'Country', { max: 30 }),
         stat_countries: text('Figure label: several countries', 'Countries', { max: 30 }),
@@ -376,7 +433,7 @@ const CATEGORY_PAGE = definePage({
     hero: defineSection({
       label: 'Hero',
       description:
-        'Copy shared by every category page. The heading and description are the category’s own (Admin → Categories).',
+        'Copy shared by every category page. The description is the category’s own (Admin → Categories): its first two sentences are shown here and the rest under the listings.',
       hideable: false,
       fields: {
         crumb: text('Breadcrumb: categories', 'Categories', {
@@ -384,8 +441,33 @@ const CATEGORY_PAGE = definePage({
           hint: 'Links to the business categories page.',
         }),
         eyebrow: text('Eyebrow', 'Business category', { max: 60 }),
+        heading: text('Heading', '{category} Directory', {
+          max: 120,
+          hint: 'The page H1. {category} is replaced by the category name.',
+        }),
+        data_line: text(
+          'Line with the live figures',
+          '{count} businesses are listed under {category}, with the most in {cities}.',
+          {
+            max: 200,
+            hint: 'Added when the description names no cities. {cities} becomes the three cities with the most listings. Leave it blank to hide the line.',
+          },
+        ),
         stat_listings: text('Figure label: listings', 'Listings', { max: 30 }),
         stat_subcategories: text('Figure label: subcategories', 'Subcategories', { max: 30 }),
+      },
+    }),
+    more: defineSection({
+      label: 'Under the listings',
+      description:
+        'The rest of the category’s description (page 1 only) and links to categories close to it.',
+      hideable: false,
+      fields: {
+        about_heading: text('Heading over the description', 'About {category}', { max: 100 }),
+        related_heading: text('Heading over the links', 'Related categories', {
+          max: 80,
+          hint: 'Leave it blank to hide the links.',
+        }),
       },
     }),
     empty: defineSection({
@@ -423,15 +505,23 @@ const CITY_PAGE = definePage({
     hero: defineSection({
       label: 'Hero',
       description:
-        'Copy shared by every city page. The intro under the heading is the city’s own (Admin → Cities).',
+        'Copy shared by every city page. The intro is the city’s own (Admin → Cities): its first two sentences are shown here and the rest under the listings.',
       hideable: false,
       fields: {
         eyebrow: text('Eyebrow', 'Local business directory', { max: 60 }),
-        heading: text('Heading', 'Businesses in {city}', {
+        heading: text('Heading', '{city} Business Directory', {
           max: 120,
           hint: 'The page H1. {city} is replaced by the city name, drawn in green.',
         }),
         stat_listings: text('Figure label: listings', 'Listings', { max: 30 }),
+      },
+    }),
+    more: defineSection({
+      label: 'Under the listings',
+      description: 'The rest of the city’s intro, on page 1 only.',
+      hideable: false,
+      fields: {
+        about_heading: text('Heading over the text', 'Businesses in {city}', { max: 100 }),
       },
     }),
     empty: defineSection({
@@ -529,7 +619,7 @@ const LISTING_PAGE = definePage({
   path: '/business-directory',
   sections: {
     actions: defineSection({
-      label: 'Badges and buttons under the cover',
+      label: 'Badges and buttons in the heading card',
       description:
         'Labels shared by every listing page. Names, photos and details are the listing’s own.',
       hideable: false,
@@ -541,7 +631,8 @@ const LISTING_PAGE = definePage({
         email: text('Share menu: email', 'Email', { max: 30 }),
         save: text('Save button', 'Save', { max: 30 }),
         saved: text('Save button, once saved', 'Saved', { max: 30 }),
-        review: text('Review button', 'Submit Review', { max: 30 }),
+        contact: text('Contact button', 'Contact', { max: 30 }),
+        website: text('Website button', 'Website', { max: 30 }),
         copied: text('Link copied note', 'Link copied', { max: 60 }),
         copy_failed: text(
           'Copy failed note',
@@ -550,11 +641,55 @@ const LISTING_PAGE = definePage({
         ),
       },
     }),
+    tabs: defineSection({
+      label: 'Section menu',
+      description: 'The menu under the heading card. A section with nothing to show has no link.',
+      hideable: false,
+      fields: {
+        about: text('About', 'About', { max: 30 }),
+        services: text('Services', 'Services', { max: 30 }),
+        gallery: text('Gallery', 'Gallery', { max: 30 }),
+        location: text('Location', 'Location', { max: 30 }),
+        reviews: text('Reviews', 'Reviews', { max: 30 }),
+      },
+    }),
+    services: defineSection({
+      label: 'Services and amenities',
+      hideable: false,
+      fields: {
+        heading: text('Heading', 'Services & Amenities', { max: 60 }),
+        services: text('Services label', 'Services', { max: 40 }),
+        amenities: text('Amenities label', 'Amenities', { max: 40 }),
+      },
+    }),
+    contact_card: defineSection({
+      label: 'Contact box',
+      description: `The navy box in the side column. ${NAME_HINT}`,
+      fields: {
+        heading: text('Heading', 'Contact {name}', { max: 80 }),
+        body: text('Text', 'Send a private message to this business.', { max: 160 }),
+        button: text('Button', 'Send a message', { max: 40 }),
+      },
+    }),
+    report_box: defineSection({
+      label: 'Report box',
+      fields: {
+        heading: text('Heading', 'Something wrong with this listing?', { max: 80 }),
+        body: text('Text', 'Report incorrect details or a closed business.', { max: 160 }),
+        button: text('Button', 'Report listing', { max: 40 }),
+      },
+    }),
     description: defineSection({
       label: 'Description',
       hideable: false,
       fields: {
-        heading: text('Heading', 'Description', { max: 60 }),
+        heading: text('Heading', 'About {name}', { max: 80, hint: NAME_HINT }),
+        location: text('Location label', 'Location', { max: 40 }),
+        average_rating: text('Average rating label', 'Average rating', { max: 40 }),
+        rating_value: text('Average rating value', '{rating} out of 5', {
+          max: 40,
+          hint: '{rating} is replaced by the number.',
+        }),
         show_more: text('Show more button', 'Show more', { max: 30 }),
         show_less: text('Show less button', 'Show less', { max: 30 }),
       },
@@ -564,20 +699,27 @@ const LISTING_PAGE = definePage({
       description: `Headings around the reviews. ${NAME_HINT} {count} is the number of reviews.`,
       hideable: false,
       fields: {
-        first_heading: text('Heading with no reviews', 'Be the first to review “{name}”', {
+        first_heading: text('Line with no reviews', 'Be the first to review “{name}”', {
           max: 120,
         }),
-        heading_one: text('Heading, one review', '{count} review for “{name}”', { max: 120 }),
-        heading_many: text('Heading, several reviews', '{count} reviews for “{name}”', {
-          max: 120,
+        heading: text('Heading', 'Customer reviews', { max: 60 }),
+        write: text('Write a review button', 'Write a review', { max: 40 }),
+        none: text('With no reviews', 'No reviews yet', { max: 60 }),
+        count_one: text('Count, one review', '{count} review', { max: 40 }),
+        count_many: text('Count, several reviews', '{count} reviews', { max: 40 }),
+        stars: text('Star counts label', '{stars} star', {
+          max: 20,
+          hint: '{stars} is replaced by 5, 4, 3, 2 or 1.',
         }),
-        overall: text('Overall rating label', 'Overall rating', { max: 60 }),
+        sort_label: text('Sort label', 'Sort by', { max: 30 }),
+        sort_newest: text('Sort: newest', 'Newest', { max: 30 }),
+        sort_highest: text('Sort: highest rating', 'Highest rating', { max: 30 }),
+        sort_lowest: text('Sort: lowest rating', 'Lowest rating', { max: 30 }),
         showing_recent: text('Only the latest shown', 'Showing the {count} most recent.', {
           max: 120,
         }),
         anonymous: text('Name for a reviewer without one', 'Visitor', { max: 40 }),
         reply_heading: text('Business reply label', 'Reply from the business', { max: 60 }),
-        add_heading: text('Add a review heading', 'Add a review', { max: 60 }),
       },
     }),
     review_form: defineSection({
@@ -614,35 +756,42 @@ const LISTING_PAGE = definePage({
       label: 'Gallery',
       hideable: false,
       fields: {
-        heading: text('Heading', 'Gallery', { max: 60 }),
-        count_one: text('Photo count, one', '({count} photo)', { max: 40 }),
-        count_many: text('Photo count, several', '({count} photos)', {
+        heading: text('Heading', 'Photo gallery', { max: 60 }),
+        count_one: text('Photo count, one', '{count} photo', { max: 40 }),
+        count_many: text('Photo count, several', '{count} photos', {
           max: 40,
           hint: '{count} is replaced by the number of photos.',
         }),
       },
     }),
     information: defineSection({
-      label: 'Information box',
-      description: 'Map, address and contact details in the sidebar.',
+      label: 'Business information and location',
+      description: 'The details in the side column, and the map and address box.',
       hideable: false,
       fields: {
-        heading: text('Heading', 'Information', { max: 60 }),
+        heading: text('Heading', 'Business information', { max: 60 }),
+        address: text('Address label', 'Address', { max: 30 }),
+        phone: text('Phone label', 'Phone', { max: 30 }),
+        whatsapp: text('WhatsApp label', 'WhatsApp', { max: 30 }),
+        email: text('Email label', 'Email', { max: 30 }),
+        website: text('Website label', 'Website', { max: 30 }),
+        social: text('Social profiles label', 'Social profiles', { max: 30 }),
+        location_heading: text('Location heading', 'Location', { max: 60 }),
         larger_map: text('Map link', 'View larger map', { max: 40 }),
-        directions: text('Directions link', 'Get Direction', { max: 40 }),
+        directions: text('Directions link', 'Get directions', { max: 40 }),
       },
     }),
     hours: defineSection({
       label: 'Opening hours box',
       hideable: false,
       fields: {
-        heading: text('Heading', 'Hours', { max: 60 }),
+        heading: text('Heading', 'Opening hours', { max: 60 }),
         open_now: text('Open badge', 'Open now', {
           max: 30,
           hint: 'Also on the similar listings cards.',
         }),
         closed_now: text('Closed badge', 'Closed now', { max: 30 }),
-        note: text('Note under the table', 'Times are local (Pakistan time).', { max: 200 }),
+        note: text('Note under the table', 'Times are local to the business.', { max: 200 }),
       },
     }),
     categories: defineSection({
@@ -651,22 +800,21 @@ const LISTING_PAGE = definePage({
     }),
     author: defineSection({
       label: 'Author box',
-      description: 'The business card in the sidebar with the claim and report links.',
+      description: 'The business card in the sidebar with the claim link.',
       fields: {
         heading: text('Heading', 'Author', { max: 60 }),
         verified: text('Verified line', 'Verified business', { max: 60 }),
         claim_prompt: text('Claim prompt', 'Own this business?', { max: 80 }),
         claim_link: text('Claim link', 'Claim it for free', { max: 60 }),
         contact: text('Contact button', 'Contact Author', { max: 40 }),
-        report: text('Report link', 'Report a problem with this listing', { max: 80 }),
       },
     }),
     contact: defineSection({
       label: 'Contact form',
-      description: `The private message form in the sidebar. ${NAME_HINT}`,
+      description: `The private message form under the reviews. ${NAME_HINT}`,
       hideable: false,
       fields: {
-        heading: text('Heading', 'Contact Author', { max: 60 }),
+        heading: text('Heading', 'Send a message', { max: 60 }),
         subheading: text('Subheading', 'Send message to “{name}”', { max: 120 }),
         name: text('Name label', 'Name', { max: 40 }),
         email: text('Email label', 'Email', { max: 40 }),
@@ -683,7 +831,10 @@ const LISTING_PAGE = definePage({
     }),
     similar: defineSection({
       label: 'Similar listings',
-      fields: { heading: text('Heading', 'Similar Listings', { max: 80 }) },
+      fields: {
+        heading: text('Heading', 'Similar businesses', { max: 80 }),
+        view_all: text('View all link', 'View all', { max: 40 }),
+      },
     }),
     cta: defineSection({
       label: 'Submit your listing banner',
@@ -834,7 +985,11 @@ const BLOG = definePage({
           max: 120,
           hint: `The page H1, also the last breadcrumb. ${PAGES_HEADER_HINT}`,
         }),
-        intro: textarea('Intro text', '', { max: 400, hint: 'Leave blank for none.' }),
+        intro: textarea('Intro text', '', {
+          markdown: 'inline',
+          max: 400,
+          hint: 'Leave blank for none.',
+        }),
         stat_article: text('Figure label: one article', 'Article', { max: 30 }),
         stat_articles: text('Figure label: several articles', 'Articles', { max: 30 }),
         stat_hubs: text('Figure label: guide hubs', 'Guide Hubs', { max: 30 }),
@@ -847,6 +1002,11 @@ const BLOG = definePage({
         read_time: text('Reading time', '{minutes} min read', {
           max: 40,
           hint: '{minutes} is replaced by the article’s reading time.',
+        }),
+        read_more: text('Link on a card', 'Read more', { max: 40 }),
+        featured: text('Word on the featured article', 'Featured', {
+          max: 30,
+          hint: 'The newest article with “Featured on blog home” switched on is shown large at the top.',
         }),
         empty_title: text('No articles: title', 'No articles yet', { max: 80 }),
         empty_body: text('No articles: text', 'Nothing has been published so far.', { max: 300 }),
@@ -876,7 +1036,7 @@ function cluster(
         hint: 'The breadcrumb, and the link to this hub on the blog page.',
       }),
       heading: text('Heading', d.heading, { max: 120, hint: 'The page H1.' }),
-      intro: textarea('Intro text', d.intro, { max: 800 }),
+      intro: textarea('Intro text', d.intro, { markdown: 'inline', max: 800 }),
       links: list('Related services', {
         noun: 'link',
         max: 8,
@@ -932,7 +1092,7 @@ const BLOG_CLUSTERS = definePage({
       name: 'SEO guides',
       heading: 'SEO guides',
       intro:
-        'SEO (search engine optimisation) is the work of making a website easier for search engines to understand and more worth recommending, so it earns more organic traffic. These guides cover how to rank a website, from technical and on-page fixes to local citations, backlinks and guest posting.',
+        'SEO (search engine optimisation) is the work of making a website easier for search engines to understand and more worth recommending, so it earns more organic traffic. These guides cover how to rank a website, from technical and on-page fixes to local citations and earned backlinks.',
       cta: { label: 'Get SEO Help', href: '/seo-services' },
       links: [
         { label: 'SEO services', href: '/seo-services' },
@@ -973,20 +1133,62 @@ const BLOG_POST = definePage({
         }),
       },
     }),
-    footer: defineSection({
-      label: 'Line under the post',
+    sidebar: defineSection({
+      label: 'Beside the article',
+      description: 'On a phone the table of contents is above the article and the rest after it.',
+      hideable: false,
       fields: {
-        text: text(
-          'Text',
-          '[Need help with SEO?](/seo-services) or [list your business](/add-business).',
-          { max: 300, hint: 'Links are written [like this](/path).', markdown: 'inline' },
-        ),
+        contents: text('Heading: table of contents', 'Table of contents', { max: 60 }),
+        latest: text('Heading: latest posts', 'Latest posts', { max: 60 }),
+        categories: text('Heading: categories', 'Categories', { max: 60 }),
+      },
+    }),
+    audit: defineSection({
+      label: 'SEO audit box',
+      description: 'The navy box under the categories.',
+      fields: {
+        heading: text('Heading', 'Free SEO audit', { max: 60 }),
+        body: text('Text', 'Find out what is holding your site back.', { max: 200 }),
+        button: link('Button', { label: 'Get my free audit', href: '/seo-audit' }),
+      },
+    }),
+    share: defineSection({
+      label: 'Sharing and author',
+      hideable: false,
+      fields: {
+        heading: text('Share row', 'Share this article', { max: 60 }),
+        copy_link: text('Button: copy link', 'Copy link', { max: 30 }),
+        copied: text('After copying', 'Link copied', { max: 30 }),
+        copy_failed: text('When the browser refuses', 'Select this link and copy it:', { max: 80 }),
+        written_by: text('Author box', 'Written by', { max: 40 }),
+      },
+    }),
+    blocks: defineSection({
+      label: 'Blocks inside articles',
+      description: 'Words of the business card and newsletter blocks.',
+      hideable: false,
+      fields: {
+        view_profile: text('Business card: button', 'View Profile', { max: 40 }),
+        newsletter_heading: text('Newsletter: heading', 'Get tips for your business', { max: 80 }),
+        newsletter_text: text('Newsletter: text', 'Monthly tips for local businesses, by email.', {
+          max: 200,
+        }),
       },
     }),
     related: defineSection({
       label: 'Related articles',
-      description: 'Up to three other posts, listed under the post.',
+      description:
+        'Three posts under the article: those chosen for it, then the same category, then the newest.',
       fields: { heading: text('Heading', 'Related articles', { max: 80 }) },
+    }),
+    cta: defineSection({
+      label: 'Banner at the end',
+      fields: {
+        heading: text('Heading', 'Add your business for free', { max: 80 }),
+        body: text('Text', 'List it on {brand}, or let our team help with SEO.', { max: 200 }),
+        primary: link('Main button', { label: 'Add your business', href: '/add-business' }),
+        secondary: link('Second button', { label: 'SEO services', href: '/seo-services' }),
+      },
     }),
   },
 });
@@ -1015,3 +1217,10 @@ export type ListingContent = {
 };
 export type BlogClusterContent = SectionValues<Sections<'blog_clusters'>['seo']>;
 export type BlogClusterSharedContent = SectionValues<Sections<'blog_clusters'>['shared']>;
+type DirectorySections = Sections<'business_directory'>;
+export type OwnBusinessContent = SectionValues<DirectorySections['own_business']>;
+type BlogPostSections = Sections<'blog_post'>;
+export type BlogPostContent = {
+  [S in keyof BlogPostSections]: SectionValues<BlogPostSections[S]>;
+};
+export type DirectoryCtaContent = SectionValues<DirectorySections['cta']>;

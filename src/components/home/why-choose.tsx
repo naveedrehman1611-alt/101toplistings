@@ -1,4 +1,5 @@
 import { Icon } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 
@@ -15,7 +16,9 @@ export function WhyChoose({ content: c }: { content: WhyChooseContent }) {
         <h2 className="font-headline-lg text-headline-lg-mobile text-on-surface md:text-headline-lg mt-2">
           {c.heading}
         </h2>
-        <p className="font-body-md text-body-md text-on-surface-variant mt-3">{c.intro}</p>
+        <p className="font-body-md text-body-md text-on-surface-variant mt-3">
+          <InlineMarkdown text={c.intro} />
+        </p>
       </div>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
         {c.cards.map((feature, i) => (
@@ -27,7 +30,9 @@ export function WhyChoose({ content: c }: { content: WhyChooseContent }) {
               <Icon name={feature.icon} size={32} />
             </div>
             <h3 className="font-headline-sm text-headline-sm text-on-surface">{feature.title}</h3>
-            <p className="font-body-md text-body-md text-on-surface-variant mt-3">{feature.body}</p>
+            <p className="font-body-md text-body-md text-on-surface-variant mt-3">
+              <InlineMarkdown text={feature.body} />
+            </p>
           </div>
         ))}
       </div>

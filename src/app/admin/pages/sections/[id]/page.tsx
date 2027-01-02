@@ -222,7 +222,7 @@ export default async function EditSection({
   return (
     <div>
       <p className="text-sm">
-        <Link href="/admin/pages" className="text-brand-700 hover:underline">
+        <Link href="/admin/pages/sections" className="text-brand-700 hover:underline">
           ← Back to pages
         </Link>
       </p>

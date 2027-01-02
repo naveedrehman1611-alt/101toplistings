@@ -20,11 +20,17 @@ const COLUMNS: [string, string][] = [
   ['status', 'pending, approved, draft, rejected or suspended. Blank = the default chosen below.'],
   ['verification', 'unverified, pending, verified or rejected.'],
   ['is_featured', 'yes or no.'],
+  [
+    'show_social',
+    'yes or no: social links on the public page. Without this column it follows is_featured.',
+  ],
   ['slug', 'Optional; made from the name when blank. A taken slug on a new listing gets -2, -3…'],
   [
-    'tagline, description, phone_primary, phone_secondary, email, website, address, postal_code, latitude, longitude, seo_title, seo_description',
+    'tagline, description, phone_primary, phone_secondary, whatsapp, email, website, address, postal_code, latitude, longitude, google_maps_url, seo_title, seo_description',
     'Optional. A blank cell clears that field on an update.',
   ],
+  ['services', 'Up to 15, separated by “;”, e.g. Haircut; Beard trim.'],
+  ['facebook, instagram, linkedin, x, youtube, tiktok', 'The full link to each profile. Optional.'],
   ['created_at', 'Written by the export; ignored on import.'],
 ];
 

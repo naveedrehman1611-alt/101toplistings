@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from './supabase-server';
-import { FormError, errorMessage, text, uuid } from './form-data';
+import { FormError, errorMessage, isBot, text, uuid } from './form-data';
 
 export type ListingMessageState = {
   status: 'idle' | 'ok' | 'error';
@@ -48,7 +48,7 @@ export async function sendListingMessage(
       throw new FormError('Please keep your message under 3,000 characters.');
     }
     if (!terms) throw new FormError('Please accept the terms to send your message.');
-    const isSpam = Boolean(text(fd, 'website', 200));
+    const isSpam = isBot(fd);
 
     const supabase = await createClient();
     const { data: listing, error: lookupError } = await supabase

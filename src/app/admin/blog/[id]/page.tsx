@@ -1,9 +1,7 @@
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase-server';
 import { requireRole } from '@/lib/auth';
 import { deleteBlogPost, saveBlogPost } from '@/lib/blog-actions';
-import { getOgOptions } from '@/lib/admin-media-options';
-import type { EditablePost } from '@/components/blog-form';
+import { getEditorOptions, getPostToEdit } from '@/lib/blog-editor-data';
 import { BackLink, Pill, btn } from '@/components/admin/kit';
 import { ConfirmButton } from '@/components/admin/dialog';
 import { PostEditor } from '@/components/admin/post-editor';
@@ -16,26 +14,11 @@ export default async function EditBlogPost({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const supabase = await createClient();
-  const [{ data: post }, { data: tagRows }, { data: categories }, ogOptions] = await Promise.all([
-    supabase
-      .from('blog_posts')
-      .select(
-        'id, slug, title, standfirst, body, category_id, is_featured, is_published, published_at, seo_title, seo_description, canonical_url',
-      )
-      .eq('id', id)
-      .maybeSingle(),
-    supabase.from('blog_post_tags').select('blog_tags(name)').eq('post_id', id),
-    supabase.from('blog_categories').select('id, name').order('sort_order').order('name'),
-    getOgOptions(),
-  ]);
-  if (!post) notFound();
-  const p = post as EditablePost;
-  const tags = (tagRows ?? [])
-    .map((r) => (r.blog_tags as unknown as { name: string } | null)?.name)
-    .filter((n): n is string => Boolean(n))
-    .sort();
-  const category = categories?.find((c) => c.id === p.category_id)?.name;
+  const found = await getPostToEdit(id);
+  if (!found) notFound();
+  const { post: p, article } = found;
+  const options = await getEditorOptions(p.byline_author_id);
+  const category = options.categories.find((c) => c.id === p.category_id)?.name;
 
   return (
     <>
@@ -75,15 +58,7 @@ export default async function EditBlogPost({ params }: { params: Promise<{ id: s
           {category ?? 'No category'} · /blog/{p.slug}
         </div>
       </div>
-      <PostEditor
-        // A fresh form after each save, so it starts from what was stored.
-        key={JSON.stringify(p)}
-        action={saveBlogPost}
-        post={p}
-        tags={tags}
-        categories={categories ?? []}
-        ogOptions={ogOptions}
-      />
+      <PostEditor key={p.id} action={saveBlogPost} post={p} article={article} {...options} />
     </>
   );
 }

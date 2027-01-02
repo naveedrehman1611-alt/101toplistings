@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { EmptyState } from '@/components/ui';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { getClusterPosts, type BlogCluster } from '@/lib/blog-clusters';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
@@ -39,6 +38,7 @@ export async function clusterMetadata(cluster: BlogCluster): Promise<Metadata> {
 
 /** A guide hub: answer-first intro, the cluster's posts, related service pages and a CTA. */
 export async function BlogClusterPage({ cluster }: { cluster: BlogCluster }) {
+  await openSitePage(cluster.path);
   const [posts, content] = await Promise.all([
     getClusterPosts(cluster.slug),
     getPageContent('blog_clusters'),
@@ -52,27 +52,36 @@ export async function BlogClusterPage({ cluster }: { cluster: BlogCluster }) {
     { label: c.name },
   ];
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, cluster.path)} />
-      <PageHero
-        trail={trail}
-        eyebrow={shared.eyebrow}
-        heading={c.heading}
-        subheading={c.intro || undefined}
-        stats={
-          posts.length > 0
-            ? [
-                {
-                  value: posts.length,
-                  label: posts.length === 1 ? shared.stat_guide : shared.stat_guides,
-                },
-              ]
-            : undefined
-        }
-      />
-      <div className="container-page py-10 md:py-12">
-        <div>
-          {posts.length === 0 ? (
+    <PageParts
+      route={cluster.path}
+      hero={
+        <SiteHero
+          route={cluster.path}
+          trail={trail}
+          eyebrow={shared.eyebrow}
+          heading={c.heading}
+          subheading={c.intro || undefined}
+          stats={
+            posts.length > 0
+              ? [
+                  {
+                    value: posts.length,
+                    label: posts.length === 1 ? shared.stat_guide : shared.stat_guides,
+                  },
+                ]
+              : undefined
+          }
+        />
+      }
+      bands={[
+        {
+          parts: ['posts', 'links', 'cta'],
+          className: 'container-page space-y-16 py-10 md:py-12',
+        },
+      ]}
+      parts={{
+        posts:
+          posts.length === 0 ? (
             <EmptyState
               title={shared.empty_title}
               body={shared.empty_body}
@@ -109,35 +118,32 @@ export async function BlogClusterPage({ cluster }: { cluster: BlogCluster }) {
                 </Link>
               ))}
             </div>
-          )}
-        </div>
-
-        {links.length > 0 ? (
-          <section className="mt-16">
-            <h2 className="font-headline-md text-headline-md">{shared.related_heading}</h2>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-              {links.map(({ link: l }, i) => (
-                <li key={i}>
-                  <Link href={l.href} className="surface-card hover:border-brand-500 block p-4">
-                    <span className="font-title-md text-title-md">{l.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {c.cta.label && c.cta.href ? (
-          <div className="mt-12">
+          ),
+        links:
+          links.length > 0 ? (
+            <section>
+              <h2 className="font-headline-md text-headline-md">{shared.related_heading}</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {links.map(({ link: l }, i) => (
+                  <li key={i}>
+                    <Link href={l.href} className="surface-card hover:border-brand-500 block p-4">
+                      <span className="font-title-md text-title-md">{l.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null,
+        cta:
+          c.cta.label && c.cta.href ? (
             <Link
               href={c.cta.href}
               className="bg-primary-container text-on-primary hover:bg-primary focus-visible:ring-primary-container inline-flex items-center gap-2 rounded-xl px-6 py-3.5 font-semibold shadow-md transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
             >
               {c.cta.label}
             </Link>
-          </div>
-        ) : null}
-      </div>
-    </>
+          ) : null,
+      }}
+    />
   );
 }

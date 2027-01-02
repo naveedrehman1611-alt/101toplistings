@@ -2,17 +2,21 @@ import type { Metadata } from 'next';
 import { findSection, getPageSections } from '@/lib/queries';
 import { getPageContent } from '@/lib/content/get';
 import { serviceKey } from '@/lib/content/pages/services';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
-import { DEFAULT_AREA_SERVED, SERVICE_PAGES } from '@/lib/service-pages';
+import { JsonLd } from '@/components/json-ld';
+import { DEFAULT_AREA_SERVED } from '@/lib/service-pages';
+import { shownServices } from '@/lib/shown-pages';
 import { SITE_URL } from '@/lib/supabase';
 import { seoMetadata } from '@/lib/seo';
 import { HUB_CATEGORIES, UNFEATURED_HUBS, hubIcon, hubTitle } from '@/lib/services-hub';
-import { PageHero } from '@/components/page-hero';
+import { InlineMarkdown } from '@/components/markdown';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { HubSectionHeader } from '@/components/services-hub/hub-section-header';
 import { ServiceCard } from '@/components/services-hub/service-card';
 import { IndustryTile } from '@/components/services-hub/industry-tile';
 import { HubCtaBand } from '@/components/services-hub/hub-cta-band';
+import { ProjectsSection } from '@/components/projects/project-card';
 import { chunk } from '@/lib/chunk';
+import { getProjects } from '@/lib/projects';
 
 export const revalidate = 3600;
 
@@ -30,10 +34,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ServicesPage() {
-  const [sections, content, services] = await Promise.all([
+  await openSitePage('/seo-services');
+  const [sections, content, services, template, projects, projectWords, all] = await Promise.all([
     getPageSections('services'),
     getPageContent('seo_services'),
     getPageContent('service'),
+    getPageContent('service_template'),
+    getProjects(),
+    getPageContent('projects'),
+    shownServices(),
   ]);
   const { hero, groups: g, industries: ind, cta } = content;
   // A header kept in Admin → Pages (the older page sections) is shown until the hero
@@ -56,17 +65,17 @@ export default async function ServicesPage() {
     ...c,
     title: hubTitle(content, c.id),
     icon: hubIcon(content, c.id),
-    services: SERVICE_PAGES.filter((s) => s.hub === c.id),
+    services: all.filter((s) => s.hub === c.id),
   })).filter((c) => c.services.length > 0);
   const categories = groups.filter((c) => c.id !== 'industry');
   const industries = groups.find((c) => c.id === 'industry');
   const industryCount = industries?.services.length ?? 0;
   // The "SEO Services" figure leaves out the web development pages shown on the hub too.
   const webCount = groups.find((c) => c.id === 'web')?.services.length ?? 0;
-  const serviceCount = SERVICE_PAGES.length - industryCount - webCount;
+  const serviceCount = all.length - industryCount - webCount;
 
   const trail = [{ label: 'Home', href: '/' }, { label: 'SEO services' }];
-  // Built from SERVICE_PAGES so the structured data always matches the cards.
+  // Built from the same list so the structured data always matches the cards.
   const offerCatalog = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -74,7 +83,7 @@ export default async function ServicesPage() {
     hasOfferCatalog: {
       '@type': 'OfferCatalog',
       name: 'SEO services',
-      itemListElement: SERVICE_PAGES.map((s) => ({
+      itemListElement: all.map((s) => ({
         '@type': 'Offer',
         itemOffered: {
           '@type': 'Service',
@@ -90,48 +99,64 @@ export default async function ServicesPage() {
 
   return (
     <>
-      <JsonLd data={breadcrumbSchema(trail, '/seo-services')} />
       <JsonLd data={offerCatalog} />
-      <PageHero
-        trail={trail}
-        eyebrow={hero.eyebrow}
-        heading={heading}
-        subheading={subheading}
-        stats={[
-          { value: serviceCount, label: hero.stat_services },
+      <PageParts
+        route="/seo-services"
+        hero={
+          <SiteHero
+            route="/seo-services"
+            trail={trail}
+            eyebrow={hero.eyebrow}
+            heading={heading}
+            subheading={subheading}
+            stats={[
+              { value: serviceCount, label: hero.stat_services },
+              {
+                value: (
+                  <>
+                    {industryCount}
+                    <sup className="text-base">+</sup>
+                  </>
+                ),
+                label: hero.stat_industries,
+              },
+              { value: hero.stat_audit_value, label: hero.stat_audit_label },
+            ]}
+          />
+        }
+        bands={[
           {
-            value: (
-              <>
-                {industryCount}
-                <sup className="text-base">+</sup>
-              </>
-            ),
-            label: hero.stat_industries,
+            parts: ['groups', 'industries'],
+            className: 'bg-white py-20 lg:py-[100px]',
+            inside: 'container-page space-y-16',
           },
-          { value: hero.stat_audit_value, label: hero.stat_audit_label },
         ]}
-      />
-
-      {g.visible || (ind.visible && industries) ? (
-        <div className="bg-white py-20 lg:py-[100px]">
-          <div className="container-page">
-            {g.visible && (
-              <section aria-labelledby="seo-services-intro" className="mb-10 max-w-3xl">
-                <h2
-                  id="seo-services-intro"
-                  className="font-display text-on-surface text-[22px] leading-tight font-extrabold"
+        parts={{
+          groups: g.visible ? (
+            <>
+              {g.heading || g.intro ? (
+                <section
+                  aria-labelledby={g.heading ? 'seo-services-intro' : undefined}
+                  className="mb-10 max-w-3xl"
                 >
-                  How We Help You Rank Your Site Higher on Google
-                </h2>
-                <p className="text-on-surface mt-3 text-base leading-7">
-                  Our SEO specialists help you rank your site higher through keyword research,
-                  technical SEO, on-page optimization and local SEO strategies.
-                </p>
-              </section>
-            )}
-            {g.visible
-              ? categories.map(({ id, title, icon, services: list }) => (
-                  <section key={id} aria-labelledby={`hub-${id}`} className="mb-16">
+                  {g.heading ? (
+                    <h2
+                      id="seo-services-intro"
+                      className="font-display text-on-surface text-[22px] leading-tight font-extrabold"
+                    >
+                      {g.heading}
+                    </h2>
+                  ) : null}
+                  {g.intro ? (
+                    <p className="text-on-surface mt-3 text-base leading-7">
+                      <InlineMarkdown text={g.intro} />
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+              <div className="space-y-16">
+                {categories.map(({ id, title, icon, services: list }) => (
+                  <section key={id} aria-labelledby={`hub-${id}`}>
                     <HubSectionHeader
                       id={`hub-${id}`}
                       icon={icon}
@@ -150,10 +175,12 @@ export default async function ServicesPage() {
                       ))}
                     </div>
                   </section>
-                ))
-              : null}
-
-            {ind.visible && industries ? (
+                ))}
+              </div>
+            </>
+          ) : null,
+          industries:
+            ind.visible && industries ? (
               <section aria-labelledby="hub-industry">
                 <HubSectionHeader
                   id="hub-industry"
@@ -176,22 +203,30 @@ export default async function ServicesPage() {
                   </ul>
                 ))}
               </section>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {cta.visible ? (
-        <HubCtaBand
-          heading={cta.heading}
-          body={cta.body}
-          primary={cta.primary}
-          primaryIcon={cta.primary_icon}
-          quoteLabel={cta.secondary.label}
-          quoteIcon={cta.secondary_icon}
-          quoteHref={cta.secondary.href}
-        />
-      ) : null}
+            ) : null,
+          projects: template.projects.visible ? (
+            <ProjectsSection
+              id="hub-projects"
+              heading={template.projects.heading_seo}
+              projects={projects.filter((p) => p.on_seo)}
+              labels={projectWords.labels}
+              place="seo"
+              more={template.projects.more}
+            />
+          ) : null,
+          cta: cta.visible ? (
+            <HubCtaBand
+              heading={cta.heading}
+              body={cta.body}
+              primary={cta.primary}
+              primaryIcon={cta.primary_icon}
+              quoteLabel={cta.secondary.label}
+              quoteIcon={cta.secondary_icon}
+              quoteHref={cta.secondary.href}
+            />
+          ) : null,
+        }}
+      />
     </>
   );
 }

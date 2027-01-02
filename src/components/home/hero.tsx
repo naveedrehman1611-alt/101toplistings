@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/icon';
+import { InlineMarkdown } from '@/components/markdown';
 import type { Category, City } from '@/lib/queries';
 import { MAX_FLAT_OPTIONS, byInitial, categoryTree } from '@/lib/select-groups';
 import type { SectionValues } from '@/lib/content/schema';
@@ -194,7 +195,9 @@ export function Hero({
         </h1>
 
         {/* From lg the lines break where the mockup's do: no max-width gives both breaks. */}
-        <p className="mt-4 max-w-[36rem] text-lg leading-[1.55] text-white/85">{c.intro}</p>
+        <p className="mt-4 max-w-[36rem] text-lg leading-[1.55] text-white/85">
+          <InlineMarkdown text={c.intro} linkClassName="text-white underline hover:no-underline" />
+        </p>
 
         <div className="mt-7 flex flex-wrap gap-3">
           {c.primary.label && c.primary.href ? (

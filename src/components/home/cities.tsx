@@ -1,23 +1,26 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/icon';
 import type { City } from '@/lib/queries';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
+import { MIN_CITY_LISTINGS_TO_INDEX } from '@/lib/seo';
+import { CityPhoto } from './city-photo';
 import { CityTabs } from './city-tabs';
+import { InlineMarkdown } from '@/components/markdown';
 
 export type CitiesContent = SectionValues<(typeof HOME_PAGE)['sections']['cities']>;
 
 /**
- * The markets the section has a tab for, in tab order, each with its top cities
- * in tile order. Later slugs stand in when an earlier one is missing, so a
- * market still fills its row; a market with none of its cities gets no tab.
+ * The markets the section has a tab for, in tab order, each with its cities in
+ * tile order. Only cities whose own page can be indexed are shown (see
+ * pickHomeCities), so a city drops out and comes back with its listings, and a
+ * market with none of its cities gets no tab.
  */
 const MARKETS: { key: string; label: string; cities: string[] }[] = [
   {
     key: 'pakistan',
     label: 'Pakistan',
-    cities: ['lahore', 'karachi', 'multan', 'islamabad', 'rawalpindi', 'faisalabad'],
+    cities: ['lahore', 'karachi', 'islamabad', 'rawalpindi', 'faisalabad', 'multan'],
   },
   {
     key: 'uk',
@@ -27,7 +30,17 @@ const MARKETS: { key: string; label: string; cities: string[] }[] = [
   {
     key: 'usa',
     label: 'USA',
-    cities: ['new-york', 'los-angeles', 'chicago', 'miami', 'houston'],
+    cities: [
+      'new-york',
+      'los-angeles',
+      'miami',
+      'houston',
+      'dallas',
+      'atlanta',
+      'phoenix',
+      'las-vegas',
+      'chicago',
+    ],
   },
   {
     key: 'uae',
@@ -35,14 +48,17 @@ const MARKETS: { key: string; label: string; cities: string[] }[] = [
     cities: ['dubai', 'abu-dhabi', 'sharjah', 'ajman', 'ras-al-khaimah'],
   },
   {
+    key: 'india',
+    label: 'India',
+    cities: ['mumbai', 'bengaluru', 'hyderabad'],
+  },
+  {
     key: 'europe',
     label: 'Europe',
     cities: ['paris', 'berlin', 'madrid', 'rome', 'amsterdam', 'barcelona', 'milan', 'munich'],
   },
 ];
-const TILES_PER_MARKET = 4;
-/** How many of each market's cities the "All" tab shows: two rows of five for five markets. */
-const ALL_TILES_PER_MARKET = 2;
+const TILES_PER_MARKET = 8;
 
 /**
  * A 960px-wide thumbnail of a Wikimedia Commons photo. `dir` is the hash path
@@ -109,6 +125,17 @@ const IMAGES: Record<string, CityPhoto> = {
   ),
   miami: commons('d/d8', 'Downtown_Miami_skyline_May_2011.jpg', 'Downtown Miami skyline'),
   houston: commons('e/e2', 'Houston,_Texas_Skyline_2017.jpg', 'Houston skyline'),
+  dallas: commons('2/2e', 'Dallas_Texas_Skyline.jpg', 'Dallas skyline'),
+  atlanta: commons('6/6b', 'Atlanta,_Georgia_Skyline.jpg', 'Atlanta skyline'),
+  phoenix: commons('c/cf', 'Downtown_Phoenix_Skyline_(6974043971).jpg', 'Downtown Phoenix skyline'),
+  'las-vegas': commons(
+    '2/2b',
+    'Las_Vegas_Strip,_Las_Vegas,_Nevada_(18009987788).jpg',
+    'The Las Vegas Strip',
+  ),
+  mumbai: commons('d/d3', 'Gateway_of_India_-Mumbai.jpg', 'Gateway of India, Mumbai'),
+  bengaluru: commons('6/69', 'Vidhana_Soudha_Bangalore.jpg', 'Vidhana Soudha, Bengaluru'),
+  hyderabad: commons('b/b7', 'Charminar,_Hyderabad.JPG', 'Charminar, Hyderabad'),
   dubai: commons('1/10', 'Dubai_Skyline_2016.jpg', 'Dubai skyline'),
   'abu-dhabi': commons('9/9c', 'Abu_dhabi_skylines_2014.jpg', 'Abu Dhabi skyline'),
   sharjah: commons('0/08', 'Sharjah_city_skyline.jpg', 'Sharjah city skyline'),
@@ -158,41 +185,43 @@ const ICONS: IconName[] = ['location_city', 'apartment', 'account_balance', 'dom
 export type CityMarket<T> = { key: string; label: string; cities: T[] };
 
 /**
- * Each market's top cities that the directory has, so the tiles never link to
- * a missing city page. Markets with none of their cities are left out.
+ * Each market's cities that the directory has and that search engines may
+ * index: a page with fewer listings than MIN_CITY_LISTINGS_TO_INDEX is noindex,
+ * and the homepage should not send visitors or crawlers there. `counts` is live
+ * listings per city id; without it (the read failed) nothing is picked.
  */
-export function pickHomeCities<T extends Pick<City, 'slug'>>(cities: T[]): CityMarket<T>[] {
+export function pickHomeCities<T extends Pick<City, 'id' | 'slug'>>(
+  cities: T[],
+  counts: Record<string, number> | null,
+): CityMarket<T>[] {
   const bySlug = new Map(cities.map((c) => [c.slug, c]));
   return MARKETS.flatMap((m) => {
     const picked = m.cities
       .flatMap((slug) => {
         const c = bySlug.get(slug);
-        return c ? [c] : [];
+        return c && (counts?.[c.id] ?? 0) >= MIN_CITY_LISTINGS_TO_INDEX ? [c] : [];
       })
       .slice(0, TILES_PER_MARKET);
     return picked.length ? [{ key: m.key, label: m.label, cities: picked }] : [];
   });
 }
 
-function countLabel(n: number | undefined, c: CitiesContent): string {
-  if (!n) return c.no_count;
-  return `${n.toLocaleString('en-US')} ${n === 1 ? c.listing_one : c.listing_many}`;
-}
-
 function CityTile({
   city,
   index,
-  countText,
+  count,
+  content: c,
 }: {
   city: Pick<City, 'id' | 'slug' | 'name'>;
   index: number;
-  countText: string;
+  count: number;
+  content: CitiesContent;
 }) {
   const image = IMAGES[city.slug];
   return (
     <Link
       href={`/city/${city.slug}`}
-      className="group bg-on-background focus-visible:ring-primary-container focus-visible:ring-offset-surface-container relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-2xl p-6 shadow-md transition-all duration-300 hover:shadow-2xl focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+      className="group bg-on-background focus-visible:ring-primary-container focus-visible:ring-offset-surface-container relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-2xl p-4 shadow-md transition-all duration-300 hover:shadow-2xl focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden sm:p-6"
     >
       {/* A flat navy backdrop with the tile's icon as artwork. It sits under
           the photo, so it shows for a city with no photo yet and if the photo
@@ -203,24 +232,9 @@ function CityTile({
       >
         <Icon name={ICONS[index % ICONS.length]} size={160} />
       </div>
-      {image && (
-        // The photo sits inside the link, so it carries alt text (what it shows)
-        // rather than alt="", which audits flag on an anchored image. `unoptimized`
-        // serves the Commons thumbnail as-is, so its host needs no
-        // images.remotePatterns entry and the image optimiser never fetches it.
-        // width/height put explicit dimensions on the <img>: the 960px thumbnail
-        // in the tile's 4:5 box. CSS sizes it to cover the tile, as `fill` did,
-        // and it loads lazily (next/image's default) since the section is far
-        // below the fold.
-        <Image
-          src={image.src}
-          alt={image.alt}
-          width={960}
-          height={1200}
-          unoptimized
-          className="absolute inset-0 size-full object-cover opacity-80 transition-transform duration-700 group-hover:scale-110"
-        />
-      )}
+      {/* The photo sits inside the link, so its alt says what it shows rather
+          than being empty, which audits flag on an anchored image. */}
+      {image ? <CityPhoto src={image.src} alt={image.alt} /> : null}
       <div aria-hidden className="bg-hero-navy/60 absolute inset-0" />
       <div className="relative z-10 flex flex-col">
         <span className="group-hover:bg-primary-container mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-md transition-colors">
@@ -229,7 +243,9 @@ function CityTile({
         <h3 className="font-headline-sm text-headline-sm group-hover:text-primary-fixed text-white transition-colors">
           {city.name}
         </h3>
-        <span className="font-label-sm text-label-sm mt-1 text-white/85">{countText}</span>
+        <span className="font-label-sm text-label-sm mt-1 text-white/85">
+          {count.toLocaleString('en-US')} {count === 1 ? c.listing_one : c.listing_many}
+        </span>
       </div>
     </Link>
   );
@@ -242,7 +258,8 @@ export function Cities({
 }: {
   content: CitiesContent;
   markets: CityMarket<Pick<City, 'id' | 'slug' | 'name'>>[];
-  counts: Map<string, number>;
+  /** Live listings per city id. */
+  counts: Record<string, number> | null;
 }) {
   if (markets.length === 0) return null;
 
@@ -258,56 +275,22 @@ export function Cities({
               {c.heading}
             </h2>
             <p className="font-body-md text-body-md text-on-surface-variant mt-2 max-w-2xl">
-              {c.intro}
+              <InlineMarkdown text={c.intro} />
             </p>
           </div>
         </div>
 
         <CityTabs
           label="Cities by country"
-          tabs={[
-            // "All" leads with each market's top cities, one market after another.
-            ...(markets.length > 1
-              ? [
-                  {
-                    key: 'all',
-                    label: c.all_tab,
-                    panel: (
-                      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
-                        {markets.flatMap((m) =>
-                          m.cities
-                            .slice(0, ALL_TILES_PER_MARKET)
-                            .map((city, i) => (
-                              <CityTile
-                                key={city.id}
-                                city={city}
-                                index={i}
-                                countText={countLabel(counts.get(city.id), c)}
-                              />
-                            )),
-                        )}
-                      </div>
-                    ),
-                  },
-                ]
-              : []),
-            ...markets.map((m) => ({
-              key: m.key,
-              label: m.label,
-              panel: (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {m.cities.map((city, i) => (
-                    <CityTile
-                      key={city.id}
-                      city={city}
-                      index={i}
-                      countText={countLabel(counts.get(city.id), c)}
-                    />
-                  ))}
-                </div>
-              ),
+          allLabel={c.all_tab}
+          markets={markets.map(({ key, label }) => ({ key, label }))}
+          tiles={markets.flatMap((m) =>
+            m.cities.map((city, i) => ({
+              key: city.id,
+              market: m.key,
+              node: <CityTile city={city} index={i} count={counts?.[city.id] ?? 0} content={c} />,
             })),
-          ]}
+          )}
         />
         {c.credit_link.label && c.credit_link.href ? (
           <p className="font-label-sm text-label-sm text-on-surface-variant mt-6">

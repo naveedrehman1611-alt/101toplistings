@@ -5,8 +5,10 @@ import {
   getCategories,
   getCities,
   getListing,
+  getListingAmenities,
   getListingImages,
   getOpeningHours,
+  getReviewBreakdown,
   getSettings,
   getSimilarListings,
   settingText,
@@ -14,9 +16,8 @@ import {
   type City,
   type ListingDetail,
 } from '@/lib/queries';
-import { Breadcrumbs } from '@/components/ui';
 import { SITE_URL } from '@/lib/supabase';
-import { SHARE_IMAGE, pageMetadata } from '@/lib/seo';
+import { SHARE_IMAGE, pageMetadata, titleWithBrand, withoutBrandSuffix } from '@/lib/seo';
 import { redirectOrNotFound, redirectToLowercase } from '@/lib/redirects';
 import { DAYS } from '@/lib/hours';
 import { ListingHero } from '@/components/listing/listing-hero';
@@ -28,11 +29,18 @@ import { ListingHours } from '@/components/listing/listing-hours';
 import { ListingCategories } from '@/components/listing/listing-categories';
 import { ListingAuthor } from '@/components/listing/listing-author';
 import { ContactAuthorForm } from '@/components/listing/contact-author-form';
+import { ListingContactCard } from '@/components/listing/listing-contact-card';
+import { ListingLocation } from '@/components/listing/listing-location';
+import { ListingReport } from '@/components/listing/listing-report';
+import { ListingServices } from '@/components/listing/listing-services';
+import { ListingTabs } from '@/components/listing/listing-tabs';
+import { ListingMobileBar } from '@/components/listing/mobile-bar';
+import { coordinates, directionsHref, socialLinks } from '@/components/listing/place';
 import { SimilarListings } from '@/components/listing/similar-listings';
 import { SubmitListingCta } from '@/components/listing/submit-listing-cta';
 import { jsonLdHtml } from '@/lib/json-ld';
 import { getPageContent } from '@/lib/content/get';
-import { getCityCountry } from '@/lib/locations';
+import { getCityCountry, getCityTimeZones, getCountryNames } from '@/lib/locations';
 
 export const revalidate = 86400;
 
@@ -72,7 +80,7 @@ function clip(text: string, max: number): string {
  * reviews." A template rather than a raw cut of the description, which can
  * start anywhere and read as nothing in a search result.
  */
-function metaDescription(listing: ListingDetail, category?: string, city?: string): string {
+function listingDescription(listing: ListingDetail, category?: string, city?: string): string {
   if (listing.seo_description) return listing.seo_description;
   const what = [category, city ? `in ${city}` : null].filter(Boolean).join(' ');
   const tagline = listing.tagline?.trim();
@@ -98,8 +106,10 @@ export async function generateMetadata({
     getSettings(),
   ]);
 
-  const title = listing.seo_title ?? listing.name;
-  const description = metaDescription(listing, category?.name, city?.name);
+  const brand = settingText(settings, 'brand.name', 'RankYouSite');
+  // An SEO title typed with the brand must not get it a second time from the layout.
+  const title = withoutBrandSuffix(listing.seo_title?.trim() || listing.name, brand);
+  const description = listingDescription(listing, category?.name, city?.name);
   const url = `${SITE_URL}/listing/${listing.slug}`;
   const image = images.cover ?? images.logo ?? images.gallery[0] ?? null;
   const ogImage = image
@@ -113,7 +123,7 @@ export async function generateMetadata({
   // pageMetadata fills in the rest of the share tags (the Twitter card copies
   // these Open Graph values, image alt and size included, and adds the X account).
   return pageMetadata(url, {
-    title,
+    title: titleWithBrand(title, brand),
     description,
     alternates: { canonical: url },
     robots: {
@@ -128,7 +138,7 @@ export async function generateMetadata({
       title,
       description,
       url,
-      siteName: settingText(settings, 'brand.name', 'RankYouSite'),
+      siteName: brand,
       locale: 'en_US',
       // No listing photo: fall back to the site-wide share image.
       images: [ogImage ?? SHARE_IMAGE],
@@ -154,6 +164,9 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
     c,
     shared,
     country,
+    countryNames,
+    timeZones,
+    amenities,
   ] = await Promise.all([
     taxonomyFor(listing),
     getOpeningHours(listing.id),
@@ -163,7 +176,11 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
     getPageContent('listing_page'),
     getPageContent('directory_shared'),
     getCityCountry(listing.city_id),
+    getCountryNames(),
+    getCityTimeZones(),
+    getListingAmenities(listing.id),
   ]);
+  const breakdown = await getReviewBreakdown(listing, reviews);
 
   const url = `${SITE_URL}/listing/${listing.slug}`;
   const cityNames = new Map(cities.map((c) => [c.id, c.name]));
@@ -240,9 +257,8 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
     business.image = [images.cover, ...images.gallery].flatMap((m) => (m ? [m.url] : []));
   }
   if (images.logo) business.logo = images.logo.url;
-  if (listing.social_links.length > 0) {
-    business.sameAs = listing.social_links.map((s) => s.url);
-  }
+  const profiles = socialLinks(listing.social_links);
+  if (profiles.length > 0) business.sameAs = profiles.map((s) => s.href);
 
   const breadcrumbList = {
     '@context': 'https://schema.org',
@@ -255,74 +271,133 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
     })),
   };
 
+  const place = [city?.name, city ? country?.name : null].filter(Boolean).join(', ') || null;
+  const timeZone = (listing.city_id && timeZones.get(listing.city_id)) || null;
+  const directions = directionsHref(listing, city?.name ?? null, country?.name ?? null);
+  const rating = listing.review_count > 0 ? listing.rating_average : null;
+  const statusLabels = { open: c.hours.open_now, closed: c.hours.closed_now };
+  // Only the sections that have something to show; the conditions are theirs.
+  const tabs = [
+    { id: 'about', shown: Boolean(listing.description?.trim() || place || rating !== null) },
+    { id: 'services', shown: listing.services.length > 0 || amenities.length > 0 },
+    { id: 'gallery', shown: images.gallery.length > 0 },
+    {
+      id: 'location',
+      shown: Boolean(
+        listing.address?.trim() || place || coordinates(listing.latitude, listing.longitude),
+      ),
+    },
+    { id: 'reviews', shown: true },
+  ] as const;
+
   return (
-    <div className="container-page py-8 sm:py-12">
+    <div className="pb-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(business)} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(breadcrumbList)} />
-      <Breadcrumbs trail={trail} />
 
       <ListingHero
         listing={listing}
+        trail={trail}
         categoryName={category?.name ?? null}
-        cityName={city?.name ?? null}
+        place={place}
+        hours={hours}
+        timeZone={timeZone}
         cover={images.cover}
         logo={images.logo}
         shareUrl={url}
         labels={c.actions}
+        statusLabels={statusLabels}
+      />
+      <ListingTabs
+        label={`Sections of ${listing.name}`}
+        tabs={tabs.filter((t) => t.shown).map((t) => ({ id: t.id, label: c.tabs[t.id] }))}
       />
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {/* Main column, in the reference order: description, reviews, gallery. */}
-        <div className="min-w-0 [&>section:first-child]:mt-0">
-          <ListingDescription text={listing.description} labels={c.description} />
-          <ListingReviews
-            listing={listing}
-            reviews={reviews}
-            labels={c.reviews}
-            formLabels={c.review_form}
-          />
-          <ListingGallery images={images.gallery} name={listing.name} labels={c.gallery} />
+      <div className="container-page mt-7">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-6">
+            <ListingDescription
+              name={listing.name}
+              text={listing.description}
+              place={place}
+              rating={rating}
+              labels={c.description}
+            />
+            <ListingServices
+              services={listing.services}
+              amenities={amenities}
+              labels={c.services}
+            />
+            <ListingGallery images={images.gallery} name={listing.name} labels={c.gallery} />
+            <ListingLocation
+              listing={listing}
+              cityName={city?.name ?? null}
+              place={place}
+              directions={directions}
+              labels={c.information}
+            />
+            <ListingReviews
+              listing={listing}
+              reviews={reviews}
+              breakdown={breakdown}
+              labels={c.reviews}
+              formLabels={c.review_form}
+            />
+            <ContactAuthorForm
+              listingId={listing.id}
+              slug={listing.slug}
+              name={listing.name}
+              labels={c.contact}
+            />
+          </div>
+
+          <aside className="min-w-0 space-y-6">
+            {c.contact_card.visible ? (
+              <ListingContactCard name={listing.name} labels={c.contact_card} />
+            ) : null}
+            <ListingInformation
+              listing={listing}
+              cityName={city?.name ?? null}
+              labels={c.information}
+            />
+            <ListingHours hours={hours} timeZone={timeZone} labels={c.hours} />
+            {c.categories.visible ? (
+              <ListingCategories
+                heading={c.categories.heading}
+                categories={[category, subcategory].flatMap((cat) =>
+                  cat ? [{ name: cat.name, slug: cat.slug }] : [],
+                )}
+              />
+            ) : null}
+            {c.author.visible ? (
+              <ListingAuthor listing={listing} logo={images.logo} labels={c.author} />
+            ) : null}
+            {c.report_box.visible ? (
+              <ListingReport slug={listing.slug} labels={c.report_box} />
+            ) : null}
+          </aside>
         </div>
 
-        <aside className="space-y-5">
-          <ListingInformation
-            listing={listing}
-            cityName={city?.name ?? null}
-            countryName={country?.name ?? null}
-            labels={c.information}
+        {c.similar.visible ? (
+          <SimilarListings
+            listings={similar}
+            cityNames={cityNames}
+            countryNames={countryNames}
+            timeZones={timeZones}
+            categories={categoryLinks}
+            viewAllHref={category ? `/category/${category.slug}` : '/business-directory'}
+            labels={c.similar}
+            cardLabels={shared.cards}
+            statusLabels={statusLabels}
           />
-          <ListingHours hours={hours} labels={c.hours} />
-          {c.categories.visible ? (
-            <ListingCategories
-              heading={c.categories.heading}
-              categories={[category, subcategory].flatMap((cat) =>
-                cat ? [{ name: cat.name, slug: cat.slug }] : [],
-              )}
-            />
-          ) : null}
-          {c.author.visible ? (
-            <ListingAuthor listing={listing} logo={images.logo} labels={c.author} />
-          ) : null}
-          <ContactAuthorForm
-            listingId={listing.id}
-            slug={listing.slug}
-            name={listing.name}
-            labels={c.contact}
-          />
-        </aside>
+        ) : null}
+        {c.cta.visible ? <SubmitListingCta content={c.cta} /> : null}
       </div>
-
-      {c.similar.visible ? (
-        <SimilarListings
-          listings={similar}
-          cityNames={cityNames}
-          categories={categoryLinks}
-          heading={c.similar.heading}
-          cardLabels={shared.cards}
-          statusLabels={{ open: c.hours.open_now, closed: c.hours.closed_now }}
-        />
-      ) : null}
-      {c.cta.visible ? <SubmitListingCta content={c.cta} /> : null}
+      <ListingMobileBar
+        contact={c.actions.contact}
+        directionsLabel={c.information.directions}
+        directions={directions}
+      />
     </div>
   );
 }

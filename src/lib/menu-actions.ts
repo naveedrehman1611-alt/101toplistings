@@ -6,6 +6,8 @@ import { writeAudit } from './audit';
 import { check, runAndReturn } from './action-flow';
 import { FormError, bool, required, text, uuid } from './form-data';
 import { checkLink } from './link-rules';
+import { moveInMenu } from './menu-order';
+import { keepOriginals } from './site-edit-data';
 
 // Each action re-checks the role itself: a Server Action is a public endpoint,
 // so the admin layout's check does not protect it. RLS enforces it a third time.
@@ -21,6 +23,7 @@ type MenuItemRow = {
   sort_order: number;
   is_external: boolean;
   is_visible: boolean;
+  page_id: string | null;
 };
 
 async function loadItem(supabase: Awaited<ReturnType<typeof createClient>>, id: string) {
@@ -35,6 +38,7 @@ export async function saveMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
     const supabase = await createClient();
+    await keepOriginals(supabase);
     const id = uuid(fd, 'id');
     const label = required(fd, 'label', 'Label', 80);
     const link = checkLink(required(fd, 'url', 'URL', 500), 'URL');
@@ -47,6 +51,22 @@ export async function saveMenuItem(fd: FormData) {
     const menu = check(await supabase.from('menus').select('id').eq('id', menuId).maybeSingle());
     if (!menu) throw new FormError('Menu not found.');
 
+    // Where it stands. The website shows two levels: a link, and the links under it.
+    const parentId = uuid(fd, 'parent_id') || null;
+    if (parentId && parentId !== before?.parent_id) {
+      const parent = await loadItem(supabase, parentId);
+      if (parent.menu_id !== menuId || parent.parent_id || parent.id === id) {
+        throw new FormError('Choose a main link of the same menu.');
+      }
+      const { count } = before
+        ? await supabase
+            .from('menu_items')
+            .select('id', { count: 'exact', head: true })
+            .eq('parent_id', before.id)
+        : { count: 0 };
+      if (count) throw new FormError(`${label} has links of its own under it. Move them first.`);
+    }
+
     // The header and footer key their links by URL, so a repeat would collide.
     let dupes = supabase
       .from('menu_items')
@@ -57,8 +77,20 @@ export async function saveMenuItem(fd: FormData) {
     const { count } = await dupes;
     if (count) throw new FormError('That menu already links to this URL.');
 
-    const row = { label, url: link.url, is_external: link.isExternal, is_visible: isVisible };
+    const row = {
+      label,
+      url: link.url,
+      is_external: link.isExternal,
+      is_visible: isVisible,
+      parent_id: parentId,
+    };
     if (before) {
+      // The page's own screen sets these; the database keeps them in step with it.
+      if (before.page_id && (link.url !== before.url || parentId !== before.parent_id)) {
+        throw new FormError(
+          `${before.label} is a page made in Pages. Change its address and place on the page’s Menu tab.`,
+        );
+      }
       const after = check(
         await supabase.from('menu_items').update(row).eq('id', before.id).select('*').maybeSingle(),
       );
@@ -92,6 +124,7 @@ export async function deleteMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
     const supabase = await createClient();
+    await keepOriginals(supabase);
     const id = uuid(fd, 'id');
     if (!id) throw new FormError('Nothing selected.');
     const before = await loadItem(supabase, id);
@@ -112,6 +145,7 @@ export async function toggleMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
     const supabase = await createClient();
+    await keepOriginals(supabase);
     const id = uuid(fd, 'id');
     if (!id) throw new FormError('Nothing selected.');
     const before = await loadItem(supabase, id);
@@ -128,52 +162,13 @@ export async function toggleMenuItem(fd: FormData) {
   });
 }
 
-/**
- * Moves an item one place up or down among its siblings. The whole sibling
- * list is renumbered 10, 20, 30… rather than swapping two values, because
- * seeded or hand-edited rows can share a sort_order, and a swap of equal
- * values would do nothing.
- */
 export async function moveMenuItem(fd: FormData) {
   const user = await requireRole('editor');
   await runAndReturn(PATH, async () => {
-    const supabase = await createClient();
     const id = uuid(fd, 'id');
     if (!id) throw new FormError('Nothing selected.');
     const direction = text(fd, 'direction', 10);
     if (direction !== 'up' && direction !== 'down') throw new FormError('Unknown direction.');
-    const item = await loadItem(supabase, id);
-
-    let siblingsQuery = supabase
-      .from('menu_items')
-      .select('id, label, sort_order')
-      .eq('menu_id', item.menu_id);
-    siblingsQuery = item.parent_id
-      ? siblingsQuery.eq('parent_id', item.parent_id)
-      : siblingsQuery.is('parent_id', null);
-    const siblings = check(await siblingsQuery.order('sort_order').order('id')) as Pick<
-      MenuItemRow,
-      'id' | 'label' | 'sort_order'
-    >[];
-
-    const from = siblings.findIndex((s) => s.id === id);
-    const to = direction === 'up' ? from - 1 : from + 1;
-    if (from < 0 || to < 0 || to >= siblings.length) {
-      return `${item.label} is already at the ${direction === 'up' ? 'top' : 'bottom'}.`;
-    }
-    const reordered = [...siblings];
-    [reordered[from], reordered[to]] = [reordered[to], reordered[from]];
-
-    const before = siblings.map((s) => ({ id: s.id, sort_order: s.sort_order }));
-    const after = reordered.map((s, i) => ({ id: s.id, sort_order: (i + 1) * 10 }));
-    for (const row of after) {
-      const old = before.find((b) => b.id === row.id);
-      if (old?.sort_order === row.sort_order) continue;
-      check(
-        await supabase.from('menu_items').update({ sort_order: row.sort_order }).eq('id', row.id),
-      );
-    }
-    await writeAudit(user.id, 'update', 'menu_item', id, { order: before }, { order: after });
-    return `Moved ${item.label} ${direction}.`;
+    return moveInMenu(await createClient(), user.id, id, direction);
   });
 }

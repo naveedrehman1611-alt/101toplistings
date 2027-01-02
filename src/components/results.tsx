@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import type { ListingCard as Card } from '@/lib/queries';
+import {
+  getCardLogos,
+  getCategories,
+  getListingHighlights,
+  type ListingCard as Card,
+} from '@/lib/queries';
+import { getCountryNames } from '@/lib/locations';
 import type { CardsContent, ResultsContent } from '@/lib/content/pages/directory';
 import { ListingCard } from './listing-card';
 import { EmptyState } from './ui';
@@ -18,7 +24,13 @@ function buildHref(base: string, params: Record<string, string | number | undefi
   return s ? `${base}?${s}` : base;
 }
 
-export function Results({
+/**
+ * Result cards for the search, category and city pages. Each card's extras
+ * (logo, website, description, country) are read here, one query each for the
+ * whole page, so every page that lists results shows the same card. The phone
+ * number stays off these pages.
+ */
+export async function Results({
   listings,
   basePath,
   page,
@@ -77,6 +89,15 @@ export function Results({
     }
   }
 
+  const ids = listings.map((l) => l.id);
+  const [highlights, logos, categories, countryNames] = await Promise.all([
+    getListingHighlights(ids),
+    getCardLogos(ids),
+    getCategories(),
+    getCountryNames(),
+  ]);
+  const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
+
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -108,14 +129,22 @@ export function Results({
         <EmptyState title={emptyTitle} body={emptyBody} />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {listings.map((l) => (
-            <ListingCard
-              key={l.id}
-              listing={l}
-              cityName={cityNames.get(l.city_id ?? '')}
-              labels={cardLabels}
-            />
-          ))}
+          {listings.map((l) => {
+            const extra = highlights.get(l.id);
+            return (
+              <ListingCard
+                key={l.id}
+                listing={l}
+                cityName={cityNames.get(l.city_id ?? '')}
+                countryName={countryNames.get(l.city_id ?? '')}
+                categoryName={categoryNames.get(l.category_id ?? '')}
+                logoUrl={logos.get(l.id)}
+                website={extra?.website}
+                highlight={extra && { ...extra, phone: null }}
+                labels={cardLabels}
+              />
+            );
+          })}
         </div>
       )}
 

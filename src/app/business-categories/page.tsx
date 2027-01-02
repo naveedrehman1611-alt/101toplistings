@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 // Up to ~165 links to per-request pages: prefetch on intent only.
 import { HoverPrefetchLink as Link } from '@/components/hover-prefetch-link';
 import { findSection, getCategories, getPageSections, type Category } from '@/lib/queries';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import { InlineMarkdown } from '@/components/markdown';
@@ -23,6 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CategoriesPage() {
+  await openSitePage('/business-categories');
   const [sections, categories, { hero }] = await Promise.all([
     getPageSections('categories'),
     getCategories(),
@@ -49,69 +49,76 @@ export default async function CategoriesPage() {
   ) : undefined;
 
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, '/business-categories')} />
-      <PageHero
-        trail={trail}
-        eyebrow={hero.eyebrow}
-        heading={
-          header?.heading ?? (
-            <>
-              {hero.heading}
-              {hero.highlight ? (
-                <>
-                  {' '}
-                  <span className="text-hero-green-light">{hero.highlight}</span>
-                </>
-              ) : null}
-            </>
-          )
-        }
-        subheading={header?.subheading ?? intro}
-        stats={[
-          { value: roots.length, label: hero.stat_categories },
-          { value: categories.length - roots.length, label: hero.stat_subcategories },
-        ]}
-      >
-        {header?.subheading && intro ? (
-          <p className="max-w-[580px] text-base leading-[1.75] text-white/60">{intro}</p>
-        ) : null}
-      </PageHero>
-      <div className="container-page py-10 md:py-12">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {roots.map((c) => {
-            const kids = childrenOf.get(c.id) ?? [];
-            return (
-              <section key={c.id} className="surface-card p-5">
-                <h2 className="font-title-md text-title-md">
-                  <Link href={`/category/${c.slug}`} className="hover:text-brand-700">
-                    {c.name}
-                  </Link>
-                </h2>
-                {c.description ? (
-                  <p className="mt-1 text-sm text-[var(--text-muted)]">
-                    <InlineMarkdown text={c.description} />
-                  </p>
+    <PageParts
+      route="/business-categories"
+      hero={
+        <SiteHero
+          route="/business-categories"
+          trail={trail}
+          eyebrow={hero.eyebrow}
+          heading={
+            header?.heading ?? (
+              <>
+                {hero.heading}
+                {hero.highlight ? (
+                  <>
+                    {' '}
+                    <span className="text-hero-green-light">{hero.highlight}</span>
+                  </>
                 ) : null}
-                {kids.length ? (
-                  <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-sm">
-                    {kids.map((k) => (
-                      <li key={k.id}>
-                        <Link
-                          href={`/category/${k.slug}`}
-                          className="hover:text-brand-700 text-[var(--text-muted)] hover:underline"
-                        >
-                          {k.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </section>
-            );
-          })}
-        </div>
-      </div>
-    </>
+              </>
+            )
+          }
+          subheading={header?.subheading ?? intro}
+          stats={[
+            { value: roots.length, label: hero.stat_categories },
+            { value: categories.length - roots.length, label: hero.stat_subcategories },
+          ]}
+        >
+          {header?.subheading && intro ? (
+            <p className="max-w-[580px] text-base leading-[1.75] text-white/60">{intro}</p>
+          ) : null}
+        </SiteHero>
+      }
+      parts={{
+        categories: (
+          <div className="container-page py-10 md:py-12">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {roots.map((c) => {
+                const kids = childrenOf.get(c.id) ?? [];
+                return (
+                  <section key={c.id} className="surface-card p-5">
+                    <h2 className="font-title-md text-title-md">
+                      <Link href={`/category/${c.slug}`} className="hover:text-brand-700">
+                        {c.name}
+                      </Link>
+                    </h2>
+                    {c.description ? (
+                      <p className="mt-1 text-sm text-[var(--text-muted)]">
+                        <InlineMarkdown text={c.description} />
+                      </p>
+                    ) : null}
+                    {kids.length ? (
+                      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-sm">
+                        {kids.map((k) => (
+                          <li key={k.id}>
+                            <Link
+                              href={`/category/${k.slug}`}
+                              className="hover:text-brand-700 text-[var(--text-muted)] hover:underline"
+                            >
+                              {k.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        ),
+      }}
+    />
   );
 }

@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
 import { SITE_URL, supabase } from './supabase';
 import { getSettings, settingText } from './queries';
+import { withoutBrandSuffix } from './meta-text';
+import { moved } from './moves';
+import { renderScope } from './render-scope';
+import { heroOf } from './page-tree';
+import { getMoves, siteSettings } from './site-settings';
 
 /**
  * Per-route SEO overrides for the static public routes (§9.5.4), stored in
@@ -23,6 +28,24 @@ export const SEO_ROUTES = [
   { route: '/seo-services/on-page-seo', label: 'On-page SEO' },
   { route: '/seo-services/link-building', label: 'Link building' },
   { route: '/seo-services/content-marketing', label: 'Content marketing' },
+  { route: '/seo-services/international-seo', label: 'International SEO' },
+  { route: '/seo-services/seo-consulting', label: 'SEO Consulting' },
+  { route: '/seo-services/multi-location-seo', label: 'Multi-Location SEO' },
+  { route: '/seo-services/seo-audit-services', label: 'SEO Audit Services' },
+  { route: '/seo-services/seo-migration', label: 'SEO Migration' },
+  { route: '/seo-services/seo-penalty-removal', label: 'SEO Penalty Removal' },
+  { route: '/seo-services/white-label-seo', label: 'White Label SEO' },
+  { route: '/seo-services/aeo-services', label: 'AEO Services' },
+  { route: '/seo-services/geo-services', label: 'GEO Services' },
+  { route: '/seo-services/wordpress-seo', label: 'WordPress SEO' },
+  { route: '/seo-services/shopify-seo', label: 'Shopify SEO' },
+  { route: '/seo-services/google-business-profile', label: 'Google Business Profile Optimization' },
+  { route: '/seo-services/ecommerce-seo', label: 'Ecommerce SEO' },
+  { route: '/seo-services/saas-seo', label: 'SaaS SEO' },
+  { route: '/seo-services/seo-for-dentists', label: 'SEO for Dentists' },
+  { route: '/seo-services/home-services-seo', label: 'Home Services SEO' },
+  { route: '/seo-services/professional-firms-seo', label: 'Professional Firms SEO' },
+  { route: '/seo-services/small-business-seo', label: 'Small Business SEO' },
   { route: '/digital-marketing', label: 'Digital marketing' },
   { route: '/web-development-services', label: 'Web development' },
   {
@@ -39,14 +62,28 @@ export const SEO_ROUTES = [
   },
   { route: '/seo-audit', label: 'SEO audit' },
   { route: '/pricing', label: 'Pricing' },
+  { route: '/free-tools', label: 'Free SEO tools' },
+  { route: '/free-tools/website-speed-test', label: 'Free tool: Website Speed Test' },
+  { route: '/free-tools/mobile-friendly-test', label: 'Free tool: Mobile-Friendly Test' },
+  { route: '/free-tools/keyword-density-checker', label: 'Free tool: Keyword Density Checker' },
+  { route: '/free-tools/meta-tag-generator', label: 'Free tool: Meta Tags & SERP Preview' },
+  { route: '/free-tools/schema-markup-generator', label: 'Free tool: Schema Markup Generator' },
+  { route: '/free-tools/robots-txt-generator', label: 'Free tool: Robots.txt Generator' },
+  { route: '/free-tools/url-slug-generator', label: 'Free tool: URL Slug Generator' },
   { route: '/blog', label: 'Blog' },
   { route: '/blog/business-directory', label: 'Blog: directory guides' },
   { route: '/blog/seo', label: 'Blog: SEO guides' },
   { route: '/blog/digital-marketing', label: 'Blog: digital marketing guides' },
   { route: '/about', label: 'About' },
+  { route: '/projects', label: 'Projects' },
   { route: '/contact', label: 'Contact' },
   { route: '/privacy', label: 'Privacy policy' },
   { route: '/terms', label: 'Terms of use' },
+  { route: '/cookie-policy', label: 'Cookie policy' },
+  { route: '/service-terms', label: 'Service terms' },
+  { route: '/refund-policy', label: 'Refund policy' },
+  { route: '/listing-policy', label: 'Listing and review policy' },
+  { route: '/advertising-policy', label: 'Advertising and content policy' },
   // Always noindex: result pages are thin and endless. Not disallowed in
   // robots.ts, so crawlers can read that noindex. Its title and description
   // can still be changed.
@@ -250,19 +287,7 @@ export async function pageMetadata(path: string, meta: Metadata): Promise<Metada
   return out;
 }
 
-/**
- * An editor-written title without a trailing brand ("Local SEO | RankYouSite"),
- * since the root layout's title template adds the brand itself; without this
- * the brand shows twice. The old spellings are matched too.
- */
-export function withoutBrandSuffix(title: string, brand: string): string {
-  const names = [brand, 'RankYouSite', 'RankYourSite', 'Rank Your Site', 'Rank You Site']
-    .filter(Boolean)
-    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const re = new RegExp(`\\s*[|\\-–—·:]\\s*(?:${names.join('|')})\\s*$`, 'i');
-  const stripped = title.replace(re, '').trim();
-  return stripped || title;
-}
+export { MAX_DESCRIPTION, metaDescription, titleWithBrand, withoutBrandSuffix } from './meta-text';
 
 /** The stored robots value for the "hide from search engines" toggle. */
 export const NOINDEX_ROBOTS = 'noindex, follow';
@@ -294,23 +319,25 @@ export async function getSeoOverride(route: SeoRoute): Promise<SeoOverride | nul
  * pageMetadata() can leave its canonical out.
  */
 export async function seoMetadata(route: SeoRoute, base: Metadata): Promise<Metadata> {
-  const o = await getSeoOverride(route);
+  const { preview } = renderScope();
+  const o = preview?.ownMeta && preview.route === route ? null : await getSeoOverride(route);
   const merged: Metadata = { ...base };
   if (o) {
+    const brand = settingText(await getSettings(), 'brand.name', 'RankYouSite') || 'RankYouSite';
     const text: { title?: string; description?: string } = {};
     if (o.title) {
-      text.title =
-        route === '/'
-          ? o.title
-          : withoutBrandSuffix(
-              o.title,
-              settingText(await getSettings(), 'brand.name', 'RankYouSite'),
-            );
+      text.title = route === '/' ? o.title : withoutBrandSuffix(o.title, brand);
     }
     if (o.description) text.description = o.description;
     // The home page's default title is the full site title, not "x · Brand",
     // so its override escapes the layout's template the same way.
-    if (text.title) merged.title = route === '/' ? { absolute: text.title } : text.title;
+    // So does a title that names the brand itself ("About RankYouSite | …").
+    if (text.title) {
+      merged.title =
+        route === '/' || text.title.toLowerCase().includes(brand.toLowerCase())
+          ? { absolute: text.title }
+          : text.title;
+    }
     if (text.description) merged.description = text.description;
     if (text.title || text.description) {
       merged.openGraph = { ...base.openGraph, ...text };
@@ -318,7 +345,14 @@ export async function seoMetadata(route: SeoRoute, base: Metadata): Promise<Meta
     }
     if (o.noindex) merged.robots = { index: false, follow: true };
   }
-  return pageMetadata(route, merged);
+  // The picture at the top of the page (Admin → Pages) is the one people share.
+  const settings = await siteSettings(route);
+  const hero = settings && heroOf(settings.hero);
+  if (hero && !merged.openGraph?.images) {
+    const { src: url, width, height, alt } = hero.image;
+    merged.openGraph = { ...merged.openGraph, images: [{ url, width, height, alt }] };
+  }
+  return pageMetadata(moved(route, await getMoves()), merged);
 }
 
 /**

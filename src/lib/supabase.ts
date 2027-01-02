@@ -16,6 +16,9 @@ if (!url || !anonKey) {
  */
 export const READ_REVALIDATE_SECONDS = 86400;
 
+/** Set by Vercel at build time and at run time; empty everywhere else. */
+const DEPLOYMENT = process.env.VERCEL_DEPLOYMENT_ID ?? '';
+
 /** Cache tag for one table/view. Admin writes revalidate by this name. */
 export function tableTag(table: string): string {
   return `pg:${table}`;
@@ -59,8 +62,16 @@ const cachedFetch: typeof fetch = (input, init) => {
   // render. Next.js does not cache a POST in the first place.
   if (!table) return fetch(input, init);
 
+  // Request headers are part of Next's cache key. Vercel keeps its data cache
+  // from one deployment to the next, so without this a new version would go on
+  // showing what the previous one had stored, for up to a day. Server only: in a
+  // browser an extra header would need a CORS preflight.
+  const headers = new Headers(init?.headers);
+  if (DEPLOYMENT && typeof window === 'undefined') headers.set('x-deployment', DEPLOYMENT);
+
   return fetch(input, {
     ...init,
+    headers,
     cache: 'force-cache',
     next: { revalidate: READ_REVALIDATE_SECONDS, tags: [tableTag(table)] },
   });
@@ -76,16 +87,4 @@ export const supabase = createClient(url, anonKey, {
   global: { fetch: cachedFetch },
 });
 
-/**
- * The canonical origin every absolute URL is built from (`${SITE_URL}/path`).
- * Normalised so an env value with a trailing slash or without a scheme still
- * gives the sitemap and canonicals the same URLs as metadataBase.
- */
-export const SITE_URL = normaliseSiteUrl(
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
-);
-
-function normaliseSiteUrl(value: string): string {
-  const trimmed = value.trim().replace(/\/+$/, '');
-  return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
+export { SITE_URL } from './site-url';

@@ -1,69 +1,28 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Icon, type IconName } from '@/components/icon';
+import { Icon } from '@/components/icon';
+import { TrustpilotWidget } from '@/components/trustpilot-widget';
 import type { ReviewSummary } from '@/lib/queries';
 import type { DirectoryStats } from '@/lib/directory-stats';
+import { statFigures, type StatFigure } from '@/lib/stat-boxes';
 import type { SectionValues } from '@/lib/content/schema';
 import type { HOME_PAGE } from '@/lib/content/pages/home';
 import { CountUp } from './count-up';
+import { ReviewBadge } from './review-badge';
+import { Stars } from './stars';
 
 export type HeroStatsContent = SectionValues<(typeof HOME_PAGE)['sections']['stats']>;
 
 // Bobs up and down; each cell sets --float-delay so the icons move out of step.
 const FLOAT = 'inline-flex motion-safe:animate-float';
 
-function Figure({
-  icon,
-  tone,
-  value,
-  label,
-}: {
-  icon: IconName;
-  tone: string;
-  value: ReactNode;
-  label: string;
-}) {
-  return (
-    <>
-      <span className={`${FLOAT} ${tone}`}>
-        <Icon name={icon} size={40} />
-      </span>
-      <div className="min-w-0">
-        <p className="font-display text-on-surface text-[22px] leading-tight font-extrabold">
-          {value}
-        </p>
-        <p className="text-secondary text-sm">{label}</p>
-      </div>
-    </>
-  );
-}
+const TONES = ['text-brand-600', 'text-accent-500'];
 
-const FIVE = [1, 2, 3, 4, 5];
-
-function StarRow({ className, width }: { className: string; width?: string }) {
-  return (
-    <span className={`flex ${className}`} style={width ? { width } : undefined}>
-      {FIVE.map((i) => (
-        <Icon key={i} name="star_filled" size={22} />
-      ))}
-    </span>
-  );
-}
-
-/** Grey stars with gold ones clipped on top to the real average, so 4.3 fills 86%. */
-function Rating({ reviews, label }: { reviews: ReviewSummary; label: string }) {
-  const average = Math.min(Math.max(reviews.average, 0), 5);
-  const score = average.toFixed(1);
-  const fill = `${(average / 5) * 100}%`;
-  const count = reviews.count.toLocaleString('en-US');
+function Rating({ average, count, label }: Extract<StatFigure, { kind: 'rating' }>) {
   return (
     // Below sm the cell is half of a 320px screen: stars, score and label stack.
     <div className="grid justify-items-center gap-y-1.5 sm:grid-cols-[auto_auto] sm:items-center sm:gap-x-3">
-      <span aria-hidden className={`relative ${FLOAT}`}>
-        <StarRow className="text-[#d9dee7]" />
-        <StarRow
-          className="text-hero-star absolute inset-y-0 left-0 overflow-hidden"
-          width={fill}
-        />
+      <span className={FLOAT}>
+        <Stars average={average} />
       </span>
       <span aria-hidden className="font-display text-on-surface text-base leading-tight font-bold">
         <CountUp to={average} format="score" />
@@ -73,87 +32,76 @@ function Rating({ reviews, label }: { reviews: ReviewSummary; label: string }) {
         {label}
       </span>
       <span className="sr-only">
-        Average rating {score} out of 5 from {count} {reviews.count === 1 ? 'review' : 'reviews'}
+        {label}: {average.toFixed(1)} out of 5
+        {count
+          ? ` from ${count.toLocaleString('en-US')} ${count === 1 ? 'review' : 'reviews'}`
+          : ''}
       </span>
     </div>
   );
 }
 
-// Literal class names so Tailwind generates them: one column per visible cell on
-// lg, two below it (a lone third cell spans both, see below).
-const COLUMNS = [
-  '',
-  'grid-cols-1',
-  'grid-cols-2',
-  'grid-cols-2 lg:grid-cols-3',
-  'grid-cols-2 lg:grid-cols-4',
-];
+function Cell({ box, tone }: { box: StatFigure; tone: string }): ReactNode {
+  if (box.kind === 'rating') return <Rating {...box} />;
+  if (box.kind === 'trustpilot') {
+    return <TrustpilotWidget href={box.href} label={box.label} className="max-w-72" />;
+  }
+  return (
+    <>
+      <span className={`${FLOAT} ${tone}`}>
+        <Icon name={box.icon} size={40} />
+      </span>
+      <div className="min-w-0">
+        <p className="font-display text-on-surface text-[22px] leading-tight font-extrabold break-words">
+          {typeof box.value === 'string' ? box.value : <CountUp {...box.value} />}
+        </p>
+        <p className="text-secondary text-sm">{box.label}</p>
+      </div>
+    </>
+  );
+}
+
+// Literal class names so Tailwind generates them: one row up to five boxes
+// (six on wide screens), then two.
+const COLUMNS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 lg:grid-cols-3',
+  4: 'grid-cols-2 lg:grid-cols-4',
+  5: 'grid-cols-2 lg:grid-cols-5',
+  6: 'grid-cols-2 lg:grid-cols-3 lg:gap-y-8 xl:grid-cols-6',
+  7: 'grid-cols-2 lg:grid-cols-4 lg:gap-y-8',
+  8: 'grid-cols-2 lg:grid-cols-4 lg:gap-y-8',
+};
 
 // Stacked below sm, where a cell is half of a 320px screen; icon beside the text from sm up.
 const CELL =
-  'flex min-w-0 flex-col items-center justify-center gap-2 text-center sm:flex-row sm:gap-4 sm:text-left lg:py-1';
+  'flex min-w-0 flex-col items-center justify-center gap-2 text-center sm:flex-row sm:gap-4 sm:text-left lg:px-2 lg:py-1';
 
 /**
- * The band under the dark hero. Every figure is live: a cell whose number
- * failed to load or is zero is left out, and the strip renders nothing when
- * all of them are. "100%" is a fact, not a figure: owners submit listings as
- * 'pending' and only staff can approve one, so every public listing was reviewed.
+ * The band under the dark hero. The boxes, their order and any typed figure
+ * come from Admin → Content; a live box whose number failed to load or is zero
+ * is left out, and the strip renders nothing when every box is.
  */
 export function HeroStats({
   content: c,
   stats,
-  reviews,
+  rating,
+  trustpilot,
 }: {
   content: HeroStatsContent;
   stats: DirectoryStats;
-  reviews: ReviewSummary | null;
+  rating: ReviewSummary | null;
+  /** Our Trustpilot page; blank when it is not set. */
+  trustpilot: string;
 }) {
-  const listings = stats.businessesListed ?? 0;
-  const cities = stats.citiesWithListings ?? 0;
-  const cells: { key: string; content: ReactNode }[] = [];
-  if (listings > 0) {
-    cells.push({
-      key: 'listings',
-      content: (
-        <Figure
-          icon={c.listings_icon}
-          tone="text-brand-600"
-          value={<CountUp to={listings} format="compact" />}
-          label={c.businesses_listed_label}
-        />
-      ),
-    });
-  }
-  if (cities > 0) {
-    cells.push({
-      key: 'cities',
-      content: (
-        <Figure
-          icon={c.cities_icon}
-          tone="text-accent-500"
-          value={<CountUp to={cities} format="compact" />}
-          label={c.cities_with_listings_label}
-        />
-      ),
-    });
-  }
-  if (listings > 0) {
-    cells.push({
-      key: 'reviewed',
-      content: (
-        <Figure
-          icon={c.reviewed_icon}
-          tone="text-brand-600"
-          value={<CountUp to={100} format="percent" />}
-          label={c.reviewed_label}
-        />
-      ),
-    });
-  }
-  if (reviews && reviews.count > 0) {
-    cells.push({ key: 'rating', content: <Rating reviews={reviews} label={c.rating_label} /> });
-  }
-  if (cells.length === 0) return null;
+  const boxes = statFigures(c.boxes, { stats, rating, trustpilot });
+  const n = boxes.length;
+  if (n === 0) return null;
+  // In two columns the Trustpilot button takes the last row to itself, and so
+  // does the last of the other boxes when their number is odd.
+  const plain = boxes.filter((b) => b.kind !== 'trustpilot');
+  const lone = plain.length % 2 && n > 1 ? plain.at(-1) : undefined;
 
   return (
     <div className="bg-hero-strip">
@@ -161,11 +109,17 @@ export function HeroStats({
           short of the band's edges as in the design. */}
       <ul
         aria-label="Directory at a glance"
-        className={`container-page grid gap-x-4 gap-y-6 py-7 lg:gap-0 lg:divide-x lg:divide-[#dde3ee] lg:py-8 ${COLUMNS[cells.length]}`}
+        className={`container-page grid gap-x-4 gap-y-6 py-7 lg:gap-x-0 lg:py-8 ${
+          n <= 5
+            ? 'lg:divide-x lg:divide-[#dde3ee]'
+            : n === 6
+              ? 'xl:divide-x xl:divide-[#dde3ee]'
+              : ''
+        } ${COLUMNS[n]}`}
       >
-        {cells.map((cell, i) => (
+        {boxes.map((box, i) => (
           <li
-            key={cell.key}
+            key={i}
             // Cells rise in one after another, then their icons float out of step.
             style={
               {
@@ -173,20 +127,26 @@ export function HeroStats({
                 '--float-delay': `${i * -0.8}s`,
               } as CSSProperties
             }
-            // A third cell alone on the second mobile row spans both columns, centred.
-            className={[
-              CELL,
-              'motion-safe:animate-rise',
-              // lg: as in the design, figures sit left in their column, just after the
-              // divider; the rating stays centred.
-              cell.key === 'rating' ? '' : 'lg:justify-start lg:pl-8 lg:first:pl-0',
-              cells.length === 3 && i === 2 ? 'col-span-2 lg:col-span-1' : '',
-            ].join(' ')}
+            className={`${CELL} motion-safe:animate-rise ${
+              box.kind === 'trustpilot'
+                ? `order-last lg:order-none ${n > 1 ? 'col-span-2 lg:col-span-1' : ''}`
+                : box === lone
+                  ? 'col-span-2 lg:col-span-1'
+                  : ''
+            }`}
           >
-            {cell.content}
+            <Cell box={box} tone={TONES[i % TONES.length]!} />
           </li>
         ))}
       </ul>
+      {c.badge_show && rating ? (
+        <ReviewBadge
+          content={c}
+          rating={rating}
+          // One link to Trustpilot is enough: the box above has it when it is shown.
+          trustpilot={boxes.some((b) => b.kind === 'trustpilot') ? '' : trustpilot}
+        />
+      ) : null}
     </div>
   );
 }

@@ -33,10 +33,10 @@ export const BLOG_CLUSTERS = [
     name: 'SEO guides',
     title: 'SEO Guides | How to Rank a Website',
     description:
-      'Practical SEO guides on how to rank a website: technical and on-page SEO, citations for local SEO, backlinks and guest posting for SEO.',
+      'Practical SEO guides on how to rank a website: technical and on-page SEO, citations for local SEO and earning quality backlinks.',
     h1: 'SEO guides',
     intro:
-      'SEO (search engine optimisation) is the work of making a website easier for search engines to understand and more worth recommending, so it earns more organic traffic. These guides cover how to rank a website, from technical and on-page fixes to local citations, backlinks and guest posting.',
+      'SEO (search engine optimisation) is the work of making a website easier for search engines to understand and more worth recommending, so it earns more organic traffic. These guides cover how to rank a website, from technical and on-page fixes to local citations and earned backlinks.',
     cta: { label: 'Get SEO Help', href: '/seo-services' },
     moneyLinks: [
       { label: 'SEO services', href: '/seo-services' },

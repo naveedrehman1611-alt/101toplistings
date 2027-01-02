@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { DataTable, type TableRow } from './data-table';
 import { Dialog, useDialog } from './dialog';
 import { FormField, btn, inputCls, rowAct, selectCls } from './kit';
@@ -16,9 +16,9 @@ const slugify = (s: string) =>
     .replace(/^-|-$/g, '');
 
 /**
- * Areas and Amenities: real rows from the database, with Add and Delete that
- * only change this screen for now (no save actions exist for these tables
- * yet). Every such change says so in its toast.
+ * Areas and Amenities: real rows from the database. With `actions` (Amenities)
+ * Add, Rename and Delete are saved. Without them (Areas) they only change this
+ * screen for now, and every such change says so in its toast.
  */
 export function CatalogPreview({
   noun,
@@ -27,6 +27,7 @@ export function CatalogPreview({
   groups,
   items: initial,
   countNoun,
+  actions,
 }: {
   noun: string;
   nameLabel: string;
@@ -36,15 +37,59 @@ export function CatalogPreview({
   items: CatalogItem[];
   /** What the count counts, singular, such as "listing". */
   countNoun: string;
+  /** Server actions reading `id` and `name`; they reload the page with the outcome. */
+  actions?: {
+    save: (fd: FormData) => Promise<void>;
+    remove: (fd: FormData) => Promise<void>;
+  };
 }) {
   const countLabel = (n: number) => `${n} ${countNoun}${n === 1 ? '' : 's'}`;
-  const [items, setItems] = useState(initial);
+  const [local, setItems] = useState(initial);
+  const items = actions ? initial : local;
+  const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<CatalogItem | null>(null);
   const [name, setName] = useState('');
   const [group, setGroup] = useState(groups[0] ?? '');
   const { ask, node } = useDialog();
 
+  const many = noun === 'amenity' ? 'amenities' : `${noun}s`;
+
+  const close = () => {
+    setAdding(false);
+    setEditing(null);
+    setName('');
+  };
+
+  const save = () => {
+    const n = name.trim();
+    if (actions) {
+      const fd = new FormData();
+      if (editing) fd.set('id', editing.id);
+      fd.set('name', n);
+      start(() => actions.save(fd));
+    } else {
+      setItems([{ id: `new-${Date.now()}`, name: n, group, count: 0, slug: slugify(n) }, ...items]);
+      toast(`${n} added (preview — not saved)`);
+    }
+    close();
+  };
+
+  /** What deleting these does to the listings that use them. */
+  const warning = (ids: string[]) => {
+    if (!actions) return 'Preview only: nothing is deleted yet.';
+    const used = items.filter((i) => ids.includes(i.id) && i.count);
+    if (!used.length) return 'No listing uses it. This can’t be undone.';
+    return `In use: ${used.map((i) => `${i.name} (${countLabel(i.count)})`).join(', ')}. It disappears from those listings too. This can’t be undone.`;
+  };
+
   const remove = (ids: string[]) => {
+    if (actions) {
+      const fd = new FormData();
+      for (const id of ids) fd.append('id', id);
+      start(() => actions.remove(fd));
+      return;
+    }
     const before = items;
     setItems(items.filter((i) => !ids.includes(i.id)));
     toast(
@@ -80,23 +125,37 @@ export function CatalogPreview({
       </code>,
     ],
     actions: (
-      <button
-        type="button"
-        className={rowAct.bad}
-        onClick={() =>
-          ask({
-            title: `Delete ${x.name}?`,
-            body: x.count
-              ? `It is used by ${countLabel(x.count)}. Preview only: nothing is deleted yet.`
-              : 'Preview only: nothing is deleted yet.',
-            ok: 'Delete',
-            danger: true,
-            onOk: () => remove([x.id]),
-          })
-        }
-      >
-        Delete
-      </button>
+      <>
+        {actions ? (
+          <button
+            type="button"
+            disabled={pending}
+            className={rowAct.base}
+            onClick={() => {
+              setEditing(x);
+              setName(x.name);
+            }}
+          >
+            Rename
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={pending}
+          className={rowAct.bad}
+          onClick={() =>
+            ask({
+              title: `Delete ${x.name}?`,
+              body: warning([x.id]),
+              ok: 'Delete',
+              danger: true,
+              onOk: () => remove([x.id]),
+            })
+          }
+        >
+          Delete
+        </button>
+      </>
     ),
   }));
 
@@ -120,17 +179,17 @@ export function CatalogPreview({
             ? [{ value: 'all', label: 'All' }, ...groups.map((g) => ({ value: g, label: g }))]
             : undefined
         }
-        searchPlaceholder={`Search ${noun === 'amenity' ? 'amenities' : `${noun}s`}…`}
-        actionsWidth="120px"
-        emptyText={`No ${noun === 'amenity' ? 'amenities' : `${noun}s`} yet.`}
+        searchPlaceholder={`Search ${many}…`}
+        actionsWidth={actions ? '170px' : '120px'}
+        emptyText={`No ${many} yet.`}
         bulk={[
           {
             label: 'Delete',
             tone: 'bad',
             run: (ids) =>
               ask({
-                title: `Delete ${ids.length} ${noun === 'amenity' ? 'amenities' : `${noun}s`}?`,
-                body: 'Preview only: nothing is deleted yet.',
+                title: `Delete ${ids.length} ${many}?`,
+                body: warning(ids),
                 ok: 'Delete',
                 danger: true,
                 onOk: () => remove(ids),
@@ -139,32 +198,20 @@ export function CatalogPreview({
         ]}
       />
       {node}
-      {adding ? (
+      {adding || editing ? (
         <Dialog
-          title={`Add ${noun}`}
-          body="Preview only: the new row appears here but is not saved yet."
-          onCancel={() => setAdding(false)}
+          title={editing ? `Rename ${editing.name}` : `Add ${noun}`}
+          body={
+            actions ? undefined : 'Preview only: the new row appears here but is not saved yet.'
+          }
+          onCancel={close}
           footer={
             <>
-              <button type="button" className={btn.secondary} onClick={() => setAdding(false)}>
+              <button type="button" className={btn.secondary} onClick={close}>
                 Cancel
               </button>
-              <button
-                type="button"
-                className={btn.primary}
-                disabled={!name.trim()}
-                onClick={() => {
-                  const n = name.trim();
-                  setItems([
-                    { id: `new-${Date.now()}`, name: n, group, count: 0, slug: slugify(n) },
-                    ...items,
-                  ]);
-                  setAdding(false);
-                  setName('');
-                  toast(`${n} added (preview — not saved)`);
-                }}
-              >
-                Add {noun}
+              <button type="button" className={btn.primary} disabled={!name.trim()} onClick={save}>
+                {editing ? 'Save' : `Add ${noun}`}
               </button>
             </>
           }
@@ -173,7 +220,11 @@ export function CatalogPreview({
             <input
               id="cat-name"
               autoFocus
+              maxLength={80}
               value={name}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && name.trim()) save();
+              }}
               onChange={(e) => setName(e.target.value)}
               className={inputCls}
             />

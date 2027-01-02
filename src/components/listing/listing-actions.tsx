@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 import { getSavedState, toggleSavedListing } from '@/lib/saved-listing-actions';
 
 const ACTION =
-  'border border-border-subtle bg-surface-card text-on-surface hover:bg-[#f1f5f9] inline-flex h-10 items-center justify-center gap-2 rounded-lg px-5 font-label-md text-label-md transition focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-60';
+  'border border-border-subtle bg-surface-card text-on-surface hover:bg-[#f1f5f9] inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 font-label-md text-label-md transition focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-60';
 const MENU_ITEM =
   'block w-full rounded-md px-3 py-2 text-left font-label-md text-label-md text-on-surface transition-colors hover:bg-surface-container-low hover:text-primary-container focus-visible:bg-surface-container-low focus-visible:text-primary-container';
 
@@ -32,7 +32,6 @@ export type ListingActionLabels = {
   email: string;
   save: string;
   saved: string;
-  review: string;
   copied: string;
   copy_failed: string;
 };
@@ -40,7 +39,8 @@ export type ListingActionLabels = {
 type ToggleResult = Awaited<ReturnType<typeof toggleSavedListing>>;
 
 /**
- * Share / Save / Submit Review under the listing heading. The page is
+ * The buttons beside the listing heading: the page's own (passed as children),
+ * then Save and Share. The page is
  * ISR-static, so nothing here is known at render: whether the visitor has
  * saved the listing is asked for after hydration, and only when a Supabase
  * session cookie exists, so anonymous visitors never trigger a request.
@@ -51,12 +51,15 @@ export function ListingActions({
   name,
   shareUrl,
   labels: t,
+  children,
 }: {
   listingId: string;
   slug: string;
   name: string;
   shareUrl: string;
   labels: ListingActionLabels;
+  /** Buttons placed before Save and Share. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const menuId = `${id}-share-menu`;
@@ -155,7 +158,7 @@ export function ListingActions({
     if (e.key === 'Tab') {
       e.preventDefault();
       setMenuOpen(false);
-      (e.shiftKey ? triggerRef : saveRef).current?.focus();
+      triggerRef.current?.focus();
       return;
     }
     const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
@@ -213,6 +216,21 @@ export function ListingActions({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
+        {children}
+        <button
+          ref={saveRef}
+          type="button"
+          onClick={toggleSave}
+          disabled={pending}
+          aria-pressed={saved}
+          className={ACTION}
+        >
+          <Icon fill={saved ? 'currentColor' : 'none'}>
+            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />
+          </Icon>
+          {saved ? t.saved : t.save}
+        </button>
+
         <div ref={wrapRef} className="relative">
           <button
             ref={triggerRef}
@@ -238,7 +256,7 @@ export function ListingActions({
               role="menu"
               aria-labelledby={triggerId}
               onKeyDown={onMenuKeyDown}
-              className="surface-card absolute top-full left-0 z-20 mt-2 w-52 p-1.5 shadow-lg"
+              className="surface-card absolute top-full right-0 z-20 mt-2 w-52 p-1.5 shadow-lg max-lg:left-0"
             >
               <button
                 type="button"
@@ -276,28 +294,6 @@ export function ListingActions({
             </div>
           ) : null}
         </div>
-
-        <button
-          ref={saveRef}
-          type="button"
-          onClick={toggleSave}
-          disabled={pending}
-          aria-pressed={saved}
-          className={ACTION}
-        >
-          <Icon fill={saved ? 'currentColor' : 'none'}>
-            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />
-          </Icon>
-          {saved ? t.saved : t.save}
-        </button>
-
-        <a href="#reviews" className={ACTION}>
-          <Icon>
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </Icon>
-          {t.review}
-        </a>
       </div>
 
       <p role="status" className="font-body-sm text-body-sm text-primary-container not-empty:mt-2">

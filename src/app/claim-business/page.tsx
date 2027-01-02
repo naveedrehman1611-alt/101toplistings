@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Button } from '@/components/ui';
 import { Icon } from '@/components/icon';
-import { JsonLd, breadcrumbSchema } from '@/components/json-ld';
-import { PageHero } from '@/components/page-hero';
+import { PageParts, SiteHero, openSitePage } from '@/components/site-page';
 import { seoMetadata } from '@/lib/seo';
 import { getPageContent } from '@/lib/content/get';
 import type { SectionValues } from '@/lib/content/schema';
@@ -29,24 +28,34 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ClaimBusinessPage() {
+  await openSitePage('/claim-business');
   const { hero, find, steps, cta } = await getPageContent('claim_business');
   const trail = [{ label: 'Home', href: '/' }, { label: 'Claim your business' }];
 
   return (
-    <>
-      <JsonLd data={breadcrumbSchema(trail, '/claim-business')} />
-      <PageHero
-        trail={trail}
-        eyebrow={hero.eyebrow}
-        heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
-        subheading={hero.intro}
-      />
-      <div className="container-page py-10 md:py-12">
-        {find.visible ? <FindSection c={find} /> : null}
-        {steps.visible ? <StepsSection c={steps} /> : null}
-        {cta.visible ? <CtaSection c={cta} /> : null}
-      </div>
-    </>
+    <PageParts
+      route="/claim-business"
+      hero={
+        <SiteHero
+          route="/claim-business"
+          trail={trail}
+          eyebrow={hero.eyebrow}
+          heading={<HighlightedHeading c={hero} className="text-hero-green-light" />}
+          subheading={hero.intro}
+        />
+      }
+      bands={[
+        {
+          parts: ['find', 'steps', 'cta'],
+          className: 'container-page space-y-16 py-10 md:py-12',
+        },
+      ]}
+      parts={{
+        find: find.visible ? <FindSection c={find} /> : null,
+        steps: steps.visible ? <StepsSection c={steps} /> : null,
+        cta: cta.visible ? <CtaSection c={cta} /> : null,
+      }}
+    />
   );
 }
 
@@ -87,7 +96,7 @@ function FindSection({ c }: { c: Content['find'] }) {
 function StepsSection({ c }: { c: Content['steps'] }) {
   return (
     <>
-      <h2 className="font-headline-md text-headline-md mt-16">{c.heading}</h2>
+      <h2 className="font-headline-md text-headline-md">{c.heading}</h2>
       <ol className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         {c.items.map((s, i) => (
           <li key={i} className="surface-card p-6">
@@ -95,7 +104,9 @@ function StepsSection({ c }: { c: Content['steps'] }) {
               {c.step_label} {i + 1}
             </span>
             <h3 className="font-title-md text-title-md mt-1">{s.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">{s.body}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+              <InlineMarkdown text={s.body} />
+            </p>
           </li>
         ))}
       </ol>
@@ -105,7 +116,7 @@ function StepsSection({ c }: { c: Content['steps'] }) {
 
 function CtaSection({ c }: { c: Content['cta'] }) {
   return (
-    <div className="surface-card mt-16 flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center">
+    <div className="surface-card flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center">
       <div className="max-w-2xl">
         <h2 className="font-headline-sm text-headline-sm">{c.heading}</h2>
         <p className="mt-2 text-[var(--text-muted)]">{c.text}</p>

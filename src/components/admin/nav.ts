@@ -2,9 +2,10 @@ import type { Role } from '@/lib/role-order';
 
 /**
  * The admin sidebar, grouped. `min` is the lowest role that sees the link:
- *   Moderator   Dashboard, Listings, Reviews, Claims, Inbox, Subscribers
+ *   Moderator   Dashboard, Listings, Reviews, Website reviews, Claims, Inbox, Subscribers
  *   Editor      + Categories, Locations, Areas, Amenities, Blog, Media,
- *                 Content, Menus, Pages, Announcement bar, SEO
+ *                 Content, Testimonials, Projects, FAQs, Footer, Menus, Pages, Pricing,
+ *                 Announcement bar, SEO
  *   Admin       + Redirects, 404 log, Users, Settings, Audit log
  * Each page enforces the same role with requireRole(); hiding a link is only
  * a convenience. `badge` names a count the layout fills in.
@@ -14,7 +15,7 @@ export type NavItem = {
   label: string;
   min: Role;
   isNew?: boolean;
-  badge?: 'listings' | 'reviews' | 'claims' | 'inbox';
+  badge?: 'listings' | 'reviews' | 'siteReviews' | 'claims' | 'inbox';
 };
 
 export type NavGroup = { group: string; items: NavItem[] };
@@ -26,8 +27,21 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: '/admin/listings', label: 'Listings', min: 'moderator', badge: 'listings' },
       { href: '/admin/reviews', label: 'Reviews', min: 'moderator', badge: 'reviews' },
+      {
+        href: '/admin/site-reviews',
+        label: 'Website reviews',
+        min: 'moderator',
+        badge: 'siteReviews',
+        isNew: true,
+      },
       { href: '/admin/claims', label: 'Claims', min: 'moderator', badge: 'claims' },
       { href: '/admin/inbox', label: 'Inbox', min: 'moderator', badge: 'inbox' },
+      {
+        href: '/admin/blocked-domains',
+        label: 'Blocked domains',
+        min: 'moderator',
+        isNew: true,
+      },
     ],
   },
   {
@@ -49,8 +63,13 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/blog', label: 'Blog', min: 'editor' },
       { href: '/admin/media', label: 'Media', min: 'editor' },
       { href: '/admin/content', label: 'Content', min: 'editor' },
+      { href: '/admin/testimonials', label: 'Testimonials', min: 'editor', isNew: true },
+      { href: '/admin/projects', label: 'Projects', min: 'editor', isNew: true },
+      { href: '/admin/faqs', label: 'FAQs', min: 'editor', isNew: true },
+      { href: '/admin/footer', label: 'Footer', min: 'editor', isNew: true },
       { href: '/admin/menus', label: 'Menus', min: 'editor' },
-      { href: '/admin/pages', label: 'Pages & sections', min: 'editor' },
+      { href: '/admin/pages', label: 'Pages', min: 'editor' },
+      { href: '/admin/pages/site/pricing', label: 'Pricing', min: 'editor', isNew: true },
       { href: '/admin/announcement', label: 'Announcement bar', min: 'editor', isNew: true },
     ],
   },
