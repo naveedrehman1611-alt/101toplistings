@@ -11,6 +11,7 @@ import { getPageContent } from '@/lib/content/get';
 import { renderScope } from '@/lib/render-scope';
 import { TrackEvent } from '@/components/analytics-events';
 import { nextParam } from '@/lib/legacy-redirects';
+import { domainBlocked, domainOf } from '@/lib/email-domain';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,16 @@ async function register(formData: FormData) {
     },
   });
 
-  if (error) back(error.message);
+  if (error) {
+    // The database refuses an address at a blocked domain (migration 0044), and
+    // Supabase only says "Database error saving new user".
+    const domain = domainOf(email);
+    back(
+      domain && (await domainBlocked(supabase, domain))
+        ? `Accounts with an email address at “${domain}” are not accepted. Use another email address.`
+        : error.message,
+    );
+  }
 
   // With email confirmation on, Supabase returns a user but no session. Say so
   // plainly instead of dropping them on a page that bounces them to sign in.

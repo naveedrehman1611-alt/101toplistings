@@ -12,7 +12,7 @@ import { PUBLIC_MAIL, domainOf } from './email-domain';
 
 const BACK = '/admin/blocked-domains';
 
-/** Stops listings from using an email address at a domain. */
+/** Stops new accounts and listings from using an email address at a domain. */
 export async function addBlockedDomain(fd: FormData) {
   const user = await requireRole('moderator');
   await runAndReturn(BACK, async () => {
@@ -30,11 +30,11 @@ export async function addBlockedDomain(fd: FormData) {
     if (error?.code === '23505') throw new FormError(`${domain} is already blocked.`);
     if (error) throw error;
     await writeAudit(user.id, 'create', 'blocked_email_domain', null, null, data);
-    return `${domain} is blocked. New listings can no longer use it.`;
+    return `${domain} is blocked. New accounts and listings can no longer use it.`;
   });
 }
 
-/** Lets listings use the domain again. */
+/** Lets new accounts and listings use the domain again. */
 export async function removeBlockedDomain(fd: FormData) {
   const user = await requireRole('moderator');
   await runAndReturn(BACK, async () => {

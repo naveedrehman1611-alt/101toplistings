@@ -56,7 +56,7 @@ export default async function AdminBlockedDomains() {
         <ConfirmButton
           className={rowAct.bad}
           title={`Allow ${b.domain} again?`}
-          body="Listings with an email address at this domain can be submitted again."
+          body="New accounts can be opened, and listings submitted, with an email address at this domain again."
           ok="Remove"
           danger
         >
@@ -70,7 +70,7 @@ export default async function AdminBlockedDomains() {
     <>
       <PageHeader
         title="Blocked domains"
-        description="A listing cannot be submitted with an email address at these domains or their subdomains. Listings already on the website stay as they are."
+        description="No account can be opened and no listing submitted with an email address at these domains or their subdomains. Accounts and listings that already exist stay as they are."
       />
       {error ? (
         <ErrorNotice>

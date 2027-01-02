@@ -89,6 +89,14 @@ async function lookUp(dns: Resolver, domain: string): Promise<boolean> {
   );
 }
 
+/** Whether staff blocked the domain, or one it stands under. */
+export async function domainBlocked(db: SupabaseClient, domain: string): Promise<boolean> {
+  const { data, error } = await db.rpc('email_domain_blocked', { p_domain: domain });
+  // PGRST202: migration 0035 has not been applied, so nothing is blocked yet.
+  if (error && error.code !== 'PGRST202') reportError('email_domain_blocked', error);
+  return data === true;
+}
+
 /**
  * What is wrong with the domain of a listing's email address, or null. Only
  * the domain: whether the mailbox exists cannot be known from outside.
@@ -101,10 +109,7 @@ export async function checkListingEmail(db: SupabaseClient, email: string): Prom
     return `Did you mean ${email.slice(0, email.lastIndexOf('@'))}@${meant}? Check the part after the @.`;
   }
 
-  const { data: blocked, error } = await db.rpc('email_domain_blocked', { p_domain: domain });
-  // PGRST202: migration 0035 has not been applied, so nothing is blocked yet.
-  if (error && error.code !== 'PGRST202') reportError('email_domain_blocked', error);
-  if (blocked === true) {
+  if (await domainBlocked(db, domain)) {
     return `Listings with an email address at “${domain}” are not accepted. Use another email address.`;
   }
 

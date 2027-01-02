@@ -66,10 +66,13 @@ export async function GET(request: NextRequest) {
   if (ok) return to(next);
 
   // "Continue with Google" (see lib/oauth-actions.ts). Cancelling on Google's
-  // consent screen comes back as ?error=access_denied.
+  // consent screen comes back as ?error=access_denied, and so does an address at
+  // a blocked domain (migration 0044), which only the description tells apart.
   if (params.get('oauth')) {
-    const msg =
-      params.get('error') === 'access_denied'
+    const blocked = params.get('error_description')?.includes('are not accepted');
+    const msg = blocked
+      ? 'Accounts with that email address are not accepted. Use another email address.'
+      : params.get('error') === 'access_denied'
         ? 'Google sign-in was cancelled.'
         : 'Google sign-in did not complete. Try again, making sure to finish in this same browser.';
     return to(`/login?error=${encodeURIComponent(msg)}`);
